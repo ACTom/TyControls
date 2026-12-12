@@ -71,7 +71,10 @@ type
     function GetItemEnabled(AIndex: Integer): Boolean;
     procedure SetItemEnabled(AIndex: Integer; AValue: Boolean);
   protected
-    procedure PaintItemContent(P: TTyPainter; const ARowRect: TRect; AIndex: Integer;
+    { The rich row is the row's whole content, so it is the default half of the base's
+      PaintItemContent: an owner-draw Style set in code hands the rows to OnDrawItem as a
+      plain list's are, and DefaultDrawItem paints this row. }
+    procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
       const AStyle: TTyStyleSet); override;
     function ItemStatesFor(AIndex: Integer; ABaseStates: TTyStateSet): TTyStateSet; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -378,10 +381,10 @@ begin
   end;
 end;
 
-procedure TTyCustomAdvancedListBox.PaintItemContent(P: TTyPainter; const ARowRect: TRect;
+procedure TTyCustomAdvancedListBox.PaintItemDefault(P: TTyPainter; const ARect: TRect;
   AIndex: Integer; const AStyle: TTyStyleSet);
 begin
-  TyDrawAdvancedRow(P, ARowRect, Items[AIndex], ImageIndexOf(AIndex), FImages, AStyle,
+  TyDrawAdvancedRow(P, ARect, Items[AIndex], ImageIndexOf(AIndex), FImages, AStyle,
     ResolveFontSize(AStyle), RtlRowLayout,   // #153
     not GetItemEnabled(AIndex));
 end;

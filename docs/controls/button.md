@@ -39,6 +39,9 @@ uses tyControls.Button;
 | `BadgeValue` | `Integer` | `0` | **（v1.11 新增）** 角标数值；仅数字，`>99` 显示 `99+`。 |
 | `BadgePosition` | `TTyBadgePosition` | `bpBottomRight` | **（v1.11 新增）** 角标所在角：`bpTopLeft / bpTopRight / bpBottomLeft / bpBottomRight`。窗口控件不能越界,角标内嵌于按钮内并稍作内缩。 |
 | `AutoSize` | `Boolean` | `False` | 打开后按钮**横向**加宽到刚好容下 `Caption` + 主题内边距，于是标题变长（换了更长的译文、更大的密度、更粗的字体）时按钮跟着变长，而不是把文字省略掉。**只管宽度不管高度**——高度属于排布这一行的那一方，这正是它放进 [`TTyToolBar`](toolbar.md) 也安全的原因。`Caption` 改变、主题切换时都会重新测量。测量取 LCL 画布与 BGRA 渲染器两者的**较大值**：两个光栅器的舍入能差 1px，只按前者定宽会让按钮把自己刚量好的标题省略掉（`&New` 曾被画成 `Ne…`，旁边的 `&Open` 因为两者恰好相等而幸免）。 |
+| `WordWrap` | `Boolean` | `False` | 4.0 起，对应 VCL `TButton.WordWrap`。打开后标题按按钮的宽度折行（在空格处断，中日韩文字任意两字之间都能断），几行作为一块在按钮里竖直居中，每行按 `Alignment` 对齐。配合 `AutoSize`：宽度保持不变，**高度**跟着行数长高或变矮，宽度变了会重新算。打开后按钮的最小宽度不再是标题排成一行的宽度，可以比标题窄。见第 10 节。 |
+| `Style` | `TTyButtonStyle` | `bsPushButton` | 4.0 起，对应 VCL `TButton.Style`。`bsCommandLink` 是 Windows 的命令链接按钮：左边一个箭头，右边是大一号的标题，标题下面一行小字说明（`CommandLinkHint`）。见第 10 节。 |
+| `CommandLinkHint` | `string` | `''` | 4.0 起，对应 VCL `TButton.CommandLinkHint`。命令链接按钮标题下面的说明；普通按钮不画它。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled` 主题状态，控件不响应交互 |
 | `Font` | `TFont` | 系统默认 | 传递 PPI 给渲染器；字体族与大小优先由主题控制 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式 |
@@ -279,3 +282,42 @@ BadgeBtn.BadgePosition := bpBottomRight;
 //   BadgeBtn.OnBadgeDisplay := @OnBadge;
 ```
 - **右到左镜像：** `Alignment` 默认 `taCenter`，而居中在镜像下是不动点——所以**绝大多数按钮在右到左窗体上逐像素不变**，只有显式设了左/右对齐的才移动。数字徽标的 `BadgePosition` 会水平翻转：默认的 `bpBottomRight`（尾角）在镜像下是**左下角**。见 [rtl.md](../rtl.md)。
+
+## 10. 自动换行与命令链接按钮(4.0)
+
+### 10.1 `WordWrap`
+
+标题太长、按钮又不能更宽时，打开 `WordWrap`，标题就在按钮里折成几行：
+
+```pascal
+Button1.Width := 120;
+Button1.WordWrap := True;
+Button1.AutoSize := True;   // 高度随行数变，宽度不动
+Button1.Caption := '保存并关闭当前窗口';
+```
+
+- 断行规则和 `TTyLabel` 一样：英文在空格处断，中日韩文字任意两字之间都能断，标点不落在行首。
+- 几行作为一块竖直居中，每行按 `Alignment` 对齐。助记符 `&` 照常下划线，在它所在的那一行。
+- 打开 `AutoSize` 时按钮**不再要求宽度**，只按当前宽度算出要多高；宽度变了（窗体缩放、对齐、锚点）高度会跟着重算。
+- 按钮的最小宽度不再是标题排成一行的宽度。最小高度仍是一行字。
+- 带图标的 `TTyGlyphButton` 也有 `WordWrap`：标题在图标旁边（或下面）剩下的地方折行。没设 `GlyphSize` 的图标这时不再撑满按钮高度：并排时一行字高，上下排时 16 像素。
+
+### 10.2 命令链接按钮(`Style = bsCommandLink`)
+
+Windows 向导和任务对话框里常见的那种按钮：左边一个箭头，右边一行大字标题，下面一行小字说明。
+
+```pascal
+InstallBtn.Style := bsCommandLink;
+InstallBtn.Caption := '立即安装';
+InstallBtn.CommandLinkHint := '把程序装到这台电脑上，大约需要两分钟';
+InstallBtn.AutoSize := True;
+InstallBtn.StyleClass := 'ghost';   // 想要 Windows 那样平时不带边框，就加上 ghost
+```
+
+- 框、背景、悬停和按下的样子还是按钮自己的（`TyButton` 规则），所以换皮肤跟着换。想要 Windows 命令链接那种平时透明、悬停才有底色的样子，给它 `ghost` 类。
+- 标题比按钮的字号大 `--commandlink-caption-grow`（默认 3），说明用按钮自己的字号、`--commandlink-note-color` 的颜色（默认 `var(--muted)`）。两者都按宽度自动换行。按钮禁用时说明也改用禁用的文字色。
+- 箭头边长 `--commandlink-glyph-size`（默认 `var(--icon-size)`），和文字隔 `--commandlink-glyph-gap`（默认 `var(--glyph-button-gap)`），和标题第一行竖直对齐；标题和说明之间隔 `--commandlink-note-gap`（默认 `var(--pad-tight)`）。这些令牌都能只给一个按钮写在 `StyleOverride` 里。
+- 右到左的窗体上箭头在右边、指向左边，文字靠右。
+- `TTyGlyphButton` 也能设成命令链接：它有图（`ImageName`、`GlyphName`、`GlyphKind`、`Kind`）时，箭头的位置上画它自己的图；设了 `GlyphSize` 就用那个尺寸。
+- `AutoSize` 和 `WordWrap` 一样：宽度不动，高度按标题和说明的行数算。
+- 和 VCL 的区别：VCL 的 `TButtonStyle` 还有 `bsSplitButton`，本库对应的是单独的 [`TTyDropDownButton`](dropbuttons.md)。

@@ -1482,6 +1482,11 @@ begin
   c := ColOf('Name');
   FGrid.Columns[c].EditorKind := gekEllipsis;
   FGrid.OnEditButtonClick := @CountNotify;
+  { #489: the button is the current cell's, as in LCL's and VCL's DB grids. }
+  AssertTrue('not on a row the cursor is not on', IsRectEmpty(FGrid.EllipsisRect(c, 2)));
+  FGrid.ClickCellWith(c, 2, []);
+  AssertEquals('setup: the click went to the record', 3, ID);
+  AssertEquals('and pressed no button', 0, FCount);
   r := FGrid.EllipsisRect(c, 2);
   AssertFalse('an ellipsis button', IsRectEmpty(r));
   FGrid.ClickAt((r.Left + r.Right) div 2, (r.Top + r.Bottom) div 2);

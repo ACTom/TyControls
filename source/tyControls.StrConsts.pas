@@ -104,6 +104,20 @@ resourcestring
   rsMsgBtnYesToAll     = 'Yes to All';
   rsMsgBtnHelp         = 'Help';
   rsMsgBtnClose        = 'Close';
+  { #419: TTyGlyphButton.Kind's captions, with LCL's TBitBtn access keys (lclstrconsts
+    rsMb*). Their own strings: the message dialogs above put no '&' in theirs. }
+  rsTyKindBtnYes       = '&Yes';
+  rsTyKindBtnNo        = '&No';
+  rsTyKindBtnOK        = '&OK';
+  rsTyKindBtnCancel    = 'Cancel';
+  rsTyKindBtnAbort     = 'Abort';
+  rsTyKindBtnRetry     = '&Retry';
+  rsTyKindBtnIgnore    = '&Ignore';
+  rsTyKindBtnAll       = '&All';
+  rsTyKindBtnNoToAll   = 'No to all';
+  rsTyKindBtnYesToAll  = 'Yes to &All';
+  rsTyKindBtnHelp      = '&Help';
+  rsTyKindBtnClose     = '&Close';
   rsMsgTypeWarning     = 'Warning';
   rsMsgTypeError       = 'Error';
   rsMsgTypeConfirm     = 'Confirm';
@@ -127,6 +141,12 @@ resourcestring
   rsColorPaletteMore      = 'More Colors…';
   rsColorVariantLighter   = 'Lighter %d%%';
   rsColorVariantDarker    = 'Darker %d%%';
+  { #439: the colour grid's marks on its picked cells while the background can be picked --
+    the foreground's, the background's, and one cell that is both. A cell is small: keep
+    them to a character or two. }
+  rsColorGridForegroundMark = 'FG';
+  rsColorGridBackgroundMark = 'BG';
+  rsColorGridBothMark       = 'FB';
   rsDlgFontTitle       = 'Font';
   rsDlgFindTitle       = 'Find';
   rsDlgReplaceTitle    = 'Replace';
@@ -170,6 +190,11 @@ resourcestring
   rsDlgLgeDelete          = 'Delete';
   rsDlgLgeUp              = 'Move Up';
   rsDlgLgeDown            = 'Move Down';
+  rsDlgLgeAddSeparator    = 'Add Separator';
+  { #482: how a row of the list group panel is named in its structure editor's tree. }
+  rsDlgLgeSeparator       = '(separator)';
+  rsDlgLgeHidden          = '(hidden)';
+  rsDlgLgeDisabled        = '(disabled)';
   { The node/option structure editors (TreeView, Cascader) share one button vocabulary. }
   rsDlgNodesTitle         = 'Nodes';
   rsDlgCascTitle          = 'Options';
@@ -264,6 +289,19 @@ resourcestring
                        '*.json;*.xml;*.csv;*.log;*.ini)|' +
                        '*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.txt;*.md;*.json;*.xml;*.csv;' +
                        '*.log;*.ini|All Files (*.*)|*.*';
+  // --- Text file dialogs (#443): the encoding drop-down and its default list ---
+  rsFdEncodingLbl    = 'Encoding:';
+  rsFdEncUtf8        = 'UTF-8';
+  rsFdEncUtf8Bom     = 'UTF-8 with BOM';
+  rsFdEncUtf16LE     = 'UTF-16 LE';
+  rsFdEncUtf16BE     = 'UTF-16 BE';
+  rsFdEncAnsi        = 'ANSI (system code page)';
+  // --- Task dialog (#440): the button that shows and hides ExpandedText ---
+  rsTdShowDetails    = 'Show details';
+  rsTdHideDetails    = 'Hide details';
+  // ...and the caption a new item of its Buttons / RadioButtons starts with (the designer)
+  rsTdButtonCaption      = 'Button%d';
+  rsTdRadioButtonCaption = 'RadioButton%d';
   // --- Preview box ---
   rsPvCannotPreview  = 'Cannot preview this file';
 
@@ -738,6 +776,10 @@ resourcestring
   rsTyWindowMenuMaximize = 'Ma&ximize';
   rsTyWindowMenuClose    = '&Close';
 
+  // --- Value list editor: default column titles ---
+  rsTyValueListKeyTitle = 'Key';
+  rsTyValueListValueTitle = 'Value';
+
   // --- Property grid: a value the grid could not write back ---
   // %s = the text the user entered, %s = the property's name.
   rsTyPropGridInvalidValue = '''%s'' is not a valid value for %s';
@@ -762,6 +804,17 @@ resourcestring
   rsTyPropGridCatBehavior   = 'Behavior';
   rsTyPropGridCatEvents     = 'Events';
   rsTyPropGridCatOther      = 'Other';
+
+  // --- Toggle switch: the state text beside the switch (ShowStateCaption, #424) ---
+  // The defaults of StateCaptions.CaptionOn / CaptionOff. Short: they sit beside a 44 px switch.
+  rsTyToggleSwitchOn  = 'On';
+  rsTyToggleSwitchOff = 'Off';
+
+  // --- Search box (#435): the placeholder a fresh one shows, and its clear button's hint ---
+  rsTySearchBoxHint  = 'Search';
+  rsTySearchBoxClear = 'Clear';
+  // --- Hot key (#436): what the field shows while no shortcut is set ---
+  rsTyHotKeyNone = 'None';
 
   { --- Calendar / DateTimePicker: month & weekday names ----------------------
     The names TTyCalendar and TTyDateTimePicker render ('August', 'Sun', ...).
@@ -829,6 +882,24 @@ resourcestring
   rsTyShortDay5 = 'Thu';
   rsTyShortDay6 = 'Fri';
   rsTyShortDay7 = 'Sat';
+  // --- Shell controls (#445) ---
+  // A drive with its volume label: %0:s is the label, %1:s the drive's name -- 'Data (D:)'.
+  rsTyVolumeCaption = '%0:s (%1:s)';
+
+  { --- Tree view: a tree file that does not describe a tree (#416) ---
+    TTyTreeView.LoadFromFile / LoadFromStream: one node per line, indented by tabs, each
+    line at most one tab deeper than the one before it and the first not at all.
+    %d = the line (from 1), %d = its tabs, %d = the most it could have had. }
+  rsTyTreeLoadBadLevel = 'Line %d of the tree file is indented by %d tabs, but at most %d are allowed there.';
+
+  { The tooltips of a tab strip's new-tab and all-tabs buttons (ShowAddTabButton,
+    ShowTabsMenuButton). }
+  rsTyTabNewTabHint = 'New tab';
+  rsTyTabAllTabsHint = 'All tabs';
+
+  { How a calendar mark that falls every year (TTyCalendarMark.Annual) names itself in the
+    collection editor; %s is its date. }
+  rsTyCalendarMarkAnnual = '%s (annual)';
 
 { ==================== which language the names come from ==================== }
 

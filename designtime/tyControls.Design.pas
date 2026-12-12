@@ -22,7 +22,7 @@ uses
   tyControls.Base, tyControls.Controller, tyControls.StyleModel,
   tyControls.Button, tyControls.TyLabel, tyControls.Edit, tyControls.LabeledEdit, tyControls.NumericEdit,
   tyControls.CurrencyEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.EditButton, tyControls.FileNameEdit, tyControls.DirectoryEdit,
-  tyControls.ComboEdit,
+  tyControls.ComboEdit, tyControls.SearchBox, tyControls.HotKey,
   tyControls.TrackEdit, tyControls.ColorBox, tyControls.ColorListBox, tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.CheckListBox,
   tyControls.ColorComboBox, tyControls.MRUComboBox, tyControls.ComboBoxEx,
@@ -33,7 +33,7 @@ uses
   tyControls.CalcCurrencyEdit,
   tyControls.CheckBox, tyControls.Panel, tyControls.ComboBox,
   tyControls.ScrollBar, tyControls.Form, tyControls.Frame,
-  tyControls.ListBox, tyControls.ProgressBar, tyControls.Gauge,
+  tyControls.ListBox, tyControls.ControlList, tyControls.ProgressBar, tyControls.Gauge,
   tyControls.CircularProgress, tyControls.ActivityIndicator, tyControls.ActivityBar,
   tyControls.Meter, tyControls.LevelMeter, tyControls.Dial, tyControls.AnalogClock,
   tyControls.Sparkline, tyControls.Rating, tyControls.GearDial,
@@ -60,24 +60,30 @@ uses
   tyControls.Dialogs.IconBrowser,
   tyControls.Dialogs.Color, tyControls.Dialogs.Font,
   tyControls.Dialogs.Find, tyControls.Dialogs.Progress, tyControls.Dialogs.About,
-  tyControls.Dialogs.FileDialog, tyControls.PreviewBox, tyControls.ImageView,
+  tyControls.Dialogs.FileDialog, tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
+  tyControls.PreviewBox, tyControls.ImageView,
   tyControls.Chart, tyControls.HtmlLabel,
   tyControls.Bevel, tyControls.Divider, tyControls.PaintPanel, tyControls.SizeBox,
   tyControls.RadioGroup, tyControls.CheckGroup, tyControls.ToolGroupPanel,
-  tyControls.ScrollBox, tyControls.ScrollPanel, tyControls.ExPanel, tyControls.Accordion,
+  tyControls.ScrollBox, tyControls.ScrollPanel, tyControls.ExPanel, tyControls.Accordion, tyControls.PageScroller,
   tyControls.GridPanel, tyControls.GridCell, tyControls.RelativePanel,
+  tyControls.FlowPanel, tyControls.StackPanel,
   tyControls.ToolBarEx, tyControls.ControlBar, tyControls.CoolBar,
-  tyControls.HeaderControl, tyControls.ListGroupPanel,
+  tyControls.HeaderControl, tyControls.ListGroupPanel, tyControls.SplitView, tyControls.NavigationView,
   tyControls.Shape, tyControls.StarShape, tyControls.Arrow,
   tyControls.Card, tyControls.Tag, tyControls.Badge, tyControls.Grid,
   tyControls.Alert, tyControls.Notification, tyControls.Empty, tyControls.Segmented,
   tyControls.Pagination, tyControls.Steps, tyControls.Breadcrumb,
   tyControls.Transfer, tyControls.TreeSelect, tyControls.Cascader, tyControls.Popover,
   tyControls.ListView, tyControls.ShellListView, tyControls.ShellTreeView,
+  tyControls.ShellChangeNotifier,
   tyControls.FilterComboBox, tyControls.ShellComboBox,
   { The data-aware controls (the tycontrols_db package). }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  tyControls.DB.RichEdit, tyControls.DB.CtrlGrid,
+  { The print dialogs (the tycontrols_print package). }
+  tyControls.Print.Dialogs,
   { The manager's registration needs its own unit (spec §16 step 7). }
   tyControls.ToolWindows, tyControls.ToolWindows.Manager,
   { The vocabulary source of the theme dropdowns, published into the IDE process here. }
@@ -194,7 +200,7 @@ begin
   // Text edits: single/multi-line, formatted, calculator, spin.
   RegisterComponents('TyControls Edits',
     [TTyEdit, TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit,
-     TTyComboEdit,
+     TTyComboEdit, TTySearchBox, TTyHotKey,
      TTyTrackEdit, TTyCalcEdit, TTyCalcCurrencyEdit, TTyCalculator,
      TTyMemo, TTyRichEdit, TTyRichEditRuler, TTyTerminalView, TTySpinEdit, TTyFloatSpinEdit,
      TTyUpDown]);
@@ -205,6 +211,7 @@ begin
   RegisterComponents('TyControls Lists',
     [TTyComboBox, TTyMRUComboBox, TTyComboBoxEx, TTyOfficeComboBox, TTyAdvancedComboBox,
      TTyCheckComboBox,
+     TTyControlList, TTyControlListButton,
      TTyListBox, TTyCheckListBox, TTyOfficeListBox, TTyAdvancedListBox, TTyValueListEditor,
      TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader]);
   // Rich pickers: colour / font / filter / shell selectors.
@@ -226,9 +233,9 @@ begin
   // Containers & layout.
   RegisterComponents('TyControls Containers',
     [TTyPanel, TTyGroupBox, TTyBevel, TTyDivider, TTySplitter, TTyPaintPanel, TTySizeBox,
-     TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion, TTyGridPanel,
-     TTyRelativePanel,
-     TTyToolGroupPanel, TTyListGroupPanel,
+     TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion, TTyPageScroller, TTyGridPanel,
+     TTyRelativePanel, TTyFlowPanel, TTyStackPanel,
+     TTyToolGroupPanel, TTyListGroupPanel, TTySplitView, TTyNavigationView,
      TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
      TTyCard, TTyEmpty, TTyToolWindowBar, TTyToolWindowManager]);
   // Cells are created/owned by the grid, not dragged from the palette —register the
@@ -240,7 +247,8 @@ begin
   RegisterNoIcon([TTyToolWindow, TTyToolWindowActions]);
   // Data views + shell/file views + date/time.
   RegisterComponents('TyControls Data Views',
-    [TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView, TTyPreviewBox, TTyImageView,
+    [TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView, TTyShellChangeNotifier,
+     TTyPreviewBox, TTyImageView,
      TTyCalendar, TTyDateTimePicker,
      TTyDrawGrid, TTyStringGrid]);
   // Data-aware controls (tycontrols_db).
@@ -249,10 +257,17 @@ begin
      TTyDBSpinEdit, TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch,
      TTyDBRadioGroup, TTyDBSegmented, TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox,
      TTyDBListBox, TTyDBLookupListBox, TTyDBImage, TTyDBDateTimePicker, TTyDBCalendar,
-     TTyDBGrid]);
+     TTyDBGrid, TTyDBRichEdit, TTyDBCtrlGrid]);
   // Menus.
   RegisterComponents('TyControls Menus',
     [TTyMenuBar, TTyPopupMenu, TTyImagesMenu, TTyMenuEx]);
+  { #451: the menu item with Break and AutoHotkeys. Made by the menu designer's items changed
+    with Change Class, or read from a form, never dragged from the palette: registered so that a
+    form holding one opens, pastes and undoes, with no palette button (as LCL's TMenuItem). }
+  RegisterNoIcon([TTyMenuItem]);
+  { Off the TTyComponent tree, as TTyPopupMenu (whose line is in PropEditors): its Version needs
+    an editor of its own, or the '...' opens nothing (test.version). }
+  RegisterPropertyEditor(TypeInfo(string), TTyMenuItem, 'Version', TTyVersionEditor);
   // Office-style ribbon parts.
   RegisterComponents('TyControls Ribbon',
     [TTyRibbon, TTyRibbonPage, TTyRibbonGroup, TTyRibbonAppMenu,
@@ -277,7 +292,10 @@ begin
      TTyFindDialog, TTyReplaceDialog, TTyProgressDialog, TTyAboutDialog,
      TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog, TTySavePictureDialog,
      TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
-     TTyIconBrowserDialog]);
+     TTyIconBrowserDialog,
+     TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog,
+     { tycontrols_print }
+     TTyPrintDialog, TTyPrinterSetupDialog, TTyPageSetupDialog]);
   { The content host MUST be a registered component class, or deleting it is unrecoverable. The
     designer records a delete by SERIALIZING the component to LFM text (TDesigner.AddUndoAction ->
     CopySelectionToStream) and undoes it by PASTING that text back —so undo runs through the same

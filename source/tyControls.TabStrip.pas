@@ -3,6 +3,7 @@ unit tyControls.TabStrip;
 interface
 uses
   Classes, SysUtils, ImgList, Types, Math, Controls, Graphics, LCLType, LMessages, ExtCtrls,
+  Menus,                             // the tabs menu (#431)
   ComCtrls,                          // TTabPosition -- LCL's type, so a port streams
   LCLProc,                           // OwnerFormDesignerModified -- design-time switches ping the IDE
   LCLVersion,                        // LCL_FULLVERSION -- per-tab hints before LCL 4.0
@@ -38,6 +39,16 @@ const
     px. The theme's value is the one in use; this is what a theme without the token gets. }
   TyTabModifiedDotSize = 8;
 
+  { #430. Fallbacks for --tab-width and --tab-max-width, in logical px: 0 is "none" -- every
+    tab as wide as its caption needs, and no cap on it. The theme's value is the one in use. }
+  TyTabFixedWidth = 0;
+  TyTabMaxWidth   = 0;
+
+  { #431. Fallbacks for --tab-button-width (the stretch of band one strip-end button takes) and
+    --tab-button-size (the side of its chip), in logical px. }
+  TyTabButtonWidth = 28;
+  TyTabButtonSize  = 22;
+
 type
   { What a tab IS besides its caption and icon, as the application sees it -- the editor-tab
     states. All of it is the host's data: the strip keeps none of it and asks through
@@ -50,13 +61,18 @@ type
                  closes; a middle click does not close the tab either.
       Hint       the strip's hint while the pointer is over this tab ('' = the strip's own).
       TextColor  the caption's ink, and the dot's. Alpha 0 -- which is what an untouched
-                 record holds -- means the theme's. }
+                 record holds -- means the theme's.
+      Width      this tab's width in logical px, slot and icon included; 0 -- an untouched
+                 record -- leaves it to the strip (TabWidth, else the caption's own width
+                 between TabMinWidth and TabMaxWidth). A width of its own beats TabWidth, and
+                 neither is floored by TabMinWidth: a width that was asked for is the width. }
   TTyTabState = record
     Modified: Boolean;
     Preview: Boolean;
     Pinned: Boolean;
     Hint: string;
     TextColor: TTyColor;
+    Width: Integer;
   end;
 
   { Supplies a tab's state. AState arrives holding what the tab itself carries (nothing, for
@@ -172,6 +188,66 @@ type
   TTyTabReorderEvent = procedure(Sender: TObject; AFromIndex, AToIndex: Integer)
     of object;
 
+  { #429. What a tab is at the moment it is drawn -- LCL's TOwnerDrawStateType / TOwnerDrawState
+    pair, in a tab's own words, because two of a tab's states have no owner-draw flag: the
+    ACTIVE tab and the multi-SELECTED ones are different things on a strip with MultiSelect.
+      tdsActive    the current tab (TabIndex).
+      tdsHot       the pointer is over it.
+      tdsPressed   the left button went down on it and is still held (a drag carries it).
+      tdsFocused   the current tab, while the strip holds the keyboard focus.
+      tdsDisabled  the strip is disabled (IsEnabled: a disabled parent counts).
+      tdsSelected  in the selection -- TTyTabSet.Selected[]: the current tab and, with
+                   MultiSelect, every tab Ctrl+click added to it. }
+  TTyTabDrawStateType = (tdsActive, tdsHot, tdsPressed, tdsFocused, tdsDisabled, tdsSelected);
+  TTyTabDrawState = set of TTyTabDrawStateType;
+
+  { #429. OnDrawTab: the handler paints the whole tab -- background, icon, caption and the slot
+    mark -- in ARect, the tab's rect as drawn (TabRect). The strip has already painted the band
+    under it. ACanvas is the control's canvas, clipped to the tab (and to the stretch between
+    the overflow arrows); the tab's hit areas stay where the layout put them. Call
+    DefaultDrawTab to paint the tab the strip would have painted, then add to it.
+    The parameter shape is the library's owner-draw shape (see TTyDrawItemEvent in
+    tyControls.ComboBox): Sender, the canvas, the item, its rect, its state. }
+  TTyTabStripDrawTabEvent = procedure(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+    ARect: TRect; AState: TTyTabDrawState) of object;
+
+  { #429. OnDrawTabContent: the strip has painted the tab's background and its slot mark; the
+    handler paints what goes INSIDE, in ARect (TabContentRect: the tab less its padding and its
+    slot). Leave DefaultDraw True and the strip then draws its icon and caption there as well,
+    over what the handler drew; set it False to draw them yourself. TTabView's
+    OnDrawTabContent, with VCL's custom-draw `var DefaultDraw`.
+    ACanvas holds that part of the tab as drawn so far and takes the control canvas's
+    coordinates, so ARect is where it says; drawing outside ARect may not show. It is not the
+    control's canvas: what is drawn there goes back into the strip's layer, under the caption
+    the strip then draws -- which keeps that caption as crisp as its neighbours'. }
+  TTyTabStripDrawTabContentEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    AIndex: Integer; ARect: TRect; AState: TTyTabDrawState; var DefaultDraw: Boolean) of object;
+
+  { #431. The two glyph buttons at the strip's trailing end: the new-tab button
+    (ShowAddTabButton) and the all-tabs button (ShowTabsMenuButton). }
+  TTyTabButtonKind = (tbkNone, tbkAdd, tbkMenu);
+
+  { #431. OnInitTab: a tab was just added by the new-tab button (or NewTab, or Ctrl+T) at
+    AIndex -- give it its caption, its page's content, its data. It becomes the current tab
+    right after. TTabView's OnInitTab, with the tab's index where TTabView hands its item. }
+  TTyTabInitEvent = procedure(Sender: TObject; AIndex: Integer) of object;
+
+  { Which parts of a tab one paint call draws, and what every tab of one frame shares -- the
+    seam between the strip's own paint, DefaultDrawTab and the default content an
+    OnDrawTabContent handler leaves to the strip. Internal; public only because a method of
+    the class takes them. }
+  TTyTabPaintPart = (tppBackground, tppContent, tppSlot);
+  TTyTabPaintParts = set of TTyTabPaintPart;
+  TTyTabPaintCtx = record
+    PPI: Integer;
+    Rtl: Boolean;
+    Fade: Boolean;            // the strip's own frame: the active tab may be cross-fading
+    PreviewFlags: Integer;
+    LookRead: Boolean;
+    Look: TTyTabCloseLook;
+    Pad, Gap, IconSlot, CloseSlot, LineHLog: Integer;   // device px at PPI; LineHLog logical
+  end;
+
   { Page-agnostic tab-HEADER engine. Owns all header layout/render/hover/scroll/
     close-x/drag-reorder/cross-fade/mouse/keyboard logic but knows NOTHING about
     pages or any Tabs collection. Subclasses supply tab data via the abstract
@@ -194,7 +270,47 @@ type
     FHeaderRects: array of TRect;
     FCloseRects:  array of TRect;
     FIconRects:   array of TRect;
-
+    { #430. Per tab, from the last layout: the caption as it is drawn when TabWordWrap broke it
+      into lines ('' = drawn on one line, as it always was), and whether the tab is narrower
+      than its caption needs -- a fixed, per-tab or capped width -- so the caption keeps the
+      tab's padding and ends in an ellipsis instead of running to the tab's edges. }
+    FCapLines:    array of string;
+    FCapSqueezed: array of Boolean;
+    FTabWordWrap: Boolean;
+    { #429. The owner-draw events, and the PPI of the frame being painted (0 outside a paint),
+      which DefaultDrawTab draws at when a handler calls it from inside one. }
+    FOnDrawTab: TTyTabStripDrawTabEvent;
+    FOnDrawTabContent: TTyTabStripDrawTabContentEvent;
+    FRenderPPI: Integer;
+    { #431. The strip-end buttons: the two switches, their rects as RebuildLayout placed them
+      (physical, mirror applied; empty when not shown), the stretch of band they take off the
+      tabs' run, and which one the pointer is over / the left button went down on. The tabs
+      menu is built on first use, owned by nobody (it must not stream with the form) and freed
+      with the strip. }
+    FShowAddTabButton: Boolean;
+    FShowTabsMenuButton: Boolean;
+    FAddBtnRect, FMenuBtnRect: TRect;
+    FTrailReservePx: Integer;
+    FHoverButton, FPressedButton: TTyTabButtonKind;
+    FTabsMenu: TPopupMenu;
+    FTabsMenuClosedAt: QWord;
+    FOnInitTab: TTyTabInitEvent;
+    { #433. Whether a press on the strip's empty part goes to the title bar the strip sits in,
+      and whether the left button is down in such a press (its moves, release and double click
+      go there too). }
+    FBackgroundHitTestTransparent: Boolean;
+    FBarGesture: Boolean;
+    {$IFDEF LCLWin32}
+    FBarResizeCursor: TTyCursorLoan;
+    {$ENDIF}
+    { The title bar this strip sits in (any depth), when a press on its empty part is handed
+      there: BackgroundHitTestTransparent on, not at design time. nil otherwise. }
+    function TitleBarHost: TControl;
+    { Is a point on the strip's empty part -- off every tab, arrow and strip-end button? }
+    function IsBackgroundAt(X, Y: Integer): Boolean;
+    { A point of this strip in AAncestor's client coordinates. }
+    function PointIn(AAncestor: TControl; X, Y: Integer): TPoint;
+  private
     { Which edge the band sits on. The layout is built in the SAME content space for all
       four (see ToScreenRect); this only chooses how that 1-D run is embedded in the
       control's box. }
@@ -263,6 +379,54 @@ type
     function  GetRowCount: Integer;
     procedure SetImages(AValue: TCustomImageList);
     procedure SetImagesWidth(AValue: Integer);
+    { #430: TabWidth / TabMinWidth / TabMaxWidth -- see the declarations. }
+    function  GetWidthToken(AIndex: Integer): Integer;
+    procedure SetWidthToken(AIndex: Integer; AValue: Integer);
+    procedure SetTabWordWrap(AValue: Boolean);
+    procedure SetOnDrawTab(const AValue: TTyTabStripDrawTabEvent);
+    procedure SetOnDrawTabContent(const AValue: TTyTabStripDrawTabContentEvent);
+    { #431. }
+    procedure SetShowAddTabButton(AValue: Boolean);
+    procedure SetShowTabsMenuButton(AValue: Boolean);
+    { Device px the strip-end buttons take off the run at APPI: one --tab-button-width per
+      button shown, 0 with no band. }
+    function  TrailButtonsPx(APPI: Integer): Integer;
+    { The run's main extent the tabs may use: the control's, less the buttons. }
+    function  TabRunPx(APPI: Integer): Integer;
+    { ABand with the buttons' stretch cut off its trailing end (the right one, the left one
+      mirrored, the bottom one on a side band). }
+    function  CutTrail(const ABand: TRect; AReserve: Integer): TRect;
+    procedure PaintTabButtons(P: TTyPainter);
+    procedure TabsMenuItemClick(Sender: TObject);
+    procedure TabsMenuClosed(Sender: TObject);
+    function TabsMenuJustShown: Boolean;
+    { Does the band's thickness depend on the tabs -- the shapes whose thickness only a layout
+      pass can answer: a side band, folded rows, and captions that may wrap. }
+    function  BandNeedsLayout: Boolean;
+    { #429: the paint of one tab, cut into parts -- see TTyTabPaintPart. The rects are in the
+      painter's coordinates: AHdr the tab, ASlot its slot and AIcon its icon slot (empty when it
+      has none), all as the layout placed them relative to one another. }
+    procedure InitPaintCtx(out ACtx: TTyTabPaintCtx; APPI: Integer; AFade: Boolean);
+    procedure PaintTab(P: TTyPainter; AIndex: Integer; const AHdr, ASlot, AIcon: TRect;
+      AState: TTyTabDrawState; AParts: TTyTabPaintParts; var ACtx: TTyTabPaintCtx);
+    { The tab's three rects as drawn: the header, the slot and the icon slot (empty rects when
+      it has none). The layout must be current. }
+    procedure TabRectsAt(AIndex: Integer; out AHdr, ASlot, AIcon: TRect);
+    { TabContentRect from those three, at the strip's padding and gap for APPI. }
+    function  ContentRectOf(const AHdr, ASlot: TRect; APPI: Integer): TRect;
+    { A painter of its own on ACanvas over AHdr, painting AParts of tab AIndex. The three rects
+      are in ACanvas's coordinates. For a paint after the strip's own layer has landed (#429). }
+    procedure PaintTabOn(ACanvas: TCanvas; AIndex: Integer; const AHdr, ASlot, AIcon: TRect;
+      AState: TTyTabDrawState; AParts: TTyTabPaintParts; APPI: Integer);
+    { One OnDrawTab tab, after the strip's layer has landed on ACanvas. ARect is RenderTo's (the canvas
+      offset), AClipBand the band between the arrows; the tab's rects are control-local. }
+    procedure DispatchTabOwnerDraw(ACanvas: TCanvas; const ARect, AClipBand: TRect;
+      AIndex: Integer; AWhole: Boolean; const AHdr, ASlot, AIcon: TRect;
+      AState: TTyTabDrawState; APPI: Integer);
+    { OnDrawTabContent inside the layer -- see the implementation. }
+    function DrawTabContentInLayer(P: TTyPainter; AIndex: Integer;
+      const AHdr, ASlot: TRect; AState: TTyTabDrawState; const AClipBand: TRect;
+      const AOrigin: TPoint; APPI: Integer): Boolean;
     procedure RebuildLayout(APPI: Integer);
     procedure DoCloseClick(AIndex: Integer);
     { #223: see the implementations. }
@@ -361,6 +525,25 @@ type
       and adds nothing; a subclass whose tabs are objects fills AState from them here, and the
       event still has the last word. Same contract as the event: cheap, and changes nothing. }
     procedure GetTabStateAt(AIndex: Integer; var AState: TTyTabState); virtual;
+    { #432. Is tab AIndex in the selection besides being the current tab? The base has no
+      selection of its own and answers False; TTyTabSet answers its MultiSelect selection. The
+      paint lays TyTabSelection over such a tab, and owner draw sees tdsSelected. }
+    function GetTabSelectedAt(AIndex: Integer): Boolean; virtual;
+    { #432. A left press landed on tab AIndex (not on its slot), with AShift held. Set AHandled
+      to keep the strip from making it the current tab and arming a drag -- what a Ctrl+click
+      that adds a tab to a selection does. The base does nothing. }
+    procedure TabClicked(AIndex: Integer; AShift: TShiftState; var AHandled: Boolean); virtual;
+    { #431. Add one tab of the subclass's own kind at the end and return its index, or -1 when
+      this strip has no tabs it can add (the base: it owns no tab data). TTyTabSet adds an empty
+      caption; TTyPageControl a page. NewTab runs OnInitTab and selects it afterwards. }
+    function AddTabData: Integer; virtual;
+    { #431. Fill the tabs menu: one radio item per visible tab, the current one checked, its
+      icon from Images; a click selects the tab. Override to add items of your own (call
+      inherited for the tabs) or to list the tabs your way. AItems is cleared before. }
+    procedure PopulateTabsMenu(AItems: TMenuItem); virtual;
+    { #431. The one place the tabs menu reaches the screen, at AScreenPt. Virtual so a headless
+      test can record the request instead of opening a popup window. }
+    procedure PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint); virtual;
     { A click on a pinned tab's pin. Default: OnTabPinClick, and nothing without a handler. }
     procedure DoTabPinClick(AIndex: Integer); virtual;
     { Paints AMark into ASlot, the tab's slot as drawn. ACaptionInk is the ink of the tab's
@@ -455,6 +638,13 @@ type
     procedure Paint; override;
     function DialogChar(var Message: TLMKey): Boolean; override;
     procedure AdjustClientRect(var ARect: TRect); override;
+    { #430: a StyleOverride or theme change can move a tab width token, and with it the band's
+      thickness (wrapped captions, a side band): the pages are laid out again and an AutoSize
+      strip fits it again. }
+    procedure StyleLayoutChanged; override;
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { Used by the title bar to distinguish a tab from the blank caption area. }
+    function TitleBarHandlesContextAt(AHost: TControl; const APt: TPoint): Boolean;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState;
                         X, Y: Integer); override;
     { Design-time tab clicks. A native page control's header takes clicks in the designer
@@ -475,6 +665,9 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState;
                       X, Y: Integer); override;
     procedure MouseLeave; override;
+    { #433: a click and a double click whose press went to the title bar are the bar's. }
+    procedure Click; override;
+    procedure DblClick; override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
                          MousePos: TPoint): Boolean; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -614,6 +807,41 @@ type
     procedure InvalidateTabStates;
     function TabSlotMark(AIndex: Integer): TTyTabSlotMark;
     function TabSlotRect(AIndex: Integer): TRect;
+
+    { --- Owner draw (#429) ------------------------------------------------------------
+
+      TabDrawState: what tab AIndex is right now, as OnDrawTab would be told -- see
+        TTyTabDrawState. [] for an index out of range.
+      TabContentRect: the rect OnDrawTabContent paints in: the tab as drawn, less its padding
+        at both ends and, where it has one, its slot and the gap before it. Empty for an index
+        out of range or a hidden tab.
+      DefaultDrawTab: paints tab AIndex as the strip paints it -- background, icon, caption,
+        slot mark -- into ARect on ACanvas, in AState's look (tdsActive, tdsHot, tdsSelected and
+        tdsFocused choose it). For an OnDrawTab handler that wants the default tab and something
+        on top: call it with the rect and the state it was given. The icon, slot and caption keep
+        their places relative to the rect's top-left corner. Draws through a painter of its own
+        and lands over what ACanvas holds, so call it before drawing your additions. }
+    function TabDrawState(AIndex: Integer): TTyTabDrawState;
+    function TabContentRect(AIndex: Integer): TRect;
+    procedure DefaultDrawTab(ACanvas: TCanvas; AIndex: Integer; const ARect: TRect;
+      AState: TTyTabDrawState);
+
+    { --- The strip-end buttons (#431) -------------------------------------------------
+
+      NewTab: what a click on the new-tab button does -- a tab added at the end (AddTabData),
+        OnInitTab to set it up, then it becomes the current tab. Returns its index, or -1 when
+        the strip cannot add one. Works with the button hidden too.
+      TabsMenu: the menu the all-tabs button opens, filled for this moment (PopulateTabsMenu),
+        themed by this strip's controller, with this strip's Images. Built on first use.
+      ShowTabsMenu: opens it under the all-tabs button -- or, with the button hidden, under the
+        band's trailing end. False when there is nothing to show or at design time.
+      TabButtonRect: where a button is (device px, mirror applied), empty when not shown.
+      TabButtonAt: which button is at a point, tbkNone for none. }
+    function NewTab: Integer;
+    function TabsMenu: TPopupMenu;
+    function ShowTabsMenu: Boolean;
+    function TabButtonRect(AKind: TTyTabButtonKind): TRect;
+    function TabButtonAt(X, Y: Integer): TTyTabButtonKind;
 
     procedure SetHeaderScroll(AValue: Integer);
     procedure ScrollTabIntoView(AIndex: Integer);
@@ -762,6 +990,30 @@ type
     { Last word on a tab's icon -- fired after the per-tab index has been read, with
       AImageIndex seeded from it. -1 draws no icon. }
     property OnGetImageIndex: TTyTabGetImageIndexEvent read FOnGetImageIndex write FOnGetImageIndex;
+
+    { #430. How wide the tabs are, in logical px -- three views of the tokens --tab-width,
+      --tab-min-width and --tab-max-width in this strip's own StyleOverride, the way
+      CloseButton's properties are (#226): they keep no state, nothing of them is streamed but
+      StyleOverride, and -1 -- the default -- takes the declaration out, so the theme decides.
+
+        TabWidth     every tab this wide, slot and icon included; a caption that does not fit
+                     ends in an ellipsis (or wraps, with TabWordWrap). 0: each tab as wide as
+                     its caption needs. VCL's TabWidth, whose 0 is the same "as wide as needed".
+        TabMinWidth  the narrowest a tab sized by its caption gets (a slot adds to it).
+                     0: no floor.
+        TabMaxWidth  the widest a tab sized by its caption gets; a longer caption ends in an
+                     ellipsis (or wraps). 0: no cap. When it is below TabMinWidth the floor
+                     wins, as in CSS.
+
+      A tab's own width (TTyTabState.Width, TTyTabSheet.TabWidth) beats TabWidth, and neither
+      is floored or capped: a width that was asked for is the width. On a left or right band
+      these are the band's thickness -- the width of its widest tab. }
+    property TabWidth: Integer index 0 read GetWidthToken write SetWidthToken
+      stored False default -1;
+    property TabMinWidth: Integer index 1 read GetWidthToken write SetWidthToken
+      stored False default -1;
+    property TabMaxWidth: Integer index 2 read GetWidthToken write SetWidthToken
+      stored False default -1;
     { Header band height in logical px, DPI-scaled at paint time. Left unset it follows
       the theme's --control-height token, so the strip is 28 at classic density and 38 at
       modern density automatically. Set it explicitly and that value wins; assign
@@ -795,24 +1047,84 @@ type
       and hit test: keep the handler cheap and free of side effects. }
     property OnGetTabState: TTyTabGetStateEvent read FOnGetTabState write SetOnGetTabState;
     property OnTabPinClick: TTyTabPinClickEvent read FOnTabPinClick write FOnTabPinClick;
+    { #429. Owner draw -- see TTyTabStripDrawTabEvent and TTyTabStripDrawTabContentEvent. With
+      both assigned, OnDrawTab has the tab and OnDrawTabContent is not asked. Each is asked tab
+      by tab in index order, for the visible tabs only. }
+    property OnDrawTab: TTyTabStripDrawTabEvent read FOnDrawTab write SetOnDrawTab;
+    property OnDrawTabContent: TTyTabStripDrawTabContentEvent read FOnDrawTabContent
+      write SetOnDrawTabContent;
+    { #431. Two glyph buttons at the band's trailing end (the right end; the left one mirrored;
+      the bottom of a side band), the new-tab button nearer the tabs. They take their stretch
+      off the tabs' run: the tabs fold, or overflow and scroll, before them. TTabView's names.
+        ShowAddTabButton    a "+" that adds a tab (NewTab; OnInitTab sets it up). Ctrl+T does
+                            the same while the strip has the focus.
+        ShowTabsMenuButton  a drop-down chevron that lists every tab in a menu and selects the
+                            one picked. Alt+Down and F4 open it while the strip has the focus.
+      Their look is the theme's TyTabButton rule (:hover, :active while pressed), their size
+      --tab-button-width and --tab-button-size, their marks --glyph-tab-add / --glyph-tab-menu.
+      Off by default, as the strip was. Inert at design time.
+      Declared PROTECTED below, and public on TTyPageControl / TTyTabSet: TTyRibbon's own
+      chrome holds the band's trailing end (its collapse chevron), and the ribbon never raises
+      them. }
     property OnChanging: TTyTabChangingEvent read FOnChanging write FOnChanging;
     property OnReorder: TTyTabReorderEvent read FOnReorder write FOnReorder;
   protected
     { Protected, as TCustomTabControl.OnChange is (comctrls.pp:472). }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { #430. A caption that does not fit its tab -- one narrowed by TabWidth, TabMaxWidth or a
+      width of its own -- breaks into lines (at spaces, and between CJK characters) instead of
+      ending in an ellipsis, and so does a caption with line breaks in it; the band grows to
+      the tab with the most lines (on a left or right band that tab grows down the band).
+      TTabView's TabOptions.WordWrap. Not MultiLine, which lays the TABS out in several rows.
+      Off by default, which is the strip as it was. With TabHeight = 0 there is no band to grow.
+
+      PROTECTED here and public on TTyPageControl / TTyTabSet, for the reason MultiLine has
+      HeaderMultiLine: TTyRibbon's chrome is one row tall, and a wrapped caption would grow its
+      band under that chrome. The ribbon never raises it. }
+    property TabWordWrap: Boolean read FTabWordWrap write SetTabWordWrap default False;
+    { #431. See the public section above (by NewTab) for what they do. }
+    property ShowAddTabButton: Boolean read FShowAddTabButton write SetShowAddTabButton
+      default False;
+    property ShowTabsMenuButton: Boolean read FShowTabsMenuButton write SetShowTabsMenuButton
+      default False;
+    property OnInitTab: TTyTabInitEvent read FOnInitTab write FOnInitTab;
+    { #433. Delphi 13.2 TTabView's BackgroundHitTestTransparent: when the strip sits in a
+      TTyTitleBar, a press on its empty part -- no tab, no overflow arrow, no strip-end
+      button -- is the title bar's: the window drags from there, a double click maximizes it
+      (or does the form's CaptionAction), and the bar's OnMouseDown / OnDblClick hear it. The
+      strip does not: no OnMouseDown, OnClick or OnDblClick of its own, and it takes no focus.
+      Off the title bar, and at design time, it changes nothing.
+
+      Off on the engine, which TTyPageControl and TTyRibbon keep; TTyTabSet raises it and
+      turns it on (see there). Every widgetset: the press is handed on in code rather than by
+      the Win32 hit-test answer TTabView gives (HTTRANSPARENT), which GTK, Qt and Cocoa do not
+      have. }
+    property BackgroundHitTestTransparent: Boolean read FBackgroundHitTestTransparent
+      write FBackgroundHitTestTransparent default False;
   end;
 
 function TyTabCloseShowOf(const AText: string): TTyTabCloseShow;
 
 implementation
 
-{$IF LCL_FULLVERSION < 4000000}
 uses
-  Forms;   // Application.ActivateHint -- see MouseMove
-{$ENDIF}
+  LCLIntf, // IntersectClipRect -- the owner-draw clip (#429)
+  tyControls.Menu,  // TTyImagesMenu -- the themed tabs menu (#431)
+  tyControls.StrConsts   // the strip-end buttons' tooltips (#431)
+  {$IFDEF LCLWin32}
+  , tyControls.Form
+  {$ENDIF}
+  {$IF LCL_FULLVERSION < 4000000}
+  , Forms   // Application.ActivateHint -- see MouseMove
+  {$ENDIF};
 
 type
   TTyDialogCharAccess = class(TControl);   // DialogChar is protected
+  { #433: a title bar's mouse methods are protected; the strip hands a press to them. }
+  TTyHandOffAccess = class(TControl);
+  {$IFDEF LCLWin32}
+  TTyTitleBarAccess = class(TTyCustomTitleBar);
+  {$ENDIF}
 
 { #223. The word of --tab-close-show. Anything else, and nothing, is 'always'. }
 function TyTabCloseShowOf(const AText: string): TTyTabCloseShow;
@@ -837,6 +1149,8 @@ const
   TyTabCloseColorTokens: array[0..3] of string = ('--tab-close-color',
     '--tab-close-background', '--tab-close-hover-color', '--tab-close-hover-background');
   TyTabCloseMetricTokens: array[0..1] of string = ('--tab-close-radius', '--tab-close-size');
+  { #430. TabWidth, TabMinWidth, TabMaxWidth, by their index. }
+  TyTabWidthTokens: array[0..2] of string = ('--tab-width', '--tab-min-width', '--tab-max-width');
 
 constructor TTyTabCloseButton.Create(AStrip: TTyCustomTabStrip);
 begin
@@ -994,6 +1308,7 @@ begin
   { FTimer is owned by Self (would be freed by DestroyComponents), but free it
     explicitly first so the OnTimer callback can never fire mid-teardown. }
   FreeAndNil(FTimer);
+  FreeAndNil(FTabsMenu);   // #431: nobody else owns it
   TyAccelUnregister(Self);
   FreeAndNil(FCloseButton);
   inherited Destroy;
@@ -1126,8 +1441,8 @@ begin
   if csLoading in ComponentState then Exit;
   { #173: on a side band the thickness is the widest tab, and folded rows are as many as the
     captions need -- a caption, an icon, a page shown or added can change it. The pages were
-    left at the old inset. }
-  if BandIsVertical or HeaderMultiLine then
+    left at the old inset. #430: a caption that wraps can add a line to the band too. }
+  if BandNeedsLayout then
     HeaderLayoutChanged
   else
     Invalidate;
@@ -1396,6 +1711,377 @@ begin
   Invalidate;
 end;
 
+{ #430. What this strip's own StyleOverride declares, or -1: the theme's. }
+function TTyCustomTabStrip.GetWidthToken(AIndex: Integer): Integer;
+begin
+  if not OwnStyleMetric(TyTabWidthTokens[AIndex], Result) then Result := -1;
+  if Result < -1 then Result := -1;
+end;
+
+{ Writes the declaration, or takes it out for any negative. Setting the value it shows changes
+  nothing, so an override written by hand survives a round through the Object Inspector. The
+  StyleOverride change is what lays the strip out again (StyleLayoutChanged). }
+procedure TTyCustomTabStrip.SetWidthToken(AIndex: Integer; AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if GetWidthToken(AIndex) = AValue then Exit;
+  if AValue < 0 then
+    StyleOverride := TyOverrideWith(StyleOverride, TyTabWidthTokens[AIndex], '')
+  else
+    StyleOverride := TyOverrideWith(StyleOverride, TyTabWidthTokens[AIndex],
+      IntToStr(AValue) + 'px');
+end;
+
+procedure TTyCustomTabStrip.SetTabWordWrap(AValue: Boolean);
+begin
+  if FTabWordWrap = AValue then Exit;
+  FTabWordWrap := AValue;
+  HeaderLayoutChanged;   // the band may grow or shrink: the pages follow it
+end;
+
+function TTyCustomTabStrip.BandNeedsLayout: Boolean;
+begin
+  Result := BandIsVertical or HeaderMultiLine or FTabWordWrap;
+end;
+
+{ --- The empty part of a strip in a title bar (#433) ------------------------------------- }
+
+function TTyCustomTabStrip.TitleBarHost: TControl;
+var
+  p: TWinControl;
+  barTag: ITyTitleBarTag;
+begin
+  Result := nil;
+  if not FBackgroundHitTestTransparent or (csDesigning in ComponentState) then Exit;
+  p := Parent;
+  while p <> nil do
+  begin
+    if Supports(p, ITyTitleBarTag, barTag) then Exit(p);
+    p := p.Parent;
+  end;
+end;
+
+function TTyCustomTabStrip.IsBackgroundAt(X, Y: Integer): Boolean;
+begin
+  Result := True;
+  if not HitBandMinor(X, Y) then Exit;   // off the band: nothing of the strip's is there
+  RebuildLayout(Font.PixelsPerInch);
+  if FShowScrollAffordance and
+     (HitRect(FScrollLeftRect, X, Y) or HitRect(FScrollRightRect, X, Y)) then Exit(False);
+  if TabButtonAt(X, Y) <> tbkNone then Exit(False);
+  if IndexOfTabAt(X, Y) >= 0 then Exit(False);
+end;
+
+function TTyCustomTabStrip.TitleBarHandlesContextAt(AHost: TControl; const APt: TPoint): Boolean;
+begin
+  Result := (AHost <> nil) and (AHost = TitleBarHost) and IsEnabled
+    and (GetPopupMenu = nil) and IsBackgroundAt(APt.X, APt.Y);
+end;
+
+procedure TTyCustomTabStrip.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  bar: TControl;
+  screenPoint: TPoint;
+begin
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or ((MousePos.X = -1) and (MousePos.Y = -1)) then Exit;
+  bar := TitleBarHost;
+  if not TitleBarHandlesContextAt(bar, MousePos) then Exit;
+  { Some widgetsets deliver this message only to the control under the pointer.
+    Route it through the title bar's LCL handler, including its custom popup menu. }
+  screenPoint := ClientToScreen(MousePos);
+  Handled := bar.Perform(LM_CONTEXTMENU, 0,
+    LPARAM(MakeLong(Word(screenPoint.X), Word(screenPoint.Y)))) <> 0;
+end;
+
+function TTyCustomTabStrip.PointIn(AAncestor: TControl; X, Y: Integer): TPoint;
+var
+  c: TControl;
+begin
+  Result := Point(X, Y);
+  if (AAncestor is TWinControl) and TWinControl(AAncestor).HandleAllocated
+     and HandleAllocated then
+    Exit(AAncestor.ScreenToClient(ClientToScreen(Result)));
+  { no windows yet: walk up, the way the align engine placed each control in its parent }
+  c := Self;
+  while (c <> nil) and (c <> AAncestor) do
+  begin
+    Inc(Result.X, c.Left);
+    Inc(Result.Y, c.Top);
+    c := c.Parent;
+  end;
+end;
+
+procedure TTyCustomTabStrip.Click;
+begin
+  if FBarGesture then Exit;   // the click was the title bar's
+  inherited Click;
+end;
+
+procedure TTyCustomTabStrip.DblClick;
+var
+  bar: TControl;
+begin
+  if FBarGesture then
+  begin
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      {$IFDEF LCLWin32}
+      { The capture is the strip's, not the bar's: release it here, as the bar releases its own
+        before a native maximize. }
+      if GetCaptureControl = Self then SetCaptureControl(nil);
+      {$ENDIF}
+      TTyHandOffAccess(bar).DblClick;
+    end;
+    Exit;
+  end;
+  inherited DblClick;
+end;
+
+{ --- The strip-end buttons (#431) ------------------------------------------------------ }
+
+procedure TTyCustomTabStrip.SetShowAddTabButton(AValue: Boolean);
+begin
+  if FShowAddTabButton = AValue then Exit;
+  FShowAddTabButton := AValue;
+  FHoverButton := tbkNone;
+  FPressedButton := tbkNone;
+  TabsChanged;   // the run is shorter: the tabs fold or overflow sooner
+  Invalidate;
+end;
+
+procedure TTyCustomTabStrip.SetShowTabsMenuButton(AValue: Boolean);
+begin
+  if FShowTabsMenuButton = AValue then Exit;
+  FShowTabsMenuButton := AValue;
+  FHoverButton := tbkNone;
+  FPressedButton := tbkNone;
+  TabsChanged;
+  Invalidate;
+end;
+
+function TTyCustomTabStrip.TrailButtonsPx(APPI: Integer): Integer;
+var
+  n: Integer;
+begin
+  Result := 0;
+  if TabHPx(APPI) <= 0 then Exit;   // no band, no buttons on it
+  n := Ord(FShowAddTabButton) + Ord(FShowTabsMenuButton);
+  if n = 0 then Exit;
+  Result := n * Max(1, MulDiv(Max(0, StyleMetric('--tab-button-width', TyTabButtonWidth)),
+    APPI, 96));
+end;
+
+function TTyCustomTabStrip.TabRunPx(APPI: Integer): Integer;
+begin
+  Result := MainVisiblePx - TrailButtonsPx(APPI);
+end;
+
+function TTyCustomTabStrip.CutTrail(const ABand: TRect; AReserve: Integer): TRect;
+begin
+  Result := ABand;
+  if AReserve <= 0 then Exit;
+  if BandIsVertical then
+    Dec(Result.Bottom, AReserve)
+  else if HeaderRightToLeft then
+    Inc(Result.Left, AReserve)
+  else
+    Dec(Result.Right, AReserve);
+  if Result.Right < Result.Left then Result.Right := Result.Left;
+  if Result.Bottom < Result.Top then Result.Bottom := Result.Top;
+end;
+
+function TTyCustomTabStrip.TabButtonRect(AKind: TTyTabButtonKind): TRect;
+begin
+  RebuildLayout(Font.PixelsPerInch);
+  case AKind of
+    tbkAdd:  Result := FAddBtnRect;
+    tbkMenu: Result := FMenuBtnRect;
+  else
+    Result := Rect(0, 0, 0, 0);
+  end;
+end;
+
+function TTyCustomTabStrip.TabButtonAt(X, Y: Integer): TTyTabButtonKind;
+begin
+  Result := tbkNone;
+  if not (FShowAddTabButton or FShowTabsMenuButton) then Exit;
+  RebuildLayout(Font.PixelsPerInch);
+  if HitRect(FAddBtnRect, X, Y) then Exit(tbkAdd);
+  if HitRect(FMenuBtnRect, X, Y) then Exit(tbkMenu);
+end;
+
+function TTyCustomTabStrip.AddTabData: Integer;
+begin
+  Result := -1;   // the base owns no tab data, so it cannot add a tab
+end;
+
+function TTyCustomTabStrip.NewTab: Integer;
+begin
+  Result := AddTabData;
+  if (Result < 0) or (Result >= GetTabCount) then Exit(-1);
+  if Assigned(FOnInitTab) then FOnInitTab(Self, Result);
+  { The handler may have done anything to the tabs; select the new one only if it is still
+    there. SetTabIndex scrolls it into view and fires OnChanging / OnChange. }
+  if (Result >= 0) and (Result < GetTabCount) then
+    TabIndex := Result
+  else
+    Result := -1;
+end;
+
+procedure TTyCustomTabStrip.PopulateTabsMenu(AItems: TMenuItem);
+var
+  i: Integer;
+  it: TMenuItem;
+begin
+  for i := 0 to GetTabCount - 1 do
+  begin
+    if not GetTabVisibleAt(i) then Continue;   // a tab that is not on the band cannot be picked
+    it := TMenuItem.Create(AItems.Owner);
+    it.Caption := GetTabCaption(i);
+    it.Tag := i;
+    it.RadioItem := True;
+    it.Checked := i = FTabIndex;
+    it.ImageIndex := TabImageIndex(i);
+    it.OnClick := @TabsMenuItemClick;
+    AItems.Add(it);
+  end;
+end;
+
+procedure TTyCustomTabStrip.TabsMenuItemClick(Sender: TObject);
+var
+  idx: Integer;
+begin
+  if not (Sender is TMenuItem) then Exit;
+  idx := TMenuItem(Sender).Tag;
+  if (idx >= 0) and (idx < GetTabCount) then
+    TabIndex := idx;
+end;
+
+function TTyCustomTabStrip.TabsMenu: TPopupMenu;
+begin
+  if FTabsMenu = nil then
+  begin
+    FTabsMenu := TTyImagesMenu.Create(nil);
+    FTabsMenu.OnClose := @TabsMenuClosed;
+  end;
+  { Themed like the strip it drops from, with the strip's icons. }
+  TTyImagesMenu(FTabsMenu).Controller := ActiveController;
+  TTyImagesMenu(FTabsMenu).Images := FImages;
+  FTabsMenu.Items.Clear;
+  PopulateTabsMenu(FTabsMenu.Items);
+  Result := FTabsMenu;
+end;
+
+procedure TTyCustomTabStrip.PopupTabsMenu(AMenu: TPopupMenu; const AScreenPt: TPoint);
+begin
+  if AMenu = nil then Exit;
+  AMenu.PopupComponent := Self;   // TTyPopupMenu mirrors with the control it drops from
+  AMenu.PopUp(AScreenPt.X, AScreenPt.Y);
+end;
+
+procedure TTyCustomTabStrip.TabsMenuClosed(Sender: TObject);
+begin
+  FTabsMenuClosedAt := GetTickCount64;
+end;
+
+function TTyCustomTabStrip.TabsMenuJustShown: Boolean;
+const
+  ReopenGuardMs = 200;  // same guard as the title bar's window menu
+begin
+  Result := (FTabsMenu <> nil) and ((ActivePopupMenu = FTabsMenu)
+    or ((FTabsMenuClosedAt <> 0) and
+        (GetTickCount64 - FTabsMenuClosedAt < ReopenGuardMs)));
+end;
+
+function TTyCustomTabStrip.ShowTabsMenu: Boolean;
+var
+  m: TPopupMenu;
+  r: TRect;
+  pt: TPoint;
+begin
+  Result := False;
+  if (csDesigning in ComponentState) or
+    ((FTabsMenu <> nil) and (ActivePopupMenu = FTabsMenu)) then Exit;
+  m := TabsMenu;
+  if m.Items.Count = 0 then Exit;
+  RebuildLayout(Font.PixelsPerInch);
+  r := FMenuBtnRect;
+  if r.Right <= r.Left then
+    r := CutTrail(BandRect, 0);   // no button: hang it off the band
+  { under the button, from its reading-start edge }
+  if HeaderRightToLeft then
+    pt := Point(r.Right, r.Bottom)
+  else
+    pt := Point(r.Left, r.Bottom);
+  if HandleAllocated then pt := ClientToScreen(pt);
+  PopupTabsMenu(m, pt);
+  Result := True;
+end;
+
+{ The two buttons, each a chip in the TyTabButton look of its state (at rest, under the
+  pointer, pressed) with its mark in the rule's ink. The marks are the painter's own -- a plus
+  drawn from two bars, and the drop chevron every drop field draws -- behind the icon-font
+  seams --glyph-tab-add and --glyph-tab-menu. }
+procedure TTyCustomTabStrip.PaintTabButtons(P: TTyPainter);
+var
+  k: TTyTabButtonKind;
+  R, Chip: TRect;
+  S: TTyStyleSet;
+  States: TTyStateSet;
+  side, arm, t, cx, cy: Integer;
+begin
+  for k := tbkAdd to tbkMenu do
+  begin
+    if k = tbkAdd then R := FAddBtnRect else R := FMenuBtnRect;
+    if (R.Right <= R.Left) or (R.Bottom <= R.Top) then Continue;
+    if not IsEnabled then
+      States := [tysDisabled]
+    else if (FPressedButton = k) and (FHoverButton = k) then
+      States := [tysActive]
+    else if FHoverButton = k then
+      States := [tysHover]
+    else
+      States := [tysNormal];
+    S := ActiveController.Model.ResolveStyle('TyTabButton', '', States);
+    side := MulDiv(Max(0, StyleMetric('--tab-button-size', TyTabButtonSize)), P.PPI, 96);
+    side := Min(side, Min(R.Right - R.Left, R.Bottom - R.Top));
+    if side < 1 then Continue;
+    Chip.Left := R.Left + (R.Right - R.Left - side) div 2;
+    Chip.Top := R.Top + (R.Bottom - R.Top - side) div 2;
+    Chip.Right := Chip.Left + side;
+    Chip.Bottom := Chip.Top + side;
+    TyFillSubElement(P, Chip, S, TyEffectiveCorners(S));
+    if k = tbkAdd then
+    begin
+      if not TyTryDrawGlyphOverride(P, ActiveController, Chip, '--glyph-tab-add', S.TextColor) then
+      begin
+        { a plus of whole pixels, the close glyph's share of the chip, one stroke wide }
+        arm := side - 2 * MulDiv(side, 3, 11);
+        if arm < 3 then arm := side;
+        t := Max(1, MulDiv(1, P.PPI, 96));
+        cx := Chip.Left + (side - t) div 2;
+        cy := Chip.Top + (side - t) div 2;
+        P.BeginPath;
+        P.RectPath(Chip.Left + (side - arm) div 2, cy, Chip.Left + (side - arm) div 2 + arm, cy + t);
+        P.RectPath(cx, Chip.Top + (side - arm) div 2, cx + t, Chip.Top + (side - arm) div 2 + arm);
+        P.FillPath(S.TextColor);
+      end;
+    end
+    else
+      if not TyTryDrawGlyphOverride(P, ActiveController, Chip, '--glyph-tab-menu', S.TextColor) then
+        TyDrawDropChevron(P, ActiveController, Chip, S.TextColor);
+  end;
+end;
+
+procedure TTyCustomTabStrip.StyleLayoutChanged;
+begin
+  inherited StyleLayoutChanged;   // the pages, laid out in the band's new inset
+  InvalidatePreferredSize;
+  if AutoSize then AdjustSize;
+end;
+
 procedure TTyCustomTabStrip.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
@@ -1472,11 +2158,12 @@ end;
   MultiLine had to join BandIsVertical in that test. It is the one line of the band-geometry
   chain that folding does change: InsetForBand, BandBoxPx and BandRect all already speak in
   terms of this answer, which is the whole reason the row count is folded into the THICKNESS
-  and not carried separately. }
+  and not carried separately. #430: so did wrapped captions, which make a row as tall as the
+  tab with the most lines. }
 function TTyCustomTabStrip.BandThicknessPx: Integer;
 begin
   if TabHPx(Font.PixelsPerInch) <= 0 then Exit(0);   // TabHeight = 0 still means NO band
-  if not (BandIsVertical or HeaderMultiLine) then Exit(TabHPx(Font.PixelsPerInch));
+  if not BandNeedsLayout then Exit(TabHPx(Font.PixelsPerInch));
   RebuildLayout(Font.PixelsPerInch);
   Result := FBandThickness;
 end;
@@ -1545,22 +2232,34 @@ var
   Mains: array of Integer;   // pass 2: each tab's FINAL main-axis extent (post-justification)
   Rows:  array of Integer;   // pass 2: which row each tab folded into
   Slots: array of Boolean;   // pass 1: does the tab have a slot (close glyph, dot or pin)
+  Tall:  array of Integer;   // pass 1: how tall the tab's wrapped caption makes it (#430)
   St: TTyTabState;
   PreviewStyle: TTyStyleSet;
   HavePreviewStyle: Boolean;
   Band: TRect;
   dispCap: string;
   mpm: Integer;
+  FixedW, MaxW, Natural, Room, LineHLog, BlockW, BlockH, LineH: Integer;
+  CapStyle: TTyStyleSet;
 begin
   SetLength(FHeaderRects, GetTabCount);
   SetLength(FCloseRects, GetTabCount);
   SetLength(FIconRects, GetTabCount);
+  SetLength(FCapLines, GetTabCount);
+  SetLength(FCapSqueezed, GetTabCount);
 
   Vert      := BandIsVertical;
   Multi     := HeaderMultiLine;
   TabH      := TabHPx(APPI);
   Pad       := MulDiv(ActiveController.Metric('--tab-padding', TyTabPad), APPI, 96);
-  MinW      := MulDiv(ActiveController.Metric('--tab-min-width', TyTabMinWidth), APPI, 96);
+  { #430: the three width tokens, read through this strip's own StyleOverride -- which is
+    where TabWidth / TabMinWidth / TabMaxWidth write them -- and then the theme. 0 is "none"
+    for the fixed width and the cap; a negative is no length. }
+  MinW      := MulDiv(Max(0, StyleMetric('--tab-min-width', TyTabMinWidth)), APPI, 96);
+  FixedW    := MulDiv(Max(0, StyleMetric('--tab-width', TyTabFixedWidth)), APPI, 96);
+  MaxW      := MulDiv(Max(0, StyleMetric('--tab-max-width', TyTabMaxWidth)), APPI, 96);
+  LineHLog  := 0;
+  if FTabWordWrap then LineHLog := TyLineHeight(ActiveController);
   CloseSize := MulDiv(StyleMetric('--tab-close-size', TyTabCloseSize), APPI, 96);   // #223
   Gap       := MulDiv(ActiveController.Metric('--tab-gap', TyTabGap),  APPI, 96);
   Margin    := MulDiv(ActiveController.Metric('--tab-margin', TyTabMargin),  APPI, 96);
@@ -1580,9 +2279,13 @@ begin
     top/bottom band nothing below changes it. }
   SetLength(Boxes, GetTabCount);
   SetLength(Slots, GetTabCount);
+  SetLength(Tall, GetTabCount);
   RowThick := TabH;
   for I := 0 to GetTabCount - 1 do
   begin
+    FCapLines[I] := '';
+    FCapSqueezed[I] := False;
+    Tall[I] := TabH;
     { A hidden tab measures zero: it takes no room, widens no side band, and every
       later pass sees the 0 instead of asking again. }
     if not GetTabVisibleAt(I) then
@@ -1606,21 +2309,61 @@ begin
         PreviewStyle := TabTextStyle(True, PreviewFontFlags, [tysNormal], True);
         HavePreviewStyle := True;
       end;
-      TW := TabCaptionWidth(dispCap, PreviewStyle, APPI) + 2 * Pad;
+      CapStyle := PreviewStyle;
     end
     else
-      TW := TabCaptionWidth(dispCap, TabStyle, APPI) + 2 * Pad;
+      CapStyle := TabStyle;
+    TW := TabCaptionWidth(dispCap, CapStyle, APPI) + 2 * Pad;
     if (IconSize > 0) and (TabImageIndex(I) >= 0) then Inc(TW, IconSlot);
-    if Slots[I] then
-    begin
-      Inc(TW, CloseSlot);
-      if TW < (MinW + CloseSlot) then TW := MinW + CloseSlot;
-    end
+    if Slots[I] then Inc(TW, CloseSlot);
+    Natural := TW;
+    { #430. A width that was asked for -- the tab's own, else the strip's TabWidth -- is the
+      width, floor and cap aside. Otherwise the caption's own width, capped at TabMaxWidth and
+      then floored at TabMinWidth (a slot adds to the floor, as it always did), so a floor
+      above the cap wins, as min-width does over max-width in CSS. }
+    if St.Width > 0 then
+      TW := MulDiv(St.Width, APPI, 96)
+    else if FixedW > 0 then
+      TW := FixedW
     else
-      if TW < MinW then TW := MinW;
+    begin
+      if (MaxW > 0) and (TW > MaxW) then TW := MaxW;
+      if Slots[I] then
+      begin
+        if TW < (MinW + CloseSlot) then TW := MinW + CloseSlot;
+      end
+      else
+        if TW < MinW then TW := MinW;
+    end;
+    if TW < 1 then TW := 1;
+    FCapSqueezed[I] := TW < Natural;
+    { #430. Wrapping: a squeezed caption, or one with line breaks of its own, is broken into
+      lines at the room the tab leaves it, and the tab is as tall as those lines need -- one
+      tab height for the first line, one line box more for each further one, so a one-line
+      caption keeps exactly the height it had. No band (TabHeight = 0), nothing to grow. }
+    if FTabWordWrap and (TabH > 0) and (dispCap <> '') and
+       (FCapSqueezed[I] or (Pos(#10, dispCap) > 0) or (Pos(#13, dispCap) > 0)) then
+    begin
+      Room := TW - 2 * Pad;
+      if (IconSize > 0) and (TabImageIndex(I) >= 0) then Dec(Room, IconSlot);
+      if Slots[I] then Dec(Room, CloseSlot);
+      if Room < 1 then Room := 1;
+      FCapLines[I] := TyWrapTextToWidth(dispCap, CapStyle.FontName, ResolveFontSize(CapStyle),
+        CapStyle.FontWeight, APPI, Room);
+      TyMeasureTextBlock(FCapLines[I], CapStyle.FontName, ResolveFontSize(CapStyle),
+        CapStyle.FontWeight, APPI, 0, LineHLog, BlockW, BlockH);
+      TyMeasureTextBlock('Ag', CapStyle.FontName, ResolveFontSize(CapStyle),
+        CapStyle.FontWeight, APPI, 0, LineHLog, BlockW, LineH);
+      if BlockH > LineH then
+        Tall[I] := TabH + BlockH - LineH
+      else
+        FCapLines[I] := '';   // it fit on one line after all: drawn as it always was
+    end;
     Boxes[I] := TW;
     { A side band is only as wide as it has to be, and never narrower than one row. }
     if Vert and (TW > RowThick) then RowThick := TW;
+    { A top or bottom band's rows are as tall as its tallest tab. }
+    if (not Vert) and (Tall[I] > RowThick) then RowThick := Tall[I];
   end;
 
   { Pass 2a -- FOLD. RowThick is ONE row's extent across the cross axis, and it comes from
@@ -1636,7 +2379,10 @@ begin
     than the whole band at the START of its row, pushing it onto the next one and leaving the
     row it came from EMPTY. An over-wide tab has to be allowed to overhang a row of its own;
     there is nowhere narrower to put it. }
-  MainVisible := MainVisiblePx;
+  { #431: the strip-end buttons take their stretch off the run first -- the tabs fold, or
+    overflow, before them. 0 without buttons, which is the run as it always was. }
+  FTrailReservePx := TrailButtonsPx(APPI);
+  MainVisible := MainVisiblePx - FTrailReservePx;
   WrapLimit   := MainVisible - HeaderLeftInset;
   if WrapLimit < 1 then WrapLimit := 1;
 
@@ -1646,9 +2392,10 @@ begin
   X   := 0;
   for I := 0 to GetTabCount - 1 do
   begin
-    { A hidden tab's extent is 0 on BOTH axes (the Vert branch would hand it TabH). }
+    { A hidden tab's extent is 0 on BOTH axes (the Vert branch would hand it TabH). On a side
+      band each tab is as tall as its own wrapped caption needs (#430) -- one TabH unwrapped. }
     if not GetTabVisibleAt(I) then MainExt := 0
-    else if Vert then MainExt := TabH
+    else if Vert then MainExt := Tall[I]
     else MainExt := Boxes[I];
     if Multi and (X > 0) and (X + MainExt > WrapLimit) then
     begin
@@ -1817,10 +2564,12 @@ begin
       Built from the LOCAL FBandThickness rather than from BandRect, which is the same rect:
       BandRect asks BandThicknessPx, and on a vertical (or folded) band BandThicknessPx asks
       RebuildLayout -- i.e. this function. FBandThickness is that answer, set just above.
-      Only reached with Multi = False, so the band is one row here either way. }
+      Only reached with Multi = False, so the band is one row here either way.
+      #431: the arrows bound the run, so they stop where the strip-end buttons start. }
     Band := BandBoxPx(Width, Height, FBandThickness);
     if HeaderRightToLeft then
       Band := BidiFlipRect(Band, Rect(0, 0, Width, 0), True);
+    Band := CutTrail(Band, FTrailReservePx);
     if Vert then
     begin
       FScrollLeftRect  := Rect(Band.Left, Band.Top, Band.Right, Band.Top + ArrowW);
@@ -1856,6 +2605,44 @@ begin
   if MaxScroll < 0 then MaxScroll := 0;
   if FHeaderScroll > MaxScroll then FHeaderScroll := MaxScroll;
   if FHeaderScroll < 0 then FHeaderScroll := 0;
+
+  { #431. The strip-end buttons, in the stretch the run left them at the band's trailing end:
+    the new-tab button nearer the tabs, the all-tabs button at the very end. Physical rects,
+    like the arrows, spanning the band's thickness. }
+  FAddBtnRect  := Rect(0, 0, 0, 0);
+  FMenuBtnRect := Rect(0, 0, 0, 0);
+  if FTrailReservePx > 0 then
+  begin
+    Band := BandBoxPx(Width, Height, FBandThickness);
+    if HeaderRightToLeft then
+      Band := BidiFlipRect(Band, Rect(0, 0, Width, 0), True);
+    K := FTrailReservePx;
+    if FShowAddTabButton and FShowTabsMenuButton then K := FTrailReservePx div 2;
+    if Vert then
+    begin
+      if FShowTabsMenuButton then
+        FMenuBtnRect := Rect(Band.Left, Band.Bottom - K, Band.Right, Band.Bottom);
+      if FShowAddTabButton then
+        FAddBtnRect := Rect(Band.Left, Band.Bottom - FTrailReservePx, Band.Right,
+          Band.Bottom - FTrailReservePx + K);
+    end
+    else if HeaderRightToLeft then
+    begin
+      if FShowTabsMenuButton then
+        FMenuBtnRect := Rect(Band.Left, Band.Top, Band.Left + K, Band.Bottom);
+      if FShowAddTabButton then
+        FAddBtnRect := Rect(Band.Left + FTrailReservePx - K, Band.Top,
+          Band.Left + FTrailReservePx, Band.Bottom);
+    end
+    else
+    begin
+      if FShowTabsMenuButton then
+        FMenuBtnRect := Rect(Band.Right - K, Band.Top, Band.Right, Band.Bottom);
+      if FShowAddTabButton then
+        FAddBtnRect := Rect(Band.Right - FTrailReservePx, Band.Top,
+          Band.Right - FTrailReservePx + K, Band.Bottom);
+    end;
+  end;
 end;
 
 function TTyCustomTabStrip.TyTabHeaderRect(AIndex: Integer): TRect;
@@ -1906,7 +2693,7 @@ begin
   StripW := 0;
   for I := 0 to High(FHeaderRects) do
     if FHeaderRects[I].Right > StripW then StripW := FHeaderRects[I].Right;
-  MainVisible  := MainVisiblePx;
+  MainVisible  := TabRunPx(Font.PixelsPerInch);   // #431: less the strip-end buttons
   AffordanceW  := MulDiv(ActiveController.Metric('--tab-arrow-band', TyTabArrowBand), Font.PixelsPerInch, 96) * 2;
   Result := StripW - (MainVisible - AffordanceW);
   if Result < 0 then Result := 0;
@@ -1964,7 +2751,7 @@ var
   R, Band: TRect;
 begin
   R := AContentRect;
-  OffsetRect(R, HeaderShiftPx, 0);
+  Types.OffsetRect(R, HeaderShiftPx, 0);
   Band := BandBoxPx(Width, Height, BandThicknessPx);
   if BandIsVertical then
     { main -> y, cross -> x }
@@ -2069,12 +2856,12 @@ begin
       starting edge. Measure "into view" in content-minus-scroll space, where the visible
       run is [0, MainVisiblePx - 2*ArrowW] with BOTH arrow bands reserved. }
     VisLeft  := 0;
-    VisRight := MainVisiblePx - 2 * ArrowW;
+    VisRight := TabRunPx(Font.PixelsPerInch) - 2 * ArrowW;   // #431: less the buttons
   end
   else
   begin
     VisLeft  := 0;
-    VisRight := MainVisiblePx;
+    VisRight := TabRunPx(Font.PixelsPerInch);
   end;
 
   Want := FHeaderScroll;
@@ -2221,7 +3008,8 @@ begin
       Result := Rect(Min(FScrollLeftRect.Right, FScrollRightRect.Right), ABand.Top,
                      Max(FScrollLeftRect.Left,  FScrollRightRect.Left),  ABand.Bottom)
   else
-    Result := ABand;
+    { #431: all of it but the strip-end buttons' stretch (the whole band without them) }
+    Result := CutTrail(ABand, FTrailReservePx);
 end;
 
 function TTyCustomTabStrip.ActiveTabOnScreen: Boolean;
@@ -2291,6 +3079,8 @@ begin
     if HitRect(FScrollLeftRect, X, Y) then Exit;
     if HitRect(FScrollRightRect, X, Y) then Exit;
   end;
+  { #431: nor are the strip-end buttons. }
+  if HitRect(FAddBtnRect, X, Y) or HitRect(FMenuBtnRect, X, Y) then Exit;
   { BOTH axes, on every band and whether it folded or not.
 
     It used to be the MAIN axis alone, because a single-row tab spans the whole band across
@@ -2394,7 +3184,7 @@ begin
   for I := 0 to GetTabCount - 1 do
   begin
     HR := FHeaderRects[I];
-    OffsetRect(HR, HeaderShiftPx, 0); // shifted midpoint (incl. arrow-band inset)
+    Types.OffsetRect(HR, HeaderShiftPx, 0); // shifted midpoint (incl. arrow-band inset)
     { Content space always carries MAIN in x and CROSS in y, whichever edge the band ended up
       on -- so this stays the one forward comparison, and it is the paint's own midpoint
       because ToReadingMain/ToReadingCross are exactly the transform that placed the paint,
@@ -2469,6 +3259,18 @@ end;
 procedure TTyCustomTabStrip.GetTabStateAt(AIndex: Integer; var AState: TTyTabState);
 begin
   { The base owns no tab data, so it has no state to give. }
+end;
+
+function TTyCustomTabStrip.GetTabSelectedAt(AIndex: Integer): Boolean;
+begin
+  { The base keeps no selection beside TabIndex. }
+  Result := False;
+end;
+
+procedure TTyCustomTabStrip.TabClicked(AIndex: Integer; AShift: TShiftState;
+  var AHandled: Boolean);
+begin
+  { The base selects the tab: nothing to add. }
 end;
 
 procedure TTyCustomTabStrip.SetOnGetTabState(const AValue: TTyTabGetStateEvent);
@@ -2651,14 +3453,10 @@ end;
 function TTyCustomTabStrip.TabFreeRectAt(const APt: TPoint): TRect;
 var
   I: Integer;
-  R: TRect;
-begin
-  Result := Rect(0, 0, Width, Height);
-  RebuildLayout(Font.PixelsPerInch);
-  for I := 0 to GetTabCount - 1 do
+
+  procedure CutAway(const R: TRect);
   begin
-    if not GetTabVisibleAt(I) then Continue;
-    R := ToScreenRect(FHeaderRects[I]);
+    if (R.Right <= R.Left) or (R.Bottom <= R.Top) then Exit;
     if R.Right <= APt.X then
     begin
       if R.Right > Result.Left then Result.Left := R.Right;
@@ -2674,6 +3472,16 @@ begin
     else if R.Top > APt.Y then
       if R.Top < Result.Bottom then Result.Bottom := R.Top;
   end;
+
+begin
+  Result := Rect(0, 0, Width, Height);
+  RebuildLayout(Font.PixelsPerInch);
+  for I := 0 to GetTabCount - 1 do
+    if GetTabVisibleAt(I) then
+      CutAway(ToScreenRect(FHeaderRects[I]));
+  { #431: the strip-end buttons have hints of their own, so reaching one asks again too }
+  CutAway(FAddBtnRect);
+  CutAway(FMenuBtnRect);
 end;
 
 { LCL asks the control under the pointer what to show (only where ShowHint is on, its own
@@ -2686,10 +3494,22 @@ var
   Info: PHintInfo;
   Idx: Integer;
   TabHint: string;
+  Btn: TTyTabButtonKind;
 begin
   Info := PHintInfo(Message.LParam);
   if Info <> nil then
   begin
+    { #431: a strip-end button says what it does, the DB navigator's way; leaving it asks
+      again. Only where hints show at all (ShowHint, its own or its parent's), as LCL has it. }
+    Btn := TabButtonAt(Info^.CursorPos.X, Info^.CursorPos.Y);
+    if Btn <> tbkNone then
+    begin
+      if Btn = tbkAdd then Info^.HintStr := rsTyTabNewTabHint
+      else Info^.HintStr := rsTyTabAllTabsHint;
+      Info^.CursorRect := TabButtonRect(Btn);
+      inherited;
+      Exit;
+    end;
     Idx := IndexOfTabAt(Info^.CursorPos);
     if Idx >= 0 then
     begin
@@ -2838,32 +3658,403 @@ begin
   Invalidate;
 end;
 
-procedure TTyCustomTabStrip.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+{ #429/#430. The values every tab of one frame shares, read once for it. }
+procedure TTyCustomTabStrip.InitPaintCtx(out ACtx: TTyTabPaintCtx; APPI: Integer;
+  AFade: Boolean);
+var
+  IconSize: Integer;
+begin
+  ACtx := Default(TTyTabPaintCtx);
+  if APPI <= 0 then APPI := 96;
+  ACtx.PPI := APPI;
+  ACtx.Rtl := HeaderRightToLeft;
+  ACtx.Fade := AFade;
+  ACtx.PreviewFlags := PreviewFontFlags;   { the theme's, read once for the frame }
+  ACtx.LookRead := False;
+  ACtx.Pad := MulDiv(ActiveController.Metric('--tab-padding', TyTabPad), APPI, 96);
+  ACtx.Gap := MulDiv(ActiveController.Metric('--tab-gap', TyTabGap), APPI, 96);
+  ACtx.CloseSlot := MulDiv(StyleMetric('--tab-close-size', TyTabCloseSize), APPI, 96) + ACtx.Gap;
+  IconSize := IconPx(APPI);
+  if IconSize > 0 then
+    ACtx.IconSlot := IconSize +
+      MulDiv(ActiveController.Metric('--tab-icon-gap', TyTabIconGap), APPI, 96)
+  else
+    ACtx.IconSlot := 0;
+  if FTabWordWrap then
+    ACtx.LineHLog := TyLineHeight(ActiveController)
+  else
+    ACtx.LineHLog := 0;
+end;
+
+{ One tab's paint, cut into the three parts an owner-draw handler can take over (#429). With
+  all three it is the paint the strip has always done, in the same order: background, icon,
+  caption, slot. }
+procedure TTyCustomTabStrip.PaintTab(P: TTyPainter; AIndex: Integer;
+  const AHdr, ASlot, AIcon: TRect; AState: TTyTabDrawState; AParts: TTyTabPaintParts;
+  var ACtx: TTyTabPaintCtx);
+var
+  St: TTyTabState;
+  TabStates: TTyStateSet;
+  TabStyle, InactiveS, ActiveS, CloseS, SelS: TTyStyleSet;
+  CaptionInk, CloseInk: TTyColor;
+  CloseHi: TTyFill;
+  CloseRadius, IconIdx, mp: Integer;
+  HasSlot, HasIcon, OnClose: Boolean;
+  Mark: TTyTabSlotMark;
+  TextRect: TRect;
+  Corners: TTyCorners;
+  FadeEased: Single;
+  VariantClass, disp: string;
+begin
+  St := TabState(AIndex);
+  HasSlot := ASlot.Right > ASlot.Left;
+
+  { The look AState asks for -- the three the strip has always drawn a tab in: the current
+    tab (focused where the strip marks its focus on it), the tab under the pointer, the rest. }
+  TabStates := [];
+  if tdsActive in AState then
+  begin
+    Include(TabStates, tysActive);
+    if (tdsFocused in AState) and ActiveTabHasFocus then Include(TabStates, tysFocused);
+  end
+  else if tdsHot in AState then
+    Include(TabStates, tysHover)
+  else
+    Include(TabStates, tysNormal);
+
+  { The strip's font (#113); the current tab keeps the theme's ink, as a native tab does.
+    A preview tab takes the theme's preview look -- the style RebuildLayout measured it
+    with. }
+  TabStyle := TabTextStyle(St.Preview, ACtx.PreviewFlags, TabStates, not (tysActive in TabStates));
+  { The caption's ink: the state's TextColor where it gives one -- at rest, under the
+    pointer and selected alike, so a tab marked by its colour does not lose the mark as
+    the pointer crosses it -- and the theme's otherwise. A disabled strip keeps the
+    theme's ink throughout: a colour that says "look here" has no place on a control that
+    cannot be used. The dot takes this ink; the close glyph and the pin keep the theme's. }
+  CaptionInk := TabStyle.TextColor;
+  if (TyAlphaOf(St.TextColor) <> 0) and IsEnabled then
+    CaptionInk := St.TextColor;
+
+  if tppBackground in AParts then
+  begin
+    { Active-tab header cross-fade. For the newly-active tab only, while the
+      fade is mid-flight, blend the inactive TyTab background into the active
+      TyTab:active background. Resolving both states explicitly keeps the maths
+      independent of the live style and lets the eased animator drive the
+      visible colour. At Eased=1 (settled / headless-snapped) it is exactly the
+      active background, so existing tab pixel tests are unchanged. Only the
+      background fill is touched — text/close glyph/geometry are unaffected. Only in the
+      strip's own frame (ACtx.Fade): a tab painted for a handler is painted settled. }
+    if ACtx.Fade and (AIndex = FTabIndex) then
+    begin
+      FadeEased := FTabFade.Eased;
+      if (FadeEased > 0) and (FadeEased < 1) and (TabStyle.Background.Kind = tfkSolid) then
+      begin
+        if St.Preview then VariantClass := 'preview' else VariantClass := '';
+        InactiveS := ActiveController.Model.ResolveStyle('TyTab', VariantClass, [tysNormal]);
+        ActiveS   := ActiveController.Model.ResolveStyle('TyTab', VariantClass, [tysActive]);
+        if (InactiveS.Background.Kind = tfkSolid) and (ActiveS.Background.Kind = tfkSolid) then
+          TabStyle.Background.Color :=
+            TyLerpColor(InactiveS.Background.Color, ActiveS.Background.Color, FadeEased);
+      end;
+    end;
+
+    { Fill header background }
+    Corners := TyTabCornersOnBand(TyEffectiveCorners(TabStyle), EffectiveBandSide, ACtx.Rtl);
+    TyFillSubElement(P, AHdr, TabStyle, Corners);
+
+    { #432. A tab in the selection that is not the current one: TyTabSelection laid over its
+      background, in the tab's own corners -- its own typeKey, so the built-in rule reaches
+      every theme, which a TyTab state would not (a skin that writes TyTab rules drops the base
+      layer's TyTab rules, states and all). }
+    if (tdsSelected in AState) and not (tdsActive in AState) then
+    begin
+      SelS := ActiveController.Model.ResolveStyle('TyTabSelection', '', [tysNormal]);
+      TyFillSubElement(P, AHdr, SelS, Corners);
+    end;
+  end;
+
+  if tppContent in AParts then
+  begin
+    { Draw caption centered in header, clipped off the close glyph and the icon. The
+      close slot is at the header's TRAILING edge -- the right one normally, the left one
+      when the strip reads right-to-left (the reflection put it there) -- so it is the
+      opposite edge of the caption box that has to give way. Both rects are already
+      SCREEN rects and the caption is upright in every TabPosition, so this rule needs no
+      branch for a side band: the reflection has already decided which end is which. }
+    TextRect := AHdr;
+    if HasSlot then
+    begin
+      if ACtx.Rtl then
+        TextRect.Left := ASlot.Right
+      else
+        TextRect.Right := ASlot.Left;
+    end;
+
+    { The icon sits at the caption box's LEADING edge, and the caption steps aside by
+      exactly the slot RebuildLayout reserved for it. Blitted through CachedIndex, which
+      hands back a borrowed bitmap and allocates nothing -- the path every other icon
+      consumer in this library uses (TTyListView.DrawImage). }
+    IconIdx := TabImageIndex(AIndex);
+    HasIcon := (FImages <> nil) and (IconIdx >= 0) and (IconIdx < TyImageCount(FImages)) and
+      (AIcon.Right > AIcon.Left);
+    if HasIcon then
+    begin
+      { a font glyph of our own list in the tab's ink, like its caption }
+      TyBlitImageScaled(P, FImages, IconIdx, AIcon.Left, AIcon.Top,
+        AIcon.Right - AIcon.Left, tdsDisabled in AState, TabStyle.TextColor);
+      if ACtx.Rtl then
+      begin
+        if AIcon.Left < TextRect.Right then TextRect.Right := AIcon.Left;
+      end
+      else
+        if AIcon.Right > TextRect.Left then TextRect.Left := AIcon.Right;
+    end;
+
+    { #430. A tab narrower than its caption keeps the room the layout measured the caption
+      into -- the padding at both ends, the icon's slot and the close slot -- so its ellipsis,
+      or its wrapped lines, stop short of the tab's edges instead of running into them. One
+      pixel of slack each way: the renderer can find a line a pixel wider than the canvas the
+      layout measured it on, and the line would lose its last letter to an ellipsis. A tab as
+      wide as its caption keeps the rect above, which it has always been drawn in. }
+    if (AIndex < Length(FCapSqueezed)) and FCapSqueezed[AIndex] then
+    begin
+      TextRect := AHdr;
+      if ACtx.Rtl then
+      begin
+        Dec(TextRect.Right, ACtx.Pad);
+        if AIcon.Right > AIcon.Left then Dec(TextRect.Right, ACtx.IconSlot);
+        Inc(TextRect.Left, ACtx.Pad);
+        if HasSlot then Inc(TextRect.Left, ACtx.CloseSlot);
+      end
+      else
+      begin
+        Inc(TextRect.Left, ACtx.Pad);
+        if AIcon.Right > AIcon.Left then Inc(TextRect.Left, ACtx.IconSlot);
+        Dec(TextRect.Right, ACtx.Pad);
+        if HasSlot then Dec(TextRect.Right, ACtx.CloseSlot);
+      end;
+      Dec(TextRect.Left);
+      Inc(TextRect.Right);
+      if TextRect.Right < TextRect.Left then TextRect.Right := TextRect.Left;
+    end;
+
+    if (AIndex < Length(FCapLines)) and (FCapLines[AIndex] <> '') then
+      { #430: the lines RebuildLayout broke the caption into, as one centred block. A wrapped
+        caption shows no mnemonic underline: the painter places one on a single line only. }
+      P.DrawText(TextRect, FCapLines[AIndex],
+        TabStyle.FontName, ResolveFontSize(TabStyle), TabStyle.FontWeight,
+        CaptionInk, taCenter, tlCenter, True, 0, False, True, ACtx.LineHLog)
+    else
+    begin
+      TyParseMnemonic(GetTabCaption(AIndex), disp, mp);
+      P.DrawText(TextRect,
+        disp,
+        TabStyle.FontName, ResolveFontSize(TabStyle), TabStyle.FontWeight,
+        CaptionInk,
+        taCenter, tlCenter, True, TyAccelGatePos(mp));
+    end;
+  end;
+
+  if (tppSlot in AParts) and HasSlot then
+  begin
+    { #223. The close-button tokens are read at the first slot, so a strip without one
+      pays nothing for them. They are the close glyph's: a pin and a dot keep the tab's
+      ink, and a pin takes only the theme's chip under the pointer. }
+    if not ACtx.LookRead then
+    begin
+      ReadCloseLook(ACtx.Look);
+      ACtx.LookRead := True;
+    end;
+    Mark := SlotMarkOf(AIndex, St, tdsHot in AState, ACtx.Look.Show);
+    { Lit only while what the pointer came for is still there: a slot whose close
+      button went off screen under a resting pointer (the selection moved) is not. }
+    OnClose := (AIndex = FHoverClose) and (Mark in [tsmClose, tsmPin]);
+
+    { The mark's ink: the tab's own (the tier-b "ink" of the convention) unless a token
+      names one for the close glyph. }
+    CloseInk := TabStyle.TextColor;
+    if Mark = tsmClose then
+    begin
+      if ACtx.Look.HasInk then CloseInk := ACtx.Look.Ink;
+      if OnClose and ACtx.Look.HasHoverInk then CloseInk := ACtx.Look.HoverInk;
+    end;
+
+    { The chip behind the mark, so the close glyph -- or the pin -- lights up on its own
+      when the pointer is precisely over it. At rest there is one only behind a close
+      glyph, when --tab-close-background names it. Under the pointer it is
+      --tab-close-hover-background, alone; without that token, and for a pin, it is the
+      theme's TyTabClose fill (var(--overlay-hover), an overlay made to tint what is
+      under it), laid over the resting chip when there is one. }
+    if OnClose or ((Mark = tsmClose) and ACtx.Look.HasChip) then
+    begin
+      CloseS := ActiveController.Model.ResolveStyle('TyTabClose', '', []);
+      CloseRadius := CloseS.BorderRadius;
+      if ACtx.Look.Radius >= 0 then CloseRadius := ACtx.Look.Radius;
+      CloseHi := Default(TTyFill);
+      CloseHi.Kind := tfkSolid;
+      if (Mark = tsmClose) and ACtx.Look.HasChip and not (OnClose and ACtx.Look.HasHoverChip) then
+      begin
+        CloseHi.Color := ACtx.Look.Chip;
+        P.FillBackground(ASlot, CloseHi, CloseRadius);
+      end;
+      if OnClose then
+      begin
+        if (Mark = tsmClose) and ACtx.Look.HasHoverChip then
+          CloseHi.Color := ACtx.Look.HoverChip
+        else
+          CloseHi.Color := CloseS.Background.Color;
+        P.FillBackground(ASlot, CloseHi, CloseRadius);
+      end;
+    end;
+
+    if Mark <> tsmNone then
+      DrawTabSlotMark(P, AIndex, ASlot, Mark, CaptionInk, CloseInk);
+  end;
+end;
+
+procedure TTyCustomTabStrip.TabRectsAt(AIndex: Integer; out AHdr, ASlot, AIcon: TRect);
+begin
+  AHdr  := HeaderRectShifted(AIndex);   // lays the strip out
+  ASlot := Rect(0, 0, 0, 0);
+  AIcon := Rect(0, 0, 0, 0);
+  if (AIndex < 0) or (AIndex >= Length(FCloseRects)) then Exit;
+  if FCloseRects[AIndex].Right > FCloseRects[AIndex].Left then
+    ASlot := ToScreenRect(FCloseRects[AIndex]);
+  if (AIndex < Length(FIconRects)) and (FIconRects[AIndex].Right > FIconRects[AIndex].Left) then
+    AIcon := ToScreenRect(FIconRects[AIndex]);
+end;
+
+function TTyCustomTabStrip.ContentRectOf(const AHdr, ASlot: TRect; APPI: Integer): TRect;
+var
+  Pad, Gap: Integer;
+begin
+  Pad := MulDiv(ActiveController.Metric('--tab-padding', TyTabPad), APPI, 96);
+  Gap := MulDiv(ActiveController.Metric('--tab-gap', TyTabGap), APPI, 96);
+  Result := AHdr;
+  Inc(Result.Left, Pad);
+  Dec(Result.Right, Pad);
+  if ASlot.Right > ASlot.Left then
+  begin
+    { the slot is at the trailing end: the right one, or the left one mirrored }
+    if HeaderRightToLeft then
+      Result.Left := Max(Result.Left, ASlot.Right + Gap)
+    else
+      Result.Right := Min(Result.Right, ASlot.Left - Gap);
+  end;
+  if Result.Right < Result.Left then Result.Right := Result.Left;
+end;
+
+procedure TTyCustomTabStrip.PaintTabOn(ACanvas: TCanvas; AIndex: Integer;
+  const AHdr, ASlot, AIcon: TRect; AState: TTyTabDrawState; AParts: TTyTabPaintParts;
+  APPI: Integer);
 var
   P: TTyPainter;
-  BoxStyle, TabStyle, ArrowStyle, CloseS, InactiveS, ActiveS: TTyStyleSet;
-  R: TRect;
-  W, H, TabH, I: Integer;
-  HdrRect, CloseRect, TextRect, IconRect, SavedClip: TRect;
-  Band, Body, ClipBand: TRect;
-  TabStates: TTyStateSet;
-  CloseHi, BaseFill: TTyFill;
-  BaseW, IconIdx: Integer;
-  Look: TTyTabCloseLook;
-  LookRead, OnClose: Boolean;
-  CloseInk: TTyColor;
-  CloseRadius: Integer;
-  FadeEased: Single;
-  disp: string;
-  mp: Integer;
-  Rtl: Boolean;
-  St: TTyTabState;
-  HasSlot: Boolean;
-  Mark: TTyTabSlotMark;
-  CaptionInk: TTyColor;
-  PreviewFlags: Integer;
-  VariantClass: string;
+  Ctx: TTyTabPaintCtx;
+  S, I: TRect;
 begin
+  if (AHdr.Right <= AHdr.Left) or (AHdr.Bottom <= AHdr.Top) then Exit;
+  S := ASlot;
+  I := AIcon;
+  { into the painter's own coordinates, whose origin is the tab's top-left corner }
+  Types.OffsetRect(S, -AHdr.Left, -AHdr.Top);
+  Types.OffsetRect(I, -AHdr.Left, -AHdr.Top);
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(ACanvas, AHdr, APPI, HeaderRightToLeft);
+    InitPaintCtx(Ctx, APPI, False);
+    PaintTab(P, AIndex, Rect(0, 0, AHdr.Right - AHdr.Left, AHdr.Bottom - AHdr.Top), S, I,
+      AState, AParts, Ctx);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+end;
+
+function TTyCustomTabStrip.TabDrawState(AIndex: Integer): TTyTabDrawState;
+begin
+  Result := [];
+  if (AIndex < 0) or (AIndex >= GetTabCount) then Exit;
+  if AIndex = FTabIndex then
+  begin
+    Include(Result, tdsActive);
+    Include(Result, tdsSelected);
+    if IsEnabled and Focused then Include(Result, tdsFocused);
+  end;
+  if AIndex = FHoverTab then Include(Result, tdsHot);
+  if AIndex = FDragTab then Include(Result, tdsPressed);
+  if not IsEnabled then Include(Result, tdsDisabled);
+  if GetTabSelectedAt(AIndex) then Include(Result, tdsSelected);
+end;
+
+function TTyCustomTabStrip.TabContentRect(AIndex: Integer): TRect;
+var
+  Hdr, Slot, Icon: TRect;
+begin
+  if (AIndex < 0) or (AIndex >= GetTabCount) or not GetTabVisibleAt(AIndex) then
+    Exit(Rect(0, 0, 0, 0));
+  TabRectsAt(AIndex, Hdr, Slot, Icon);
+  Result := ContentRectOf(Hdr, Slot, Font.PixelsPerInch);
+end;
+
+procedure TTyCustomTabStrip.DefaultDrawTab(ACanvas: TCanvas; AIndex: Integer;
+  const ARect: TRect; AState: TTyTabDrawState);
+var
+  Hdr, Slot, Icon: TRect;
+  dx, dy, ppi: Integer;
+begin
+  if (ACanvas = nil) or (AIndex < 0) or (AIndex >= GetTabCount) then Exit;
+  if (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  { Inside a paint, at the PPI it paints at; otherwise the strip's own. }
+  if FRenderPPI > 0 then ppi := FRenderPPI else ppi := Font.PixelsPerInch;
+  TabRectsAt(AIndex, Hdr, Slot, Icon);
+  { The slot and the icon keep their places relative to the tab's top-left corner. }
+  dx := ARect.Left - Hdr.Left;
+  dy := ARect.Top - Hdr.Top;
+  if Slot.Right > Slot.Left then Types.OffsetRect(Slot, dx, dy);
+  if Icon.Right > Icon.Left then Types.OffsetRect(Icon, dx, dy);
+  PaintTabOn(ACanvas, AIndex, ARect, Slot, Icon, AState,
+    [tppBackground, tppContent, tppSlot], ppi);
+end;
+
+procedure TTyCustomTabStrip.SetOnDrawTab(const AValue: TTyTabStripDrawTabEvent);
+begin
+  FOnDrawTab := AValue;
+  if not (csDestroying in ComponentState) then Invalidate;
+end;
+
+procedure TTyCustomTabStrip.SetOnDrawTabContent(const AValue: TTyTabStripDrawTabContentEvent);
+begin
+  FOnDrawTabContent := AValue;
+  if not (csDestroying in ComponentState) then Invalidate;
+end;
+
+procedure TTyCustomTabStrip.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
+type
+  { A tab an owner-draw handler takes, kept for after the strip's layer has landed. }
+  TPendingTab = record
+    Index: Integer;
+    Whole: Boolean;            // OnDrawTab; else OnDrawTabContent
+    Hdr, Slot, Icon: TRect;    // control-local, as drawn
+    State: TTyTabDrawState;
+  end;
+var
+  P: TTyPainter;
+  BoxStyle, ArrowStyle: TTyStyleSet;
+  R: TRect;
+  W, H, TabH, I, NPend: Integer;
+  HdrRect, SlotRect, IconRect, SavedClip: TRect;
+  Band, Body, ClipBand: TRect;
+  BaseFill: TTyFill;
+  BaseW: Integer;
+  Rtl: Boolean;
+  Ctx: TTyTabPaintCtx;
+  State: TTyTabDrawState;
+  Pend: array of TPendingTab;
+begin
+  NPend := 0;
+  Pend := nil;
+  ClipBand := Rect(0, 0, 0, 0);
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
@@ -2926,7 +4117,7 @@ begin
 
     { Draw each tab header }
     RebuildLayout(APPI);
-    PreviewFlags := PreviewFontFlags;   { the theme's, read once for the frame }
+    InitPaintCtx(Ctx, APPI, True);
 
     { When overflowing, clip the header strip to the stretch of band between the two arrow
       affordances so shifted headers do not paint over the arrows or past the
@@ -2937,167 +4128,42 @@ begin
     ClipBand := HeaderClipBand(Band);
     P.Bitmap.ClipRect := P.Dev(ClipBand);   // the layer counts device pixels (#83)
 
-    LookRead := False;
     for I := 0 to GetTabCount - 1 do
     begin
       if not GetTabVisibleAt(I) then Continue;   // zero-wide, but skip the ink too
-      HdrRect   := HeaderRectShifted(I);
       { The slot -- close glyph, modified dot or pin -- as RebuildLayout placed it. The one
         rect: it is what the caption steps aside for, what the mark is painted in, and what
         the mouse tests (TabSlotRect). }
-      CloseRect := FCloseRects[I];
-      HasSlot := CloseRect.Right > CloseRect.Left;
-      if HasSlot then
-        CloseRect := ToScreenRect(CloseRect);
-      St := TabState(I);
-
-      { Determine state }
-      TabStates := [];
-      if I = FTabIndex then
+      TabRectsAt(I, HdrRect, SlotRect, IconRect);
+      State := TabDrawState(I);
+      if Assigned(FOnDrawTab) then
       begin
-        Include(TabStates, tysActive);
-        if ActiveTabHasFocus then Include(TabStates, tysFocused);
+        { #429: the handler's turn comes after EndPaint -- a GDI draw on ACanvas now would be
+          covered by the layer this painter lays down (see painter-bgra-overwrites). The
+          handler paints the whole tab. }
+        if NPend = Length(Pend) then SetLength(Pend, NPend + 8);
+        Pend[NPend].Index := I;
+        Pend[NPend].Whole := True;
+        Pend[NPend].Hdr   := HdrRect;
+        Pend[NPend].Slot  := SlotRect;
+        Pend[NPend].Icon  := IconRect;
+        Pend[NPend].State := State;
+        Inc(NPend);
+        Continue;
+      end;
+      if Assigned(FOnDrawTabContent) then
+      begin
+        { #429: the ground and the slot, then the handler on that ground, then -- with
+          DefaultDraw left True -- the icon and caption by this painter, over an opaque
+          ground as every other tab's caption is drawn (see DrawTabContentInLayer). }
+        PaintTab(P, I, HdrRect, SlotRect, IconRect, State, [tppBackground, tppSlot], Ctx);
+        if DrawTabContentInLayer(P, I, HdrRect, SlotRect, State, ClipBand,
+             Point(ARect.Left, ARect.Top), APPI) then
+          PaintTab(P, I, HdrRect, SlotRect, IconRect, State, [tppContent], Ctx);
       end
-      else if I = FHoverTab then
-        Include(TabStates, tysHover)
       else
-        Include(TabStates, tysNormal);
-
-      { The strip's font (#113); the current tab keeps the theme's ink, as a native tab does.
-        A preview tab takes the theme's preview look -- the style RebuildLayout measured it
-        with. }
-      TabStyle := TabTextStyle(St.Preview, PreviewFlags, TabStates, not (tysActive in TabStates));
-      { The caption's ink: the state's TextColor where it gives one -- at rest, under the
-        pointer and selected alike, so a tab marked by its colour does not lose the mark as
-        the pointer crosses it -- and the theme's otherwise. A disabled strip keeps the
-        theme's ink throughout: a colour that says "look here" has no place on a control that
-        cannot be used. The dot takes this ink; the close glyph and the pin keep the theme's. }
-      CaptionInk := TabStyle.TextColor;
-      if (TyAlphaOf(St.TextColor) <> 0) and IsEnabled then
-        CaptionInk := St.TextColor;
-
-      { Active-tab header cross-fade. For the newly-active tab only, while the
-        fade is mid-flight, blend the inactive TyTab background into the active
-        TyTab:active background. Resolving both states explicitly keeps the maths
-        independent of the live style and lets the eased animator drive the
-        visible colour. At Eased=1 (settled / headless-snapped) it is exactly the
-        active background, so existing tab pixel tests are unchanged. Only the
-        background fill is touched — text/close glyph/geometry are unaffected. }
-      if (I = FTabIndex) then
-      begin
-        FadeEased := FTabFade.Eased;
-        if (FadeEased > 0) and (FadeEased < 1) and (TabStyle.Background.Kind = tfkSolid) then
-        begin
-          if St.Preview then VariantClass := 'preview' else VariantClass := '';
-          InactiveS := ActiveController.Model.ResolveStyle('TyTab', VariantClass, [tysNormal]);
-          ActiveS   := ActiveController.Model.ResolveStyle('TyTab', VariantClass, [tysActive]);
-          if (InactiveS.Background.Kind = tfkSolid) and (ActiveS.Background.Kind = tfkSolid) then
-            TabStyle.Background.Color :=
-              TyLerpColor(InactiveS.Background.Color, ActiveS.Background.Color, FadeEased);
-        end;
-      end;
-
-      { Fill header background }
-      TyFillSubElement(P, HdrRect, TabStyle,
-        TyTabCornersOnBand(TyEffectiveCorners(TabStyle), EffectiveBandSide, Rtl));
-
-      { Draw caption centered in header, clipped off the close glyph and the icon. The
-        close slot is at the header's TRAILING edge -- the right one normally, the left one
-        when the strip reads right-to-left (the reflection put it there) -- so it is the
-        opposite edge of the caption box that has to give way. Both rects are already
-        SCREEN rects and the caption is upright in every TabPosition, so this rule needs no
-        branch for a side band: the reflection has already decided which end is which. }
-      TextRect := HdrRect;
-      if HasSlot then
-      begin
-        if Rtl then
-          TextRect.Left := CloseRect.Right
-        else
-          TextRect.Right := CloseRect.Left;
-      end;
-
-      { The icon sits at the caption box's LEADING edge, and the caption steps aside by
-        exactly the slot RebuildLayout reserved for it. Blitted through CachedIndex, which
-        hands back a borrowed bitmap and allocates nothing -- the path every other icon
-        consumer in this library uses (TTyListView.DrawImage). }
-      IconIdx := TabImageIndex(I);
-      if (FImages <> nil) and (IconIdx >= 0) and (IconIdx < TyImageCount(FImages)) and
-         (FIconRects[I].Right > FIconRects[I].Left) then
-      begin
-        IconRect := ToScreenRect(FIconRects[I]);
-        { a font glyph of our own list in the tab's ink, like its caption }
-        TyBlitImageScaled(P, FImages, IconIdx, IconRect.Left, IconRect.Top,
-          IconRect.Right - IconRect.Left, False, TabStyle.TextColor);
-        if Rtl then
-        begin
-          if IconRect.Left < TextRect.Right then TextRect.Right := IconRect.Left;
-        end
-        else
-          if IconRect.Right > TextRect.Left then TextRect.Left := IconRect.Right;
-      end;
-
-      TyParseMnemonic(GetTabCaption(I), disp, mp);
-      P.DrawText(TextRect,
-        disp,
-        TabStyle.FontName, ResolveFontSize(TabStyle), TabStyle.FontWeight,
-        CaptionInk,
-        taCenter, tlCenter, True, TyAccelGatePos(mp));
-
-      if HasSlot then
-      begin
-        { #223. The close-button tokens are read at the first slot, so a strip without one
-          pays nothing for them. They are the close glyph's: a pin and a dot keep the tab's
-          ink, and a pin takes only the theme's chip under the pointer. }
-        if not LookRead then
-        begin
-          ReadCloseLook(Look);
-          LookRead := True;
-        end;
-        Mark := SlotMarkOf(I, St, I = FHoverTab, Look.Show);
-        { Lit only while what the pointer came for is still there: a slot whose close
-          button went off screen under a resting pointer (the selection moved) is not. }
-        OnClose := (I = FHoverClose) and (Mark in [tsmClose, tsmPin]);
-
-        { The mark's ink: the tab's own (the tier-b "ink" of the convention) unless a token
-          names one for the close glyph. }
-        CloseInk := TabStyle.TextColor;
-        if Mark = tsmClose then
-        begin
-          if Look.HasInk then CloseInk := Look.Ink;
-          if OnClose and Look.HasHoverInk then CloseInk := Look.HoverInk;
-        end;
-
-        { The chip behind the mark, so the close glyph -- or the pin -- lights up on its own
-          when the pointer is precisely over it. At rest there is one only behind a close
-          glyph, when --tab-close-background names it. Under the pointer it is
-          --tab-close-hover-background, alone; without that token, and for a pin, it is the
-          theme's TyTabClose fill (var(--overlay-hover), an overlay made to tint what is
-          under it), laid over the resting chip when there is one. }
-        if OnClose or ((Mark = tsmClose) and Look.HasChip) then
-        begin
-          CloseS := ActiveController.Model.ResolveStyle('TyTabClose', '', []);
-          CloseRadius := CloseS.BorderRadius;
-          if Look.Radius >= 0 then CloseRadius := Look.Radius;
-          CloseHi := Default(TTyFill);
-          CloseHi.Kind := tfkSolid;
-          if (Mark = tsmClose) and Look.HasChip and not (OnClose and Look.HasHoverChip) then
-          begin
-            CloseHi.Color := Look.Chip;
-            P.FillBackground(CloseRect, CloseHi, CloseRadius);
-          end;
-          if OnClose then
-          begin
-            if (Mark = tsmClose) and Look.HasHoverChip then
-              CloseHi.Color := Look.HoverChip
-            else
-              CloseHi.Color := CloseS.Background.Color;
-            P.FillBackground(CloseRect, CloseHi, CloseRadius);
-          end;
-        end;
-
-        if Mark <> tsmNone then
-          DrawTabSlotMark(P, I, CloseRect, Mark, CaptionInk, CloseInk);
-      end;
+        PaintTab(P, I, HdrRect, SlotRect, IconRect, State,
+          [tppBackground, tppContent, tppSlot], Ctx);
     end;
 
     { Restore the clip and draw the prev/next arrow affordances on top so they
@@ -3134,10 +4200,129 @@ begin
       end;
     end;
 
+    { #431: the strip-end buttons, in the stretch the run left them. }
+    PaintTabButtons(P);
+
     P.EndPaint;
+
+    { #429. OnDrawTab, now that the layer is on ACanvas: each on the tab's own stretch of the
+      canvas, clipped to it and to the band between the arrows -- the clip the strip's own
+      tabs were drawn under. The rects a handler gets are ACanvas's coordinates, so the rect
+      it hands back to DefaultDrawTab is the one it was given. The bracket is the canvas-aware
+      SaveHandleState/RestoreHandleState, for the reason TTyTreeView's OnDrawNode gives: a raw
+      RestoreDC leaves TCanvas believing objects are selected that are not. }
+    if NPend > 0 then
+    begin
+      FRenderPPI := APPI;
+      try
+        for I := 0 to NPend - 1 do
+          DispatchTabOwnerDraw(ACanvas, ARect, ClipBand, Pend[I].Index, Pend[I].Whole,
+            Pend[I].Hdr, Pend[I].Slot, Pend[I].Icon, Pend[I].State, APPI);
+      finally
+        FRenderPPI := 0;
+      end;
+    end;
   finally
     P.Free;
   end;
+end;
+
+procedure TTyCustomTabStrip.DispatchTabOwnerDraw(ACanvas: TCanvas; const ARect,
+  AClipBand: TRect; AIndex: Integer; AWhole: Boolean; const AHdr, ASlot, AIcon: TRect;
+  AState: TTyTabDrawState; APPI: Integer);
+var
+  Hdr, Clip: TRect;
+
+  function OnCanvas(const R: TRect): TRect;
+  begin
+    Result := R;
+    if Result.Right > Result.Left then Types.OffsetRect(Result, ARect.Left, ARect.Top);
+  end;
+
+  procedure ClipTo(const R: TRect);
+  begin
+    with TyCanvasRect(ACanvas, R) do
+      IntersectClipRect(ACanvas.Handle, Left, Top, Right, Bottom);
+  end;
+
+begin
+  Hdr  := OnCanvas(AHdr);
+  Clip := AClipBand;
+  Types.OffsetRect(Clip, ARect.Left, ARect.Top);
+  if not (AWhole and Assigned(FOnDrawTab)) then Exit;
+  ACanvas.SaveHandleState;
+  try
+    ClipTo(Clip);
+    ClipTo(Hdr);
+    FOnDrawTab(Self, ACanvas, AIndex, Hdr, AState);
+  finally
+    ACanvas.RestoreHandleState;
+  end;
+end;
+
+{ #429. OnDrawTabContent, inside the strip's own layer, so that the caption the strip then
+  draws there is drawn as every other tab's is: by this painter, over an opaque ground. Drawn
+  after the layer has landed instead -- the way OnDrawTab is -- the default caption came out of
+  a second, transparent layer, which a system font renders without its subpixel smoothing:
+  next to its neighbours it looked a shade blurred.
+
+  So the handler draws on a canvas of its own -- a bitmap holding the part of the tab it is
+  given, ground and all, as the layer has it -- and what it drew goes back into the layer.
+  The canvas's origin is moved so the handler's coordinates are ACanvas's (ARect is
+  TabContentRect, offset as RenderTo's rect is); only the part of the tab on screen is
+  there to draw on. Answers DefaultDraw: True when the strip is to draw its icon and caption.
+  A tab with no content on screen asks nobody and answers True. }
+function TTyCustomTabStrip.DrawTabContentInLayer(P: TTyPainter; AIndex: Integer;
+  const AHdr, ASlot: TRect; AState: TTyTabDrawState; const AClipBand: TRect;
+  const AOrigin: TPoint; APPI: Integer): Boolean;
+var
+  Content, OnBand, Seen, Dev: TRect;
+  w, h: Integer;
+  tmp: TBitmap;
+  part, back: TBGRABitmap;
+  DefaultDraw: Boolean;
+begin
+  Result := True;
+  if not Assigned(FOnDrawTabContent) then Exit;
+  Content := ContentRectOf(AHdr, ASlot, APPI);
+  if not IntersectRect(OnBand, Content, AClipBand) then Exit;
+  if not IntersectRect(Seen, OnBand, Rect(0, 0, P.Bitmap.Width div Max(1, P.DeviceScale),
+    P.Bitmap.Height div Max(1, P.DeviceScale))) then Exit;
+  w := Seen.Right - Seen.Left;
+  h := Seen.Bottom - Seen.Top;
+  Dev := P.Dev(Seen);
+  tmp := TBitmap.Create;
+  try
+    tmp.PixelFormat := pf24bit;   // opaque, as a window is: what the handler draws keeps
+    tmp.SetSize(w, h);
+    part := P.Bitmap.GetPart(Dev) as TBGRABitmap;
+    try
+      part.Draw(tmp.Canvas, Rect(0, 0, w, h), True);
+    finally
+      part.Free;
+    end;
+    { ACanvas's coordinates on the bitmap: what the handler draws at Seen's corner lands at 0,0 }
+    MoveWindowOrgEx(tmp.Canvas.Handle, -(Seen.Left + AOrigin.X), -(Seen.Top + AOrigin.Y));
+    DefaultDraw := True;
+    Types.OffsetRect(Content, AOrigin.X, AOrigin.Y);
+    FOnDrawTabContent(Self, tmp.Canvas, AIndex, Content, AState, DefaultDraw);
+    MoveWindowOrgEx(tmp.Canvas.Handle, Seen.Left + AOrigin.X, Seen.Top + AOrigin.Y);
+    { Read back THROUGH THE CANVAS, as it was written: the layer went in by a draw on the
+      device context, which TBitmap never hears of, and TBGRABitmap.Create(tmp) reads the
+      bitmap's own copy of its pixels -- black, measured, until a TCanvas call marks it changed. }
+    back := TBGRABitmap.Create(w, h);
+    try
+      back.GetImageFromCanvas(tmp.Canvas, 0, 0);
+      if (back.Width <> Dev.Right - Dev.Left) or (back.Height <> Dev.Bottom - Dev.Top) then
+        BGRAReplace(back, back.Resample(Dev.Right - Dev.Left, Dev.Bottom - Dev.Top));
+      P.Bitmap.PutImage(Dev.Left, Dev.Top, back, dmSet);
+    finally
+      back.Free;
+    end;
+  finally
+    tmp.Free;
+  end;
+  Result := DefaultDraw;
 end;
 
 procedure TTyCustomTabStrip.Paint;
@@ -3218,9 +4403,26 @@ procedure TTyCustomTabStrip.MouseDown(Button: TMouseButton; Shift: TShiftState;
 var
   PPI, Step, I: Integer;
   HdrRect, CloseRect: TRect;
-  OnSlot: Boolean;
+  OnSlot, Handled: Boolean;
+  bar: TControl;
+  bp: TPoint;
 begin
   if not IsEnabled then Exit;
+  { #433: a left press on the empty part of a strip in a title bar is the bar's -- the strip
+    neither hears it (no OnMouseDown) nor takes the focus. Its moves, its release and a double
+    click follow it there (FBarGesture). }
+  FBarGesture := False;
+  if Button = mbLeft then
+  begin
+    bar := TitleBarHost;
+    if (bar <> nil) and IsBackgroundAt(X, Y) then
+    begin
+      FBarGesture := True;
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseDown(Button, Shift, bp.X, bp.Y);
+      Exit;
+    end;
+  end;
   inherited MouseDown(Button, Shift, X, Y);
   { A middle press only remembers its tab; the release closes (see MouseUp). Not at design
     time, for the reason a click on the close glyph does not close there. }
@@ -3259,6 +4461,27 @@ begin
         end;
       end;
 
+      { #431. The strip-end buttons, like the arrows, before the tabs. The all-tabs button
+        opens its menu on the press, as a drop-down does; the new-tab button acts on the
+        release over it, as a button does (MouseUp). Inert at design time. }
+      case TabButtonAt(X, Y) of
+        tbkAdd:
+          begin
+            if not (csDesigning in ComponentState) then
+            begin
+              FPressedButton := tbkAdd;
+              FHoverButton := tbkAdd;
+              Invalidate;
+            end;
+            Exit;
+          end;
+        tbkMenu:
+          begin
+            if not TabsMenuJustShown then ShowTabsMenu;
+            Exit;
+          end;
+      end;
+
       for I := 0 to GetTabCount - 1 do
       begin
         HdrRect := HeaderRectShifted(I);
@@ -3281,6 +4504,10 @@ begin
             DoCloseClick(I)
           else
           begin
+            { #432: the subclass may take the click (a Ctrl+click into a selection). }
+            Handled := False;
+            TabClicked(I, Shift, Handled);
+            if Handled then Break;
             TabIndex := I;
             { Arm a drag-reorder candidate. A plain press+release stays a click
               (FDragging never flips); only a move past the threshold reorders.
@@ -3293,6 +4520,8 @@ begin
               FDragOrigin := I;
               FDragStartMain := MainOf(X, Y);
               FDragging   := False;
+              { #429: the tab is pressed now (tdsPressed); only an owner-drawn tab shows it }
+              if Assigned(FOnDrawTab) or Assigned(FOnDrawTabContent) then Invalidate;
             end;
           end;
           Break;
@@ -3310,10 +4539,40 @@ end;
 procedure TTyCustomTabStrip.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   PPI, NewHover, NewHoverClose, I, Target: Integer;
+  NewHoverButton: TTyTabButtonKind;
   HdrRect, CloseRect: TRect;
   OverArrow: Boolean;
+  bar: TControl;
+  bp: TPoint;
+  {$IFDEF LCLWin32}
+  topEdge: Boolean;
+  {$ENDIF}
 begin
+  { #433: the moves of a press handed to the title bar are the bar's -- they drag the window.
+    A move with the button up ends it: the release went to a system move loop (Win32, macOS)
+    and never reached the strip. }
+  if FBarGesture and not (ssLeft in Shift) then FBarGesture := False;
+  if FBarGesture then
+  begin
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseMove(Shift, bp.X, bp.Y);
+    end;
+    Exit;
+  end;
   inherited MouseMove(Shift, X, Y);
+  {$IFDEF LCLWin32}
+  bar := TitleBarHost;
+  topEdge := False;
+  if (bar is TTyCustomTitleBar) and IsEnabled then
+  begin
+    bp := PointIn(bar, X, Y);
+    topEdge := TTyTitleBarAccess(bar).OnTopEdge(bp.Y) and IsBackgroundAt(X, Y);
+  end;
+  TyLendCursor(Self, FBarResizeCursor, topEdge, crSizeNS);
+  {$ENDIF}
   PPI  := Font.PixelsPerInch;
 
   { Drag-reorder gesture. While a candidate is armed and the left button is held,
@@ -3357,12 +4616,16 @@ begin
 
   NewHover := -1;
   NewHoverClose := -1;
+  NewHoverButton := tbkNone;
   if HitBandMinor(X, Y) then
   begin
     RebuildLayout(PPI);
-    { Over an affordance arrow counts as no tab hover. }
-    OverArrow := FShowScrollAffordance and
-      (HitRect(FScrollLeftRect, X, Y) or HitRect(FScrollRightRect, X, Y));
+    { #431: a strip-end button lights up on its own. }
+    NewHoverButton := TabButtonAt(X, Y);
+    { Over an affordance arrow -- or a strip-end button -- counts as no tab hover. }
+    OverArrow := (FShowScrollAffordance and
+      (HitRect(FScrollLeftRect, X, Y) or HitRect(FScrollRightRect, X, Y)))
+      or (NewHoverButton <> tbkNone);
     if not OverArrow then
       for I := 0 to GetTabCount - 1 do
       begin
@@ -3391,6 +4654,11 @@ begin
     FHoverClose := NewHoverClose;
     Invalidate;
   end;
+  if NewHoverButton <> FHoverButton then
+  begin
+    FHoverButton := NewHoverButton;
+    Invalidate;
+  end;
   if NewHover <> FHoverTab then
   begin
     FHoverTab := NewHover;
@@ -3413,14 +4681,39 @@ procedure TTyCustomTabStrip.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 var
   FromIdx, ToIdx, MidIdx, TabsBefore: Integer;
+  Pressed: TTyTabButtonKind;
+  bar: TControl;
+  bp: TPoint;
 begin
   if FDesignTabGesture then
   begin
     FDesignTabGesture := False;
     if HandleAllocated then MouseCapture := False;
   end;
+  { #433: the release of a press handed to the title bar is the bar's, and ends it. }
+  if FBarGesture then
+  begin
+    if Button = mbLeft then FBarGesture := False;
+    bar := TitleBarHost;
+    if bar <> nil then
+    begin
+      bp := PointIn(bar, X, Y);
+      TTyHandOffAccess(bar).MouseUp(Button, Shift, bp.X, bp.Y);
+    end;
+    Exit;
+  end;
   TabsBefore := GetTabCount;
   inherited MouseUp(Button, Shift, X, Y);
+  { #431: the new-tab button acts when the button comes up over it. }
+  if (Button = mbLeft) and (FPressedButton <> tbkNone) then
+  begin
+    Pressed := FPressedButton;
+    FPressedButton := tbkNone;
+    Invalidate;
+    if (Pressed = tbkAdd) and IsEnabled and (TabButtonAt(X, Y) = tbkAdd) then
+      NewTab;
+    Exit;
+  end;
   { Middle-click close: the button comes up over the tab it went down on. The tab goes by
     the road its close glyph takes -- DoCloseClick, so OnTabClose can still refuse -- and
     only where that glyph would be there to click: a tab that can be closed. A pinned tab
@@ -3449,6 +4742,9 @@ begin
     ToIdx   := FDragTab;
     FOnReorder(Self, FromIdx, ToIdx);
   end;
+  { #429: a pressed tab is pressed no longer -- only an owner-drawn tab showed it }
+  if (FDragTab >= 0) and (Assigned(FOnDrawTab) or Assigned(FOnDrawTabContent)) then
+    Invalidate;
   FDragTab    := -1;
   FDragOrigin := -1;
   FDragging   := False;
@@ -3457,16 +4753,20 @@ end;
 procedure TTyCustomTabStrip.MouseLeave;
 begin
   inherited MouseLeave;
+  {$IFDEF LCLWin32}
+  TyLendCursor(Self, FBarResizeCursor, False, crDefault);
+  {$ENDIF}
   { Disarm any in-flight drag so a re-entry move without a fresh press is inert.
     No OnReorder here: a reorder is only committed/announced on a clean MouseUp. }
   FDragTab    := -1;
   FDragOrigin := -1;
   FDragging   := False;
   FMiddleTab  := -1;   { a middle press that left is not a click }
-  if (FHoverTab <> -1) or (FHoverClose <> -1) then
+  if (FHoverTab <> -1) or (FHoverClose <> -1) or (FHoverButton <> tbkNone) then
   begin
     FHoverTab   := -1;
     FHoverClose := -1;
+    FHoverButton := tbkNone;   { #431 }
     Invalidate;
   end;
 end;
@@ -3512,6 +4812,24 @@ var NewIndex, Cnt, Step: Integer;
 begin
   if not IsEnabled then Exit;
   inherited KeyDown(Key, Shift);
+  { #431: the strip-end buttons from the keyboard -- before the tab count, since a strip with
+    no tabs is exactly where the new-tab key is wanted. Ctrl+T is the browsers' new-tab key;
+    Alt+Down and F4 open a drop-down everywhere on the desktop. Only while the button is
+    shown: a hidden button is a choice not to offer it. }
+  if (Key = VK_T) and (Shift = [ssCtrl]) and FShowAddTabButton
+     and not (csDesigning in ComponentState) then
+  begin
+    NewTab;
+    Key := 0;
+    Exit;
+  end;
+  if FShowTabsMenuButton and
+     (((Key = VK_DOWN) and (Shift = [ssAlt])) or ((Key = VK_F4) and (Shift = []))) then
+  begin
+    ShowTabsMenu;
+    Key := 0;
+    Exit;
+  end;
   Cnt := GetTabCount;
   if Cnt = 0 then Exit;
   { Every branch resolves its target through NearestVisibleTab, so hidden tabs are

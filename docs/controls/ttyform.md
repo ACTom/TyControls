@@ -88,9 +88,39 @@ TTyChromeEngine（由 TTyForm 拥有/释放）     // 与窗体无关的窗口�
 | `TitleHeight` | `Integer` | `32` | 标题栏高度（逻辑像素）。写入时重新布局顶部条带（`TitleBar.Height`）。 |
 | `BorderIcons` | `TBorderIcons` | `[biSystemMenu, biMinimize, biMaximize]` | 决定窗口**提供**哪些标题栏按钮：`biSystemMenu`→关闭、`biMinimize`→最小化、`biMaximize`→最大化（仅当 `Resizable`）。变更时即时同步到关联的标题栏。标题栏自己的 `ShowMinimize`/`ShowMaximize`/`ShowClose` 是另一道门：按钮只在两边都允许时显示，这里的同步不覆盖它们。 |
 | `Resizable` | `Boolean` | `True` | 是否允许边缘拖拽缩放；同时门控最大化按钮（`False` 时即使含 `biMaximize` 也隐藏最大化）。 |
-| `BorderStyle` | `TFormBorderStyle` | `bsNone` | **锁定** `bsNone`（无边框自绘窗）：对象查看器中隐藏，赋任何值都归正为 `bsNone`。 |
+| `BorderStyle` | `TFormBorderStyle` | `bsNone` | 窗口本身永远无边框、自绘窗框；4.0 起 `BorderStyle` 决定这个窗框提供什么，照 VCL 的边框样式（见 §4.1）。`bsNone` 是到目前为止所有 `TTyForm` 存的值，行为不变。 |
+| `TransparentColor` | `Boolean` | `False` | VCL 的颜色键：窗口里**正好**是 `TransparentColorValue` 这个颜色的像素不画出来，点上去也穿到后面的窗口。见 §8.1。 |
+| `TransparentColorValue` | `TColor` | `clBlack` | 颜色键用的颜色（取 RGB；系统色按设置那一刻的值）。 |
+| `AlphaBlend` / `AlphaBlendValue` | `Boolean` / `Byte` | `False` / `255` | LCL 的整窗半透明，和 `TForm` 一样。Windows 上它和颜色键共用一个分层窗口，改它时颜色键保持不变。 |
 
 > 缩放边框宽度（旧 `TTyFormChrome.BorderZone`）在 `TTyForm` 上**不再是 published 属性**；它是固定的 6px（见上面的「缩放区」）。
+
+### 4.1 `BorderStyle`（4.0）
+
+VCL 窗体靠 `BorderStyle` 定能不能拉大小、有没有最小化最大化按钮。从前 `TTyForm` 把它一律改回 `bsNone`，
+移植过来的对话框于是能拉大小、带着最小化最大化。现在它照 VCL 的意思生效：
+
+| `BorderStyle` | 拉大小 | 最小化 | 最大化 |
+|---|---|---|---|
+| `bsNone`、`bsSizeable` | 看 `Resizable` | 看 `BorderIcons` | 看 `BorderIcons` 和 `Resizable` |
+| `bsSingle` | 不能 | 看 `BorderIcons` | 看 `BorderIcons` 和 `Resizable` |
+| `bsDialog` | 不能 | 没有 | 没有 |
+| `bsToolWindow` | 不能 | 没有 | 没有 |
+| `bsSizeToolWin` | 看 `Resizable` | 没有 | 没有 |
+
+- **不改写别的属性。** `BorderStyle` 是叠在 `Resizable`、`BorderIcons` 上的一道门，不去改它们的值；改回
+  `bsNone`，窗体就照那两个属性来。两个只读函数给出此刻生效的结果：`ResizableInForce`、`BorderIconsInForce`。
+- **窗口本身还是无边框的。** 系统的边框、标题栏都不会出现（`inherited BorderStyle` 一直是 `bsNone`），变的只是
+  自绘窗框提供的操作：边缘拖拽、双击标题栏最大化、最小化和最大化按钮。Windows 自己的最小化（Win+↓、点任务栏
+  按钮）也跟着：没有最小化按钮的窗口，Windows 也不让它最小化。
+- **`WindowState := wsMaximized` 什么样式都能最大化**，和 VCL 的 `SetWindowState` 一样：没有最大化按钮的
+  对话框也可以在代码里或在设计器里设成最大化显示。`Resizable = False` 的窗体照旧不最大化。
+- `bsSingle` 是 VCL 的「固定大小但能最大化」：边缘拖不动，最大化按钮、双击标题栏仍按 `BorderIcons`。
+- **工具窗口的小标题栏没有做。** 标题栏没有「小号」模式，`bsToolWindow` / `bsSizeToolWin` 只管按钮和拉大小，
+  标题栏照常高；要矮一些，设 `TitleHeight`。也不改任务栏按钮。
+- **`bsNone` 不是「没有标题栏」。** 到 3.x 为止所有 `TTyForm` 都存的是 `bsNone`（或者不存），它们都有自绘标题栏，
+  所以 `bsNone` 保留原来的意思。不要标题栏就不放 `TTyTitleBar`。
+- 旧窗体：都存 `bsNone` 或不存，读进来行为和以前一样。
 
 ### public 只读属性（non-published）
 
@@ -201,6 +231,29 @@ Form1.StyleOverride := '';                                         // 恢复主�
 ```
 
 覆盖会到达窗体背景绘制、玻璃底图重建、标题栏回退色、`ThemedBgColor` 与 OS 窗口特效的**全部**消费点。注意：主题化背景绘制仍遵守既有规则（仅在赋了 `Controller` 时绘制）；OS 阴影/圆角路径无 Controller 时也生效（走内置默认控制器）。
+
+### 8.1 颜色键：`TransparentColor`（4.0）
+
+VCL 做异形窗口的老办法：把要挖掉的地方涂成一个专用颜色，`TransparentColor := True`，
+`TransparentColorValue := 那个颜色`。
+
+```pascal
+Form1.StyleOverride := 'background: #FF00FF;';   // 窗体底色就是要挖掉的颜色
+Form1.TransparentColorValue := $FF00FF;
+Form1.TransparentColor := True;                    // 只剩上面的控件和图
+```
+
+- 颜色要**完全一样**。抗锯齿的边缘和这个颜色混过，会留下一圈带颜色的毛边，VCL 也一样；做圆角或斜边时选一个
+  和周围接近的键色，或者用 `SetShape`。
+- 打开后窗口**没有阴影、是方角**：阴影和 DWM 圆角都是围着整个矩形画的，挖空之后只会在空处画出一个框。关掉
+  颜色键，阴影和圆角回来。
+- 和 `AlphaBlend` 可以同时用（Windows 的分层窗口两样都支持）。LCL 自己设 `AlphaBlend` 时只设透明度、会把颜色键
+  冲掉，所以 `TTyForm` 自己发布了 `AlphaBlend` / `AlphaBlendValue`，改它们之后把颜色键补回去。通过 `TForm`
+  类型的引用去改，补不回来。
+- 窗口重建（换父控件、改某些样式）后自动再设一次；设计期不生效（和 LCL 的 `AlphaBlend` 一样）；嵌进页签或面板
+  的窗体不生效。
+- **只有 Windows。** 其它平台的窗口系统没有颜色键，这两个属性在那里什么都不做。要在 macOS / Linux 上做异形
+  窗口，用 LCL 的 `SetShape`（按区域或单色位图给窗口定形），Windows 上它同样可用。
 
 ### 平台支持矩阵
 

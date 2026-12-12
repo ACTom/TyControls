@@ -16,6 +16,8 @@
 `StyleClass` 只作用于**外框**(各部件是按空类名解析的),想单独区分文件面板与普通列表,只能靠 `StyleClass`
 改外框,或给本控件加一个自己的键 —— 后者目前没有。
 
+4.0 起可在对象查看器中设置 [TTyListView](listview.md) 的自绘事件、`StateImages`、`GroupHeaderImages`、`HideSelection`、`TileSubLineCount`、`OnInfoTip` 和 `OnColumnRightClick`。文件项来自目录，按行给出状态图、叠加图和缩进时，分别处理 `OnGetItemStateIndex`、`OnGetItemOverlayIndex` 和 `OnGetItemIndent`。
+
 ## 用法
 
 ```pascal
@@ -44,6 +46,12 @@ Shell.OnFileActivate := @FileChosen;     // 双击文件 / Enter;双击文件夹
 | `OnFileActivate` | 双击文件 / Enter 触发(双击文件夹改为进入)。 |
 | `OnAddItem` | **逐条否决**:每枚举出一条就触发一次 `(Sender, ABasePath, AEntry, var ACanAdd)`,置 `ACanAdd := False` 丢掉这一条。此前的过滤只有 `Mask`(仅文件、仅按名)/ `ShowHidden` / `ObjectTypes`,而 `Entries` 是只读的唯一存储 —— 按大小、日期、属性或应用黑名单过滤**完全没有接缝**。 |
 | `ShellTreeView` | 设计期可赋值的**伴随目录树**:在列表里进入某个文件夹,树跟着走。类型是抽象接缝 `TTyShellTreeLink` 而不是 `TTyShellTreeView`,原因见下节。 |
+| `FileType: TTyFsFileType` | 按文件属性过滤，就是 LCL / VCL `TFileListBox.FileType` 那个集合，值同名(`ftReadOnly`、`ftHidden`、`ftSystem`、`ftVolumeID`、`ftDirectory`、`ftArchive`、`ftNormal`)。默认 `[ftNormal, ftDirectory]`。见下节。 |
+| `OnGetColumnText` | 每个格子显示前问一次 `(Sender, AEntry, AColumn, var AText)`。应用自己加的列在这里填字;本控件自己的四列也会问,`AText` 进来时已经是要显示的内容，可以改写。见下节。 |
+| `UseSystemIcons: Boolean` | 用系统自己的图标(Windows 资源管理器的、macOS Finder 的)代替本库的种类图标。默认 `False`。见下节。 |
+| `AutoRefresh: Boolean` | 磁盘上当前文件夹有变化时自己重读，选中项和滚动位置不变。默认 `False`(同 VCL)。见下节。 |
+| `ChangeNotifier` | 只读。`AutoRefresh` 用的那个 [TTyShellChangeNotifier](shellchangenotifier.md),可以读 `Watching`、调 `Latency`。`AutoRefresh` 关着时是 `nil`。 |
+| `AutoContextMenus: Boolean` | 仅 Windows。右键点文件或文件夹时弹出资源管理器的右键菜单。默认 `False`。见下节。 |
 | `LoadDirectory(path)` / `UpdateView` | 读盘 / 重读当前目录。**破坏性改名:** `UpdateView` 原名 `Refresh`(用 `reintroduce` 遮蔽 `TControl.Refresh`)。`Refresh` 在 LCL 和本库其它每一个控件上都是"立刻重绘"(`Invalidate` + `Update`),于是这里成了唯一一个例行重绘调用会去读盘的控件,而真想重绘的调用者反倒没处说。`UpdateView` 是 LCL 自己给"重新枚举"起的名字,`Refresh` 从此与别处同义。 |
 | `SelectedFile: string` | 焦点项的 FullPath,无则 `''`。 |
 | `FileAt(i): string` | item index → FullPath,越界 `''`。 |
@@ -69,6 +77,66 @@ Shell.OnFileActivate := @FileChosen;     // 双击文件 / Enter;双击文件夹
 | `ObjectTypes` | `[otNonFolders]`(只文件) | `[fotFolders, fotFiles]` | 本控件一直是文件夹 + 文件都显示;跟 LCL 对齐会让每个现有宿主的文件夹凭空消失。缺的是**能配**,不是换默认。 |
 | `MaskCaseSensitivity` | `mcsPlatformDefault`(Linux 上区分大小写) | `mcsCaseInsensitive` | 本库一直是全平台不区分大小写(`tyControls.FileSystem` 里写明的文件对话框惯例);跟 LCL 对齐会悄悄改掉每一台 Unix 宿主的过滤结果。缺的同样是**能配**。 |
 
+## 按属性过滤:`FileType`(4.0)
+
+和 `TFileListBox.FileType` 同名同义:
+
+- 集合里有 `ftNormal`:`ObjectTypes` 放进来的条目全部显示。
+- 没有 `ftNormal`:只显示至少带着集合里一个属性的条目。`[ftReadOnly]` 就是只列只读文件。
+
+`ftHidden` 和 `ftDirectory` 不是单独的状态，而是 `ObjectTypes` 的另一种写法，和 `ShowHidden` 一样:`ftHidden` 就是 `fotHidden`,`ftDirectory` 就是 `fotFolders`。所以默认值读出来是 `[ftNormal, ftDirectory]`(文件加文件夹，和以前一样);照搬 VCL 的默认值 `[ftNormal]` 则只列文件，和在 VCL 里一样。
+
+与 VCL 的一处不同：系统文件照常列出。VCL 在集合里没有 `ftSystem` 时会跳过它们，本控件一直都列;`[ftSystem]` 照样只列系统文件。
+
+## 应用自己的列:`OnGetColumnText`(4.0)
+
+先往 `Header.Columns` 里加列(对象查看器或代码里都行),再在 `OnGetColumnText` 里填字:
+
+```pascal
+List.Header.Columns.Add.Text := '属性';
+List.OnGetColumnText := @ColumnText;
+
+procedure TForm1.ColumnText(Sender: TObject; const AEntry: TTyFsEntry;
+  AColumn: Integer; var AText: string);
+begin
+  if AColumn = 4 then
+    if (AEntry.Attr and faReadOnly) <> 0 then AText := '只读' else AText := '';
+end;
+```
+
+- 用事件而不是 LCL 的 `OnFileAdded`:本控件是 `Entries` 的 owner-data 视图，不存条目，格子要画时才问。处理函数要轻，每次重绘都会跑。
+- 按应用加的列排序时比的是事件给出的文字(不分大小写，文件夹照样在前);要别的排法，用 `OnCompare`。
+- 加列以后 `AutoSizeColumns` 照常工作。以前它只认构造时那四列，多一列就停了。
+
+## 系统图标:`UseSystemIcons`(4.0)
+
+| 平台 | 图标来源 |
+|---|---|
+| Windows | `SHGetFileInfo` 和系统图像列表 |
+| macOS | `NSWorkspace`(只编译过，没在真机上跑) |
+| 其他 | 仍用本库的种类图标 |
+
+- 默认关着：本库的图标是按放在任何主题里都协调画的，已有窗体保持原样。
+- 按种类向系统要：每种扩展名一次，文件夹一次，整个进程共用。不按文件逐个要，所以 `.exe` 显示通用的程序图标。
+- 系统给的每种尺寸都存成同名的一张母版，图像列表按要画的尺寸挑最接近的。高 DPI 下用的是系统的大图标。
+- 系统给不出图标的条目用本库的;`UseBuiltInIcons = False` 仍然是一个图标都不要。
+
+## 自动刷新:`AutoRefresh`(4.0)
+
+打开后用一个 [TTyShellChangeNotifier](shellchangenotifier.md) 盯着 `Directory`(不含子文件夹)。文件新建、删除、改名、写入时自己 `UpdateView`,选中项按路径保持，滚动位置放回原处。100 毫秒内的变化攒成一批，复制一大堆文件也只重读几次。
+
+默认关着，同 VCL:它要占一个线程，还一直开着文件夹句柄。设计期不开。
+
+Windows 上，打开期间当前文件夹的任何一级上级都改不了名、挪不走(资源管理器里也一样),VCL 同样如此。
+
+## 资源管理器右键菜单:`AutoContextMenus`(4.0,仅 Windows)
+
+打开后，右键点文件或文件夹弹出资源管理器自己的菜单，选什么执行什么;菜单里的"重命名"走本控件的就地重命名。右键点空白处仍弹 `PopupMenu`。应用的 `OnContextPopup` 先被问到，可以把这次右键拿走。
+
+- 默认关着(VCL 默认开),已有窗体继续弹自己的 `PopupMenu`。
+- 只有列表能就地重命名时(`ReadOnly = False`)菜单里才有"重命名";树要可编辑，盘符、常用文件夹和 `Root` 上没有。
+- 执行命令后重读当前文件夹。
+- 其他平台没有这种菜单，开关不起作用。
 ## 关键设计
 
 - **排序比原始值,不比显示串。** `TTyListView.FSortKind` 是跨列共享的单标量、还解析显示串,所以

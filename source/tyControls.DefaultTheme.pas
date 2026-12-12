@@ -85,6 +85,9 @@ begin
     '  --paper-selection:  alpha(var(--accent), 0.30);' + LineEnding +
     '  --paper-link:       #0563C1;   /* Word 的"超链接"样式色 */' + LineEnding +
     '  --richedit-colors:  document;' + LineEnding +
+    '  /* 忙碌指示(TTyActivityIndicator)亮起部分的颜色。transparent 表示不另设:用' + LineEnding +
+    '     TyActivityIndicatorFill 的 background。控件的 IndicatorColor 属性就是它在控件自己 StyleOverride 里的写法。 */' + LineEnding +
+    '  --activity-indicator-color: transparent;' + LineEnding +
     '  --muted:            alpha(var(--on-surface), 0.5);' + LineEnding +
     '  --overlay-hover:    alpha(var(--on-surface), 0.12);' + LineEnding +
     '  --disabled-opacity: 0.5;' + LineEnding +
@@ -102,6 +105,8 @@ begin
     '  /* The data grid, part by part. The TyGrid* rules below read these, so a skin retunes the table' + LineEnding +
     '     here or writes the rule outright; one grid takes the same names in its own StyleOverride. */' + LineEnding +
     '  --grid-line-color:              darken(--surface, 8%);' + LineEnding +
+    '  /* #420: the note under a command link''s caption (CommandLinkHint). */' + LineEnding +
+    '  --commandlink-note-color:       var(--muted);' + LineEnding +
     '  --grid-header-bg:               darken(--surface, 2.5%);' + LineEnding +
     '  --grid-header-color:            var(--on-surface);' + LineEnding +
     '  --grid-header-font-size:        var(--font-size-base);' + LineEnding +
@@ -126,6 +131,7 @@ begin
     '  --grid-selected-color:          var(--on-accent);' + LineEnding +
     '  --grid-selected-hover-bg:       var(--grid-selected-bg);' + LineEnding +
     '  --grid-selected-inactive-bg:    alpha(var(--accent), 0.35);' + LineEnding +
+    '  --dbctrlgrid-selected-bg:       mix(var(--surface), var(--accent), 18%);' + LineEnding +
     '  --grid-selected-inactive-color: var(--on-surface);' + LineEnding +
     '  --grid-active-cell-bg:          var(--surface-active);' + LineEnding +
     '  --grid-active-cell-color:       var(--on-surface);' + LineEnding +
@@ -156,6 +162,11 @@ begin
     '  --grid-group-chip-border:       var(--border);' + LineEnding +
     '  --grid-group-chip-hover-bg:     var(--surface-hover);' + LineEnding +
     '  --grid-group-chip-active-bg:    var(--surface-active);' + LineEnding +
+    '  /* The check list''s header rows (Header[]): a caption over the items below it, on a wash of' + LineEnding +
+    '     the ink as a grid group row is, so it reads as a band on a light list and on a dark one.' + LineEnding +
+    '     TyCheckListHeader reads them; HeaderColor / HeaderBackgroundColor set them for one list. */' + LineEnding +
+    '  --checklist-header-color:       var(--on-surface);' + LineEnding +
+    '  --checklist-header-background:  alpha(var(--on-surface), 0.08);' + LineEnding +
     '  --scroll-handle:    var(--border);          /* resting scroll thumb/handle */' + LineEnding +
     '  --input-border-hover: var(--border-hover);  /* neutral inputs hover border */' + LineEnding +
     '  /* on-* declared here but WIRED only in the §3 bug-fix commit */' + LineEnding +
@@ -165,6 +176,16 @@ begin
     '  --on-warning:       on(var(--warning));     /* amber is light -> on() picks a DARK ink here */' + LineEnding +
     '  --info:             var(--accent);          /* "info" is the brand colour, not a seed of its own */' + LineEnding +
     '  --on-info:          var(--on-accent);' + LineEnding +
+    '  /* #492: the progress bar''s fill for State = pbsError / pbsPaused. This is the base layer every' + LineEnding +
+    '     theme sits on, so a skin that leaves them out gets its own --danger / --warning. */' + LineEnding +
+    '  --progress-error:   var(--danger);' + LineEnding +
+    '  --progress-paused:  var(--warning);' + LineEnding +
+    '' + LineEnding +
+    '  /* 工具按钮的两种状态(TTyToolButton,#449,VCL 的 Marked / Indeterminate)。Marked 是程序给按钮' + LineEnding +
+    '     加的醒目底色,铺在边框以内、图标和文字之下;Indeterminate 是「半选」(选中的字有的加粗有的' + LineEnding +
+    '     没有),图标、文字和箭头按这个不透明度画在按钮自己的底上。只引用已有的令牌。 */' + LineEnding +
+    '  --toolbar-marked-background:     var(--selection);' + LineEnding +
+    '  --toolbar-indeterminate-opacity: var(--disabled-opacity);' + LineEnding +
     '' + LineEnding +
     '  /* 工具窗口(IDE 侧栏/底栏)。底色只引用皮肤已经定义好的 surface / chrome 令牌,' + LineEnding +
     '     绝不在这里自己写 darken(--surface, ...) —— 那会绕过白底皮肤自定义的 chrome 值。 */' + LineEnding +
@@ -188,6 +209,16 @@ begin
     '  --toolwindow-dropzone-bg-hover:   alpha(var(--toolwindow-drop-color), 0.22);' + LineEnding +
     '  --toolwindow-overlay-hover:       var(--overlay-hover);' + LineEnding +
     '  --toolwindow-overlay-active:      alpha(var(--on-surface), 0.20);' + LineEnding +
+    '' + LineEnding +
+    '  /* 可收起侧栏(TTySplitView)和导航栏(TTyNavigationView)。底色只引用皮肤已经定义好的' + LineEnding +
+    '     chrome / surface 令牌;选中、悬停用文字色的淡色叠层,深色模式自然反过来。 */' + LineEnding +
+    '  --splitview-bg:                   var(--surface-chrome);' + LineEnding +
+    '  --splitview-edge-color:           var(--border);' + LineEnding +
+    '  --splitview-shadow-color:         #00000038;   /* #RRGGBBAA: no space, shadow: splits on spaces */' + LineEnding +
+    '  --navview-item-hover-bg:          alpha(var(--on-surface), 0.06);' + LineEnding +
+    '  --navview-item-selected-bg:       alpha(var(--on-surface), 0.09);' + LineEnding +
+    '  --navview-item-pressed-bg:        alpha(var(--on-surface), 0.04);' + LineEnding +
+    '  --navview-indicator-color:        var(--accent);' + LineEnding +
     '' + LineEnding +
     '  /* 终端(TTyTerminalView)。底色只引用皮肤已经定义好的 surface 令牌。16 色每个只写一处,' + LineEnding +
     '     用三参数 on():底色亮(Rec.601 亮度 > 0.5)取第二个,暗取第三个。暗底是 xterm.js 的' + LineEnding +
@@ -327,6 +358,12 @@ begin
     '  --badge-inset: 2px;' + LineEnding +
     '  --breadcrumb-separator-gap: 2px;' + LineEnding +
     '  --breadcrumb-separator-size: 14px;' + LineEnding +
+    '  --buttongroup-gap: 2px;' + LineEnding +
+    '  --buttongroup-icon-gap: 6px;' + LineEnding +
+    '  --buttongroup-icon-size: 16px;' + LineEnding +
+    '  --buttongroup-insert-width: 2px;' + LineEnding +
+    '  --calendar-mark-size: 4px;' + LineEnding +
+    '  --calendar-month-gap: 12px;' + LineEnding +
     '  --caption-button-width: 46px;' + LineEnding +
     '  --card-actions-height: 44px;' + LineEnding +
     '  --card-header-height: 36px;' + LineEnding +
@@ -346,6 +383,16 @@ begin
     '  --colorpalette-row-height: 26px;' + LineEnding +
     '  --colorpalette-section-gap: 8px;' + LineEnding +
     '  --colorpalette-swatch-size: 16px;' + LineEnding +
+    '  /* #420: TTyButton / TTyGlyphButton with Style = bsCommandLink. The caption is this much' + LineEnding +
+    '     larger than the button''s own font; the glyph and the gaps follow the density through the' + LineEnding +
+    '     tokens they name. */' + LineEnding +
+    '  --commandlink-caption-grow: 3px;' + LineEnding +
+    '  --commandlink-glyph-gap: var(--glyph-button-gap);' + LineEnding +
+    '  --commandlink-glyph-size: var(--icon-size);' + LineEnding +
+    '  --commandlink-note-gap: var(--pad-tight);' + LineEnding +
+    '  --coolbar-chevron-size: 14px;' + LineEnding +
+    '  --coolbar-icon-gap: 4px;' + LineEnding +
+    '  --coolbar-icon-size: 16px;' + LineEnding +
     '  --dialog-edit-width: 320px;' + LineEnding +
     '  --dialog-padding: 16px;' + LineEnding +
     '  --drop-arrow-width: 18px;' + LineEnding +
@@ -355,7 +402,12 @@ begin
     '  --expander-actions-gap: 2px;' + LineEnding +
     '  --expander-actions-pad: 4px;' + LineEnding +
     '  --expander-header-height: 26px;' + LineEnding +
+    '  --expander-icon-gap: 6px;' + LineEnding +
+    '  --expander-icon-size: 16px;' + LineEnding +
     '  --field-button-width: 18px;' + LineEnding +
+    '  /* #470: the gap between neighbours on a TTyFlowPanel line, and between its lines. 0, as' + LineEnding +
+    '     LCL''s and VCL''s flow panels have none -- the children''s BorderSpacing spaces them. */' + LineEnding +
+    '  --flowpanel-spacing: 0px;' + LineEnding +
     '  --gallery-arrow-width: 18px;' + LineEnding +
     '  --gallery-cell-width: 56px;' + LineEnding +
     '  --gallery-glyph-pad: 4px;' + LineEnding +
@@ -392,10 +444,23 @@ begin
     '  --grid-tree-lines-style: var(--treeview-lines-style);' + LineEnding +
     '  --header-control-height: 26px;' + LineEnding +
     '  --header-section-width: 100px;' + LineEnding +
+    '  /* A transparent override leaves the inherited item rule in charge. */' + LineEnding +
+    '  --controllist-item-color: transparent;' + LineEnding +
+    '  --controllist-hot-color: transparent;' + LineEnding +
+    '  --controllist-selected-color: transparent;' + LineEnding +
+    '  --controllist-focused-color: transparent;' + LineEnding +
+    '  --controllist-hot-ink: transparent;' + LineEnding +
+    '  --controllist-selected-ink: transparent;' + LineEnding +
+    '  --controllist-focused-ink: transparent;' + LineEnding +
+    '  --controllist-hot-alpha: 255;' + LineEnding +
+    '  --controllist-selected-alpha: 255;' + LineEnding +
+    '  --controllist-focused-alpha: 255;' + LineEnding +
+    '' + LineEnding +
     '  --listgroup-chevron-size: 14px;' + LineEnding +
     '  --listgroup-header-height: 26px;' + LineEnding +
     '  --listgroup-icon-gap: 6px;' + LineEnding +
     '  --listgroup-icon-size: 16px;' + LineEnding +
+    '  --listgroup-insert-width: 2px;' + LineEnding +
     '  --listgroup-item-height: 24px;' + LineEnding +
     '  --listgroup-item-indent: 16px;' + LineEnding +
     '  --listgroup-item-inset: 6px;' + LineEnding +
@@ -418,6 +483,17 @@ begin
     '  --menu-check-slot: 18px;' + LineEnding +
     '  --menu-separator-height: 7px;' + LineEnding +
     '  --menu-shortcut-gap: 24px;' + LineEnding +
+    '  /* 导航栏(TTyNavigationView)的尺寸。ItemHeight / ItemSpacing 两个属性没设时用这里的值;' + LineEnding +
+    '     --navview-selection-style 是 SelectionStyle 为 nvssDefault 时的选中样式:' + LineEnding +
+    '     pill(圆角底 + 短竖条)、bar(方角底 + 整高竖条)或 fill(整块强调色)。 */' + LineEnding +
+    '  --navview-icon-gap: 12px;' + LineEnding +
+    '  --navview-icon-size: 16px;' + LineEnding +
+    '  --navview-indicator-height: 16px;' + LineEnding +
+    '  --navview-indicator-width: 3px;' + LineEnding +
+    '  --navview-item-height: 36px;' + LineEnding +
+    '  --navview-item-spacing: 2px;' + LineEnding +
+    '  --navview-scroll-button-height: 16px;' + LineEnding +
+    '  --navview-selection-style: pill;' + LineEnding +
     '  --notification-close-size: 14px;' + LineEnding +
     '  --notification-gap: 8px;' + LineEnding +
     '  --notification-icon-size: 24px;' + LineEnding +
@@ -427,6 +503,8 @@ begin
     '  --over-parent-chrome: 0;' + LineEnding +
     '  --pagination-gap: 4px;' + LineEnding +
     '  --pagination-glyph-size: 12px;' + LineEnding +
+    '  --pagescroller-button-size: 12px;' + LineEnding +
+    '  --pagescroller-step: 24px;' + LineEnding +
     '  --popover-arrow-size: 8px;' + LineEnding +
     '  /* 浮层动画的毫秒数，不带单位(同 --scrollbar-auto-hide)。和代码里的兜底值相同，' + LineEnding +
     '     写出来是为了让 StyleOverride 编辑器能补全。 */' + LineEnding +
@@ -450,20 +528,33 @@ begin
     '  --scrollbar-auto-hide: -1;' + LineEnding +
     '  --scrollbar-size: 12px;' + LineEnding +
     '  --segmented-pad: 2px;' + LineEnding +
+    '  --shape-brush-style: solid;' + LineEnding +
+    '  --shape-hatch-size: 8px;' + LineEnding +
+    '  --shape-hatch-width: 1px;' + LineEnding +
+    '  --shape-pen-style: solid;' + LineEnding +
+    '  /* #471: the gap between neighbours in a TTyStackPanel. 2, VCL''s TStackPanel default. */' + LineEnding +
+    '  --stackpanel-spacing: 2px;' + LineEnding +
+    '  /* 可收起侧栏(TTySplitView)开合一次的毫秒数，不带单位(同 --popover-show-duration)。' + LineEnding +
+    '     AnimationDuration 为 -1 时用它;值必须等于代码里的 TySplitViewAnimationDurationDef。 */' + LineEnding +
+    '  --splitview-animation-duration: 200;' + LineEnding +
     '  --statusbar-control-gap: 4px;' + LineEnding +
     '  --steps-connector-gap: 8px;' + LineEnding +
     '  --steps-connector-length: 32px;' + LineEnding +
     '  --steps-gap: 8px;' + LineEnding +
     '  --steps-marker-size: 24px;' + LineEnding +
     '  --tab-arrow-band: 16px;' + LineEnding +
+    '  --tab-button-size: 22px;' + LineEnding +
+    '  --tab-button-width: 28px;' + LineEnding +
     '  --tab-close-show: always;' + LineEnding +
     '  --tab-close-size: 14px;' + LineEnding +
     '  --tab-gap: 6px;' + LineEnding +
     '  --tab-margin: 6px;' + LineEnding +
+    '  --tab-max-width: 0px;' + LineEnding +
     '  --tab-min-width: 48px;' + LineEnding +
     '  --tab-modified-dot-size: 8px;' + LineEnding +
     '  --tab-padding: 12px;' + LineEnding +
     '  --tab-preview-font-style: italic;' + LineEnding +
+    '  --tab-width: 0px;' + LineEnding +
     '  --tag-close-size: 14px;' + LineEnding +
     '  --tag-gap: 4px;' + LineEnding +
     '  --terminal-cursor-width: 1px;' + LineEnding +
@@ -488,6 +579,7 @@ begin
     '  --toolwindow-tab-area-min: 50px;' + LineEnding +
     '  --toolwindow-tab-pad: 10px;' + LineEnding +
     '  --track-remove-distance: 24px;' + LineEnding +
+    '  --track-tip-gap: 4px;' + LineEnding +
     '  --transfer-arrow-margin: 3px;' + LineEnding +
     '  --transfer-arrow-size: 12px;' + LineEnding +
     '  --transfer-button-gap: 6px;' + LineEnding +
@@ -543,6 +635,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -706,6 +801,10 @@ begin
     '   two — they really are lists of strings). Its remaining parts — TyValueListEditorKey,' + LineEnding +
     '   -Value, -Expander, -Divider — are deliberately left undefined; see the note at the end' + LineEnding +
     '   of this file. */' + LineEnding +
+    '/* The virtual template list inherits TyListBox, TyListItem and TyButton respectively.' + LineEnding +
+    '   Keep the keys available for completion without shadowing any theme''s rules. */' + LineEnding +
+    'TyControlList, TyControlListItem, TyControlListButton { }' + LineEnding +
+    '' + LineEnding +
     'TyListBox, TyValueListEditor, TyRibbonGallery {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
     '  color: var(--on-surface);' + LineEnding +
@@ -735,6 +834,12 @@ begin
     '   the same on a heading as on any other row in every skin. The band is a wash of the ink, so it' + LineEnding +
     '   stands out from whatever ground the skin gives the list, light or dark. */' + LineEnding +
     'TyValueListEditorGroup { background: alpha(var(--on-surface), 0.08); color: var(--on-surface); font-weight: var(--font-weight-bold); }' + LineEnding +
+    '/* A header row of the check list (TTyCheckListBox.Header[]): a caption, not an item -- no check' + LineEnding +
+    '   box, never selected, so it has a rest look and a disabled one only. Its ink and band are the' + LineEnding +
+    '   two :root tokens above, which one list overrides for itself (HeaderColor /' + LineEnding +
+    '   HeaderBackgroundColor) and a skin for every list. */' + LineEnding +
+    'TyCheckListHeader { background: var(--checklist-header-background); color: var(--checklist-header-color); font-weight: var(--font-weight-bold); padding: var(--pad-control); }' + LineEnding +
+    'TyCheckListHeader:disabled { color: var(--muted); }' + LineEnding +
     '' + LineEnding +
     'TyProgressBar {' + LineEnding +
     '  background: var(--surface-sunk);' + LineEnding +
@@ -1008,6 +1113,10 @@ begin
     'TyTextSelection { background: var(--selection); }' + LineEnding +
     'TyTextHint      { color: var(--muted); }' + LineEnding +
     '' + LineEnding +
+    '/* 流式面板(TTyFlowPanel,#470)和堆叠面板(TTyStackPanel,#471)。类型键 TyFlowPanel、TyStackPanel' + LineEnding +
+    '   在代码里挂到 TyPanel 下面:外框、底色、内边距都是面板的，这里没有它们自己的规则，写了才用。子控件' + LineEnding +
+    '   排在内边距以内。相邻子控件的间距是 :root 里的 --flowpanel-spacing、--stackpanel-spacing。 */' + LineEnding +
+    '' + LineEnding +
     '/* 颜色卡片(TTyColorPalette)。它的类型键 TyColorPalette 在代码里挂到 TyPanel 下面,外框、底色、' + LineEnding +
     '   文字色都是面板的,这里没有它自己的规则,写了才用。色块大小、间距、内边距、文字行高是 :root 里的' + LineEnding +
     '   --colorpalette-* 令牌;选中环用 --accent,悬停的文字行用 --surface-hover,键盘焦点用 --focus-ring。' + LineEnding +
@@ -1037,11 +1146,22 @@ begin
     'TyRulerMarker:active      { background: var(--accent); border-color: var(--accent); }' + LineEnding +
     'TyRulerMarker:disabled    { border-color: var(--border); }' + LineEnding +
     'TyTabClose      { background: var(--overlay-hover); border-radius: var(--radius); }' + LineEnding +
+    '/* A tab strip''s new-tab and all-tabs buttons (ShowAddTabButton, ShowTabsMenuButton): at rest' + LineEnding +
+    '   only the mark shows, the chip under the pointer and while pressed. */' + LineEnding +
+    'TyTabButton        { background: transparent; color: var(--on-surface); border-radius: var(--radius); }' + LineEnding +
+    'TyTabButton:hover  { background: var(--overlay-hover); }' + LineEnding +
+    'TyTabButton:active { background: alpha(var(--on-surface), 0.20); }' + LineEnding +
+    '/* Laid over a tab that a tab set''s MultiSelect selection holds besides its current tab. */' + LineEnding +
+    'TyTabSelection     { background: var(--selection); }' + LineEnding +
     '' + LineEnding +
     'TyScrollThumb { background: var(--scroll-handle); border-radius: var(--radius-scroll); }' + LineEnding +
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
     'TyScrollThumb:active { background: var(--accent); }' + LineEnding +
     'TyToggleKnob  { background: #FFFFFF; border-radius: var(--radius-round); }' + LineEnding +
+    '/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.' + LineEnding +
+    '   What this rule leaves out -- the ink, the font -- is the switch''s own, so a switch with .on-titlebar' + LineEnding +
+    '   keeps its title-bar ink without a rule of its own. */' + LineEnding +
+    'TyToggleSwitchState { font-weight: var(--font-weight-normal); }' + LineEnding +
     '' + LineEnding +
     '/* 数字角标 (TTyButton badge): 默认 accent 蓝胶囊;padding 上下0、左右4 留横向呼吸。 */' + LineEnding +
     'TyBadge {' + LineEnding +
@@ -1128,6 +1248,20 @@ begin
     'TyAccordionSplitter:hover  { background: var(--border); }' + LineEnding +
     'TyAccordionSplitter:active { background: var(--accent); }' + LineEnding +
     '' + LineEnding +
+    '/* TTyPageScroller: scroll arrows round one child (VCL''s TPageScroller). The surface the child' + LineEnding +
+    '   sits on -- its margins, and the room past a child shorter than the scroller -- with no frame' + LineEnding +
+    '   of its own, as the pager control has none. The arrows are glyph buttons with the ''ghost''' + LineEnding +
+    '   class (TyButton.ghost), drawn only at an end with more to show; --pagescroller-button-size' + LineEnding +
+    '   is their thickness and --pagescroller-step how far one step scrolls. */' + LineEnding +
+    'TyPageScroller {' + LineEnding +
+    '  background: var(--surface);' + LineEnding +
+    '  color: var(--on-surface);' + LineEnding +
+    '  border-color: var(--border);' + LineEnding +
+    '  border-width: 0;' + LineEnding +
+    '  border-radius: 0;' + LineEnding +
+    '  padding: 0;' + LineEnding +
+    '}' + LineEnding +
+    '' + LineEnding +
     'TyStatusBar {' + LineEnding +
     '  background: var(--chrome-bar-bg);' + LineEnding +
     '  color: var(--on-surface);' + LineEnding +
@@ -1157,6 +1291,23 @@ begin
     '  border-width: 0;' + LineEnding +
     '}' + LineEnding +
     '' + LineEnding +
+    '/* The data-aware image takes the focus (#466), as VCL''s TDBImage does, and the picture it shows' + LineEnding +
+    '   (TyImage''s look otherwise) gets the ring every focusable control has. In the base layer, so' + LineEnding +
+    '   every theme that does not name the key gets it in its own --focus-ring colour. */' + LineEnding +
+    'TyDBImage:focus { outline: 2px var(--focus-ring); }' + LineEnding +
+    '' + LineEnding +
+    '/* The rich document and its editing affordances are inherited from TyRichEdit. */' + LineEnding +
+    'TyDBRichEdit {}' + LineEnding +
+    '' + LineEnding +
+    'TyDBCtrlGrid { background: var(--surface); border-width: 0; border-radius: 0; }' + LineEnding +
+    'TyDBCtrlGridPanel {' + LineEnding +
+    '  background: var(--surface);' + LineEnding +
+    '  border: 1px solid var(--border);' + LineEnding +
+    '  border-radius: 0;' + LineEnding +
+    '}' + LineEnding +
+    'TyDBCtrlGridPanel:selected { background: var(--dbctrlgrid-selected-bg); }' + LineEnding +
+    'TyDBCtrlGridPanel:focus { outline: 2px var(--focus-ring); }' + LineEnding +
+    '' + LineEnding +
     '/* ── Calendar + DateTimePicker ─────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +
     'TyCalendar { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-button); font-size: var(--font-size-base); }' + LineEnding +
@@ -1167,6 +1318,7 @@ begin
     'TyCalendarCell:hover { background: var(--surface-hover); }' + LineEnding +
     'TyCalendarCell:selected { background: var(--accent); color: var(--on-accent); }' + LineEnding +
     'TyCalendarCell:disabled { color: var(--muted); }' + LineEnding +
+    'TyCalendarMark { background: var(--accent); font-weight: var(--font-weight-bold); }' + LineEnding +
     'TyDateTimePicker { background: var(--input-bg); color: var(--on-surface); border-color: var(--input-border); border-width: var(--input-border-width); border-radius: var(--radius); padding: var(--pad-field); font-size: var(--font-size-base); }' + LineEnding +
     'TyDateTimePicker:hover { border-color: var(--input-border-hover); }' + LineEnding +
     'TyDateTimePicker:focus { border-color: var(--accent); outline: 2px var(--focus-ring); }' + LineEnding +
@@ -1573,6 +1725,37 @@ begin
     'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
     '/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */' + LineEnding +
     'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    '/* ── SplitView / NavigationView(可收起侧栏 + 导航栏)──────────────────────── */' + LineEnding +
+    '/* 侧栏的边框只是靠内容一侧的一条线(border-color 是线色、border-width 是粗细),另三边' + LineEnding +
+    '   不画框。阴影只在覆盖模式下、侧栏伸出槽位时画 —— 那时旁边才有内容让它落上去。 */' + LineEnding +
+    'TySplitView          { background: var(--splitview-bg); color: var(--on-surface);' + LineEnding +
+    '                       border-color: var(--splitview-edge-color); border-width: var(--input-border-width);' + LineEnding +
+    '                       font-size: var(--font-size-base); }' + LineEnding +
+    'TySplitView.overlay  { shadow: 0 0 12 var(--splitview-shadow-color); }' + LineEnding +
+    'TySplitView:disabled { color: var(--muted); }' + LineEnding +
+    '/* 导航栏本身不铺底:放在侧栏里就是侧栏的底色，放在窗体上就是窗体的。 */' + LineEnding +
+    'TyNavigationView          { color: var(--on-surface); font-size: var(--font-size-base); padding: 4px; }' + LineEnding +
+    'TyNavigationView:disabled { color: var(--muted); }' + LineEnding +
+    '/* 项。选中样式是类:.pill / .bar / .fill(见 --navview-selection-style);窄栏模式下项再带' + LineEnding +
+    '   .narrow,文字在图标下面。选中项不再叠 :hover。 */' + LineEnding +
+    'TyNavigationViewItem               { color: var(--on-surface); border-radius: var(--radius); padding: 0px 12px; }' + LineEnding +
+    'TyNavigationViewItem:hover         { background: var(--navview-item-hover-bg); }' + LineEnding +
+    'TyNavigationViewItem:selected      { background: var(--navview-item-selected-bg); }' + LineEnding +
+    'TyNavigationViewItem:active        { background: var(--navview-item-pressed-bg); }' + LineEnding +
+    'TyNavigationViewItem:disabled      { color: var(--muted); }' + LineEnding +
+    'TyNavigationViewItem:focus         { outline: 2px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
+    'TyNavigationViewItem.bar           { border-radius: 0px; }' + LineEnding +
+    'TyNavigationViewItem.fill:selected { background: var(--accent); color: var(--on-accent); }' + LineEnding +
+    'TyNavigationViewItem.narrow        { padding: 4px 4px; }' + LineEnding +
+    '/* 选中项靠前缘的竖条(pill / bar 样式)。 */' + LineEnding +
+    'TyNavigationViewIndicator          { background: var(--navview-indicator-color); border-radius: 2px; }' + LineEnding +
+    'TyNavigationViewIndicator.bar      { border-radius: 0px; }' + LineEnding +
+    '/* 菜单按钮(汉堡)和项多到放不下时的上下滚动按钮。 */' + LineEnding +
+    'TyNavigationViewButton             { color: var(--on-surface); border-radius: var(--radius); }' + LineEnding +
+    'TyNavigationViewButton:hover       { background: var(--navview-item-hover-bg); }' + LineEnding +
+    'TyNavigationViewButton:active      { background: var(--navview-item-pressed-bg); }' + LineEnding +
+    'TyNavigationViewButton:disabled    { color: var(--muted); }' + LineEnding +
     '' + LineEnding +
     '/* ── ToolWindow (IDE 侧栏 / 底栏) ──────────────────────────────────────── */' + LineEnding +
     '/* 容器键写全整套属性 —— 皮肤只要给某个 typeKey 写了基础规则(无 variant、无 state),' + LineEnding +

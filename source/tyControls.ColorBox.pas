@@ -256,6 +256,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;

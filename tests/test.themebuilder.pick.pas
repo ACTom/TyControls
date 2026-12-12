@@ -471,6 +471,8 @@ var
       for k := 4 to Length(S) do
         if not (S[k] in ['A'..'Z', 'a'..'z', '0'..'9']) then
           ok := False;
+    { ShellSystem passes this class name to RegisterClassExW for its native menu host. }
+    if SameText(AUnit, 'tyControls.ShellSystem') and (S = 'TyShellContextMenuHost') then Exit;
     if ok and (S <> 'TyControls') and not Has(Result, S) then
       Result.Add(S);
   end;
@@ -763,6 +765,10 @@ begin
     AssertTrue('CV8: TyListViewLine is not', Pos(rsTbCovUnknownKey, f.LstDefault.Items[1]) = 0);
     AssertFalse('CV8: no preview, no such key', TbIsKnownTypeKey('TyShownOnly', nil));
     AssertTrue('CV8: case does not matter', TbIsKnownTypeKey('tyformsurface', nil));
+    AssertTrue('CV8: flow panels are a known layout control', TbIsKnownTypeKey('TyFlowPanel', nil));
+    AssertTrue('CV8: stack panels are a known layout control', TbIsKnownTypeKey('TyStackPanel', nil));
+    AssertFalse('CV8: a native window class is not a TyCSS selector',
+      TbIsKnownTypeKey('TyShellContextMenuHost', nil));
   finally
     f.Free;
     notShown.Free;

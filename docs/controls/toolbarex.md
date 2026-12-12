@@ -40,6 +40,10 @@ uses tyControls.ToolBarEx, tyControls.Button;
 > `StyleClass := 'primary'` 会在下一次重排时被抹掉。要在 `TTyToolBarEx` 上做自定义按钮变体，
 > 请改走主题选择器（见 [glyphbuttons.md 第 5 节](glyphbuttons.md#5-状态与主题)）。
 
+> 本控件上的工具按钮就是 `TTyToolButton`，所以 `Marked`、`Indeterminate` 和「关联动作时 `Down` 跟着动作的
+> `Checked`」在这里一样有效（见 [toolbar.md 第 3.2.2 节](toolbar.md#322-自有-published-属性)和
+> [第 3.2.8 节](toolbar.md#328-关联动作时的按下状态)）；按钮被折进 `»` 浮层后也照样这样画、这样跟。
+
 ### 3.1 溢出相关（非 published，供代码 / 测试查询）
 
 | 成员 | 类型 | 说明 |

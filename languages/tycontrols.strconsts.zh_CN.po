@@ -38,6 +38,30 @@ msgstr ""
 "\"%s\" 不存在。\n"
 "要创建吗？"
 
+#: tycontrols.strconsts.rsfdencansi
+msgid "ANSI (system code page)"
+msgstr "ANSI（系统代码页）"
+
+#: tycontrols.strconsts.rsfdencodinglbl
+msgid "Encoding:"
+msgstr "编码:"
+
+#: tycontrols.strconsts.rsfdencutf16be
+msgid "UTF-16 BE"
+msgstr "UTF-16 BE"
+
+#: tycontrols.strconsts.rsfdencutf16le
+msgid "UTF-16 LE"
+msgstr "UTF-16 LE"
+
+#: tycontrols.strconsts.rsfdencutf8
+msgid "UTF-8"
+msgstr "UTF-8"
+
+#: tycontrols.strconsts.rsfdencutf8bom
+msgid "UTF-8 with BOM"
+msgstr "UTF-8（带 BOM）"
+
 #: tycontrols.strconsts.rsfdnotwritable
 #, object-pascal-format
 msgid "\"%s\" is not writable."
@@ -339,6 +363,57 @@ msgstr "帮助"
 msgid "Close"
 msgstr "关闭"
 
+#: tycontrols.strconsts.rstykindbtnyes
+msgid "&Yes"
+msgstr "是(&Y)"
+
+#: tycontrols.strconsts.rstykindbtnno
+msgid "&No"
+msgstr "否(&N)"
+
+#: tycontrols.strconsts.rstykindbtnok
+msgid "&OK"
+msgstr "确定(&O)"
+
+#: tycontrols.strconsts.rstykindbtncancel
+msgctxt "tycontrols.strconsts.rstykindbtncancel"
+msgid "Cancel"
+msgstr "取消(&C)"
+
+#: tycontrols.strconsts.rstykindbtnabort
+msgctxt "tycontrols.strconsts.rstykindbtnabort"
+msgid "Abort"
+msgstr "中止(&A)"
+
+#: tycontrols.strconsts.rstykindbtnretry
+msgid "&Retry"
+msgstr "重试(&R)"
+
+#: tycontrols.strconsts.rstykindbtnignore
+msgid "&Ignore"
+msgstr "忽略(&I)"
+
+#: tycontrols.strconsts.rstykindbtnall
+msgid "&All"
+msgstr "全部(&A)"
+
+#: tycontrols.strconsts.rstykindbtnnotoall
+msgid "No to all"
+msgstr "全部否(&T)"
+
+#: tycontrols.strconsts.rstykindbtnyestoall
+msgid "Yes to &All"
+msgstr "全部是(&A)"
+
+#: tycontrols.strconsts.rstykindbtnhelp
+msgid "&Help"
+msgstr "帮助(&H)"
+
+#: tycontrols.strconsts.rstykindbtnclose
+msgctxt "tycontrols.strconsts.rstykindbtnclose"
+msgid "&Close"
+msgstr "关闭(&C)"
+
 #: tycontrols.strconsts.rsmsgtypewarning
 msgid "Warning"
 msgstr "警告"
@@ -498,6 +573,18 @@ msgstr "较浅 %d%%"
 #, object-pascal-format
 msgid "Darker %d%%"
 msgstr "较深 %d%%"
+
+#: tycontrols.strconsts.rscolorgridforegroundmark
+msgid "FG"
+msgstr "前"
+
+#: tycontrols.strconsts.rscolorgridbackgroundmark
+msgid "BG"
+msgstr "背"
+
+#: tycontrols.strconsts.rscolorgridbothmark
+msgid "FB"
+msgstr "前背"
 
 #: tycontrols.strconsts.rsdlgfonttitle
 msgid "Font"
@@ -725,6 +812,24 @@ msgstr "平铺"
 msgid "Cannot preview this file"
 msgstr "无法预览此文件"
 
+#: tycontrols.strconsts.rstdbuttoncaption
+#, object-pascal-format
+msgid "Button%d"
+msgstr "按钮%d"
+
+#: tycontrols.strconsts.rstdhidedetails
+msgid "Hide details"
+msgstr "隐藏详细信息"
+
+#: tycontrols.strconsts.rstdradiobuttoncaption
+#, object-pascal-format
+msgid "RadioButton%d"
+msgstr "单选项%d"
+
+#: tycontrols.strconsts.rstdshowdetails
+msgid "Show details"
+msgstr "显示详细信息"
+
 #: tycontrols.strconsts.rstygraphiccontrolonform
 #, object-pascal-format
 msgid ""
@@ -805,6 +910,20 @@ msgstr "没有可选的组件叫“%s”"
 #: tycontrols.strconsts.rstypropgridnone
 msgid "(none)"
 msgstr "（无）"
+
+#: tycontrols.strconsts.rstysearchboxclear
+msgctxt "tycontrols.strconsts.rstysearchboxclear"
+msgid "Clear"
+msgstr "清除"
+
+#: tycontrols.strconsts.rstysearchboxhint
+msgctxt "tycontrols.strconsts.rstysearchboxhint"
+msgid "Search"
+msgstr "搜索"
+
+#: tycontrols.strconsts.rstyhotkeynone
+msgid "None"
+msgstr "无"
 
 #: tycontrols.strconsts.rstypropgridoutofrange
 #, object-pascal-format
@@ -928,6 +1047,7 @@ msgid "OK"
 msgstr "确定"
 
 #: tycontrols.strconsts.rsgridfiltersearchhint
+msgctxt "tycontrols.strconsts.rsgridfiltersearchhint"
 msgid "Search"
 msgstr "搜索"
 
@@ -2033,6 +2153,11 @@ msgstr "还原"
 msgid "\"%s\" is already associated with the up-down \"%s\"."
 msgstr "\"%s\" 已经绑定到上下按钮对 \"%s\" 上了。"
 
+#: tycontrols.strconsts.rstycalendarmarkannual
+#, object-pascal-format
+msgid "%s (annual)"
+msgstr "%s（每年）"
+
 # The entry below is a LOAD MARKER, not prose: its being translated at all is
 # how the library knows a catalogue was deliberately loaded, which switches
 # TTyCalendar / TTyDateTimePicker month & weekday names from the OS locale to
@@ -2260,6 +2385,22 @@ msgstr "上移"
 msgid "Move Down"
 msgstr "下移"
 
+#: tycontrols.strconsts.rsdlglgeaddseparator
+msgid "Add Separator"
+msgstr "加分隔线"
+
+#: tycontrols.strconsts.rsdlglgeseparator
+msgid "(separator)"
+msgstr "（分隔线）"
+
+#: tycontrols.strconsts.rsdlglgehidden
+msgid "(hidden)"
+msgstr "（隐藏）"
+
+#: tycontrols.strconsts.rsdlglgedisabled
+msgid "(disabled)"
+msgstr "（禁用）"
+
 #: tycontrols.strconsts.rsdlgnodestitle
 msgid "Nodes"
 msgstr "节点"
@@ -2326,9 +2467,27 @@ msgstr "MB"
 msgid "TB"
 msgstr "TB"
 
+#: tycontrols.strconsts.rstytreeloadbadlevel
+#, object-pascal-format
+msgid "Line %d of the tree file is indented by %d tabs, but at most %d are allowed there."
+msgstr "树文件第 %d 行缩进了 %d 个制表符，那里最多只能缩进 %d 个。"
+
 #: tycontrols.strconsts.rstyvirtualimagelistautofillnames
 msgid "Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names."
 msgstr "AutoFill 为 True 时，Names 跟随 Collection。要编辑 Names，请先把 AutoFill 设为 False。"
+
+#: tycontrols.strconsts.rstyvolumecaption
+#, object-pascal-format
+msgid "%0:s (%1:s)"
+msgstr "%0:s (%1:s)"
+
+#: tycontrols.strconsts.rstyvaluelistkeytitle
+msgid "Key"
+msgstr "键"
+
+#: tycontrols.strconsts.rstyvaluelistvaluetitle
+msgid "Value"
+msgstr "值"
 
 #: tycontrols.strconsts.rstywindowmenuclose
 msgid "&Close"
@@ -2345,3 +2504,19 @@ msgstr "最小化(&N)"
 #: tycontrols.strconsts.rstywindowmenurestore
 msgid "&Restore"
 msgstr "还原(&R)"
+
+#: tycontrols.strconsts.rstytoggleswitchon
+msgid "On"
+msgstr "开"
+
+#: tycontrols.strconsts.rstytoggleswitchoff
+msgid "Off"
+msgstr "关"
+
+#: tycontrols.strconsts.rstytaballtabshint
+msgid "All tabs"
+msgstr "全部页签"
+
+#: tycontrols.strconsts.rstytabnewtabhint
+msgid "New tab"
+msgstr "新建页签"

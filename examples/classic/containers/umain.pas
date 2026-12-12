@@ -299,18 +299,15 @@ end;
 procedure TMainForm.WireLists;
 var
   g: Integer;
-  sec: TTyHeaderSection;
 begin
   // Header bar: click a title to toggle sorting, drag a section boundary to resize.
   HeaderCols.AddSection(rsColName, 96);
   HeaderCols.AddSection(rsColSize, 60);
   HeaderCols.AddSection(rsColModified, 64);
   // Open already sorted on 'Name' so the sort triangle is visible without a click, and
-  // right-align the numeric 'Size' column (per-section Alignment lives in the record).
+  // right-align the numeric 'Size' column.
   HeaderCols.Sort[0] := hsdAscending;
-  sec := HeaderCols.Sections[1];
-  sec.Alignment := taRightJustify;
-  HeaderCols.Sections[1] := sec;
+  HeaderCols.Sections[1].Alignment := taRightJustify;
 
   // Outlook-style collapsible grouped list (accordion). The trailing index picks an icon
   // out of ListGroups.Images (built in BuildListIcons) -- that icon column IS the Outlook look.

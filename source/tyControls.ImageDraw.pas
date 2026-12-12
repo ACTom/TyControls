@@ -35,7 +35,13 @@ unit tyControls.ImageDraw;
     (the default, and always for a baked list) such a glyph is opaque black. A glyph drawn in
     the ink is not faded by AGhosted as well -- the ink of an unavailable row is already its
     unavailable ink; where the row is ghosted and its text is not (a cut item), pass
-    TyGhostInk of the text colour. }
+    TyGhostInk of the text colour.
+
+  * the disabled look (#421). AGhosted draws what the LIST says a disabled host shows:
+    TTyVirtualImageList.RenderDisabledIndex -- its paired picture (DisabledSuffix) as it is, or
+    the image faded to its DisabledOpacity and grey with DisabledGrayscale. So one list set up
+    once disables the same way in every control that draws it. A foreign list keeps LCL's own
+    disabled effect (gdeDisabled). }
 
 interface
 
@@ -338,12 +344,6 @@ begin
     or (TTyColor((TyAlphaOf(AInk) * TyGhostedAlpha) div 255) shl 24);
 end;
 
-{ True when AList draws item AIndex in AInk: the one case AGhosted does not fade. }
-function TyDrawnInInk(AList: TTyCustomVirtualImageList; AIndex: Integer; AInk: TTyColor): Boolean;
-begin
-  Result := (AInk <> TyGlyphColorDefault) and AList.TakesHostInk(AIndex);
-end;
-
 
 function TyImageIsBaked(AList: TCustomImageList): Boolean;
 begin
@@ -435,19 +435,19 @@ end;
 { The Ty branch of both draw entry points. Returns the bitmap to blit; ADim is a bitmap the
   caller must free (nil when the borrowed one is used directly). CachedIndex hands back the
   collection's OWN cache entry -- borrowed -- so fading it in place would ghost that icon in
-  every control that draws it; hence the duplicate when ghosting. A glyph drawn in AInk comes
-  from the list in that colour and is not ghosted on top of it. }
+  every control that draws it. Ghosted, the picture is the LIST's disabled one (#421:
+  RenderDisabledIndex -- its paired picture, or a faded / greyed copy as its DisabledOpacity
+  and DisabledGrayscale say), always an owned copy. A glyph drawn in AInk comes from the list
+  in that colour and is not ghosted on top of it. }
 function TyTakeVectorBitmap(AList: TTyCustomVirtualImageList; AIndex, ASizePx: Integer;
   AGhosted: Boolean; AInk: TTyColor; out ADim: TBGRABitmap): TBGRABitmap;
 begin
   ADim := nil;
   Result := nil;
   if (AIndex < 0) or (AIndex >= AList.Names.Count) then Exit;
-  Result := AList.CachedIndex(AIndex, ASizePx, AInk);   { borrowed; nil = nothing to draw }
-  if (Result = nil) or (not AGhosted) then Exit;
-  if TyDrawnInInk(AList, AIndex, AInk) then Exit;
-  ADim := Result.Duplicate as TBGRABitmap;
-  TyFadeBitmapAlpha(ADim, TyGhostedAlpha);
+  if not AGhosted then
+    Exit(AList.CachedIndex(AIndex, ASizePx, AInk));   { borrowed; nil = nothing to draw }
+  ADim := AList.RenderDisabledIndex(AIndex, ASizePx, AInk);   { owned; nil = nothing to draw }
   Result := ADim;
 end;
 
@@ -636,13 +636,13 @@ begin
   if AList is TTyCustomVirtualImageList then
   begin
     if AIndex >= TTyCustomVirtualImageList(AList).Names.Count then Exit;
-    { RenderIndex returns a caller-owned square; that IS the contract here. Ghosting is applied
-      to the owned copy -- no borrowed cache to protect, unlike the blit path -- and not to a
-      glyph drawn in the ink. }
-    Result := TTyCustomVirtualImageList(AList).RenderIndex(AIndex, ASizePx, AInk);
-    if (Result <> nil) and AGhosted
-       and not TyDrawnInInk(TTyCustomVirtualImageList(AList), AIndex, AInk) then
-      TyFadeBitmapAlpha(Result, TyGhostedAlpha);
+    { RenderIndex returns a caller-owned square; that IS the contract here. Ghosted, the list's
+      own disabled picture (#421: its pair, or a faded / greyed copy), which is never a glyph
+      drawn in the ink faded again. }
+    if AGhosted then
+      Result := TTyCustomVirtualImageList(AList).RenderDisabledIndex(AIndex, ASizePx, AInk)
+    else
+      Result := TTyCustomVirtualImageList(AList).RenderIndex(AIndex, ASizePx, AInk);
     Exit;
   end;
 

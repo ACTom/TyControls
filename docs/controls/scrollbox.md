@@ -56,10 +56,11 @@ uses tyControls.ScrollBox;
 |------|------|--------|------|
 | `ScrollBarAutoHide` | `TTyScrollBarAutoHide` | `sbahDefault` | 两条内嵌滚动条闲下来之后要不要淡出，转发给它们。默认跟主题走，三个值的含义与主题令牌见 [scrollbar.md](scrollbar.md) §7。 |
 
-| `HorzScrollBar` | `TTyScrollBoxBar` | `Visible = True` | 横向滚动条可不可以显示，LCL 同名。只有 `Visible` 一个子属性，读写的是本控件 `StyleOverride` 里的令牌 `--scrollbox-bars`，自己不存值。见 [第 5 节](#不显示滚动条--scrollbox-bars)。4.0 起。 |
-| `VertScrollBar` | `TTyScrollBoxBar` | `Visible = True` | 竖向滚动条，同上。4.0 起。 |
+| `AutoScroll` | `Boolean` | `True` | LCL 同名。`True`：滚动范围按子控件量出来（以前一直是这样）。`False`：滚动范围就是两条滚动条的 `Range`，子控件多大都不管；`Range` 为 0 的那一轴不滚动。给任一条的 `Range` 赋值会把它变成 `False`。见 [手动滚动范围](#手动滚动范围range)。4.0 起。 |
+| `HorzScrollBar` | `TTyScrollBoxBar` | 见下 | 横向滚动条，LCL 同名。子属性：`Visible`（可不可以显示，读写的是本控件 `StyleOverride` 里的令牌 `--scrollbox-bars`，自己不存值，见 [第 5 节](#不显示滚动条--scrollbox-bars)）、`Range`、`Position`、`Increment`、`Tracking`（见 [手动滚动范围](#手动滚动范围range)）。4.0 起。 |
+| `VertScrollBar` | `TTyScrollBoxBar` | 见下 | 竖向滚动条，同上。4.0 起。 |
 
-本控件自己声明的就这三个，下面那些声明在父类（`TTyCustomPanel`、`TTyCustomControl` 或 LCL）里，由 `TTyScrollBox` 发布。
+本控件自己声明的就这四个，下面那些声明在父类（`TTyCustomPanel`、`TTyCustomControl` 或 LCL）里，由 `TTyScrollBox` 发布。
 
 ### 声明在父类、由 TTyScrollBox 发布的成员
 
@@ -138,7 +139,30 @@ Box.VertScrollBar.Visible := True;    // 这条声明删掉了，回到主题的
 - 窗体文件里只存 `StyleOverride`，不存这两个属性。
 - 读 `Visible` 得到的是这个滚动框**实际可以显示**哪条滚动条，令牌写在主题里也算。主题写了 `--scrollbox-bars: none` 时两个都是 `False`；这时把某个设成 `True`，本控件自己的 `StyleOverride` 里会写上相应的值，盖过主题。
 - 和 LCL 一样，`Visible = True` 只表示「可以显示」，内容没有超出时滚动条仍然不出现。
-- **LCL 那边的其他属性。** `TControlScrollBar` 还发布了 `Increment`、`Page`、`Position`、`Range`、`Smooth`、`Tracking`。从 `TScrollBox` 存出来的窗体文件里带着它们时，加载照常成功，这些值读进来就丢掉，不出现在对象检查器里，再保存也不会写回去。它们在这里没有对应的东西：滚动范围和页大小由内容和视口决定，拖动滑块时总是实时跟随。代码里用到这几个属性的地方需要自己删掉。
+- **LCL 那边的其他属性。** `Range`、`Position`、`Increment`、`Tracking` 4.0 起有了（#476），见下一节。剩下的 `Page`、`Smooth`：从 `TScrollBox` 存出来的窗体文件里带着它们时，加载照常成功，值读进来就丢掉，不出现在对象检查器里。`Page` 在代码里可以读（只读，等于视口长度）。
+
+### 手动滚动范围（`Range`）
+
+4.0 起（#476）。滚动框可以没有子控件，只滚动应用程序自己在 `OnPaint` 里画的内容：
+
+```pascal
+Box.VertScrollBar.Range := 5000;     // AutoScroll 随之变成 False
+Box.HorzScrollBar.Range := 1200;
+
+procedure TForm1.BoxPaint(Sender: TObject);
+begin
+  // 内容坐标减去当前滚动偏移就是画在控件上的位置
+  DrawMyContent(Box.Canvas, -Box.ScrollX, -Box.ScrollY);
+end;
+```
+
+- **`Range`**：这一轴的内容有多长，设备像素（和 `Width` 一样随 DPI 缩放）。`AutoScroll = False` 时才起作用；给它赋值会把 `AutoScroll` 设成 `False`，和 LCL 一样（从窗体文件读进来时也一样）。只在 `AutoScroll = False` 时写进窗体文件。
+- **`Position`**：这一轴的滚动偏移，就是 `ScrollX` / `ScrollY`，写入时夹在 `0` 到「范围减视口」之间。窗体文件里存的值在加载完成后才生效。
+- **`Increment`**：滚轮一格、滚动条箭头点一下走多远，设备像素。默认 `0`，表示保持原来的步长（滚轮一格是一条滚动条的宽度）。注意 LCL 的默认值是 8。
+- **`Tracking`**：拖动滑块时内容是否跟着走。默认 `True`（本控件一直如此）；`False` 时松开鼠标才移动内容。注意 LCL 的默认值是 `False`。
+- **`Page`**：只读，视口的长度（框内、滚动条以外的部分）。
+- `AutoScroll` 改回 `True` 后，范围重新按子控件计算；手动设过的 `Range` 留着，下次关掉 `AutoScroll` 时还用它。
+- `TTyScrollPanel` 也有这几个子属性，但它不发布 `AutoScroll`（这个名字以前是它的边缘自动平移开关，现在叫 `AutoPan`）：在对象检查器里设了 `Range` 就是手动范围，代码里仍可以把 `AutoScroll` 改回 `True`。
 
 > **控件内部：「这一轴能不能滚」和「这条滚动条显不显示」是两件事。** 以前两者是同一个标志（滚动条的 `Visible`），夹取、滚轮和子控件布局区都读它。现在各有各的答案：`FAxisV` / `FAxisH` 表示内容在这一轴上超出，`FMaxX` / `FMaxY` 是能滚多远，滚动条的 `Visible` 只表示这一条在场并且占着一条槽。不设令牌时两组值时刻相等。滚动条不显示时，某一轴开始或停止滚动不会有 `Visible` 的变化去通知 LCL，所以滚动框自己请求一轮布局（否则超出视口的一列 `alTop` 行会叠在最后一行可见行上）。
 

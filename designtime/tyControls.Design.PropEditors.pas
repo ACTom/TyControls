@@ -18,15 +18,16 @@ uses
   tyControls.Dialogs.SelectPath, tyControls.Dialogs.FileDialog,
   tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
   tyControls.FilterComboBox, tyControls.CharImage, tyControls.GlyphButtons, tyControls.ValueListEditor,
-  tyControls.ToolWindows, tyControls.DB.Lists, DBPropEdits,
+  tyControls.ToolWindows, tyControls.DB.Lists, tyControls.DB.Image, DBPropEdits,
   tyControls.ComboBox, tyControls.AdvancedComboBox, tyControls.CheckComboBox,
   tyControls.OfficeComboBox, tyControls.Grid, tyControls.Columns,
   { The image-name / image-index editors: the classes they are registered for, LCL's
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
-  ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
-  tyControls.EditButton,
-  tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.Design.ImageEditKit,
+  ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.BalloonHint, tyControls.Image, tyControls.ComboBoxEx,
+  tyControls.EditButton, tyControls.UpDown, tyControls.ExPanel, tyControls.CoolBar,
+  tyControls.ListView, tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
+  tyControls.HeaderControl,
+  tyControls.Dialogs.TaskDialog, tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
   tyControls.Design.Css.Editor;
 
@@ -230,6 +231,26 @@ type
   TTyPickOnlyComboStyleEditor = class(TEnumPropertyEditor)
   public
     procedure GetValues(Proc: TGetStrProc); override;
+  end;
+
+  { #416: a tree item's StateIndex / StateName -- the pickers above, over the tree's
+    StateImages instead of its Images (which TyDesignImageListFor finds for an item). }
+  TTyTreeStateIndexPropertyEditor = class(TTyImageIndexPropertyEditor)
+  protected
+    function GetImageList: TCustomImageList; override;
+  end;
+
+  TTyTreeStateNamePropertyEditor = class(TTyImageNamePropertyEditor)
+  private
+    function StateList: TCustomImageList;
+  public
+    procedure GetValues(Proc: TGetStrProc); override;
+    procedure ListMeasureHeight(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      var AHeight: Integer); override;
+    procedure ListDrawValue(const AValue: ansistring; Index: Integer; ACanvas: TCanvas;
+      const ARect: TRect; AState: TPropEditDrawState); override;
+    procedure PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+      AState: TPropEditDrawState); override;
   end;
 
 { All RegisterPropertyEditor calls of the package (including the THiddenPropertyEditor
@@ -627,7 +648,7 @@ end;
 
 function TTyImageIndexPropertyEditor.GetImageList: TCustomImageList;
 begin
-  Result := TyDesignImageListFor(GetComponent(0));
+  Result := TyDesignImageListFor(GetComponent(0), GetName);
 end;
 
 function TTyImageIndexPropertyEditor.GetAttributes: TPropertyAttributes;
@@ -685,6 +706,70 @@ begin
   else
     TyDesignDrawImageEntry(ACanvas, ARect, list, StrToIntDef(Trim(v), -1),
       TyDesignIndexCaption(list, v));
+end;
+
+{ TTyTreeStateIndexPropertyEditor / TTyTreeStateNamePropertyEditor (#416) }
+
+function TyTreeItemStateList(APersistent: TPersistent): TCustomImageList;
+begin
+  Result := nil;
+  if (APersistent is TTyTreeNodeItem) and (TTyTreeNodeItem(APersistent).TreeView <> nil) then
+    Result := TTyTreeNodeItem(APersistent).TreeView.StateImages;
+end;
+
+function TTyTreeStateIndexPropertyEditor.GetImageList: TCustomImageList;
+begin
+  Result := TyTreeItemStateList(GetComponent(0));
+end;
+
+function TTyTreeStateNamePropertyEditor.StateList: TCustomImageList;
+begin
+  Result := TyTreeItemStateList(GetComponent(0));
+end;
+
+procedure TTyTreeStateNamePropertyEditor.GetValues(Proc: TGetStrProc);
+var
+  names: TStringList;
+  i: Integer;
+begin
+  names := TStringList.Create;
+  try
+    TyDesignImageNames(StateList, names);
+    for i := 0 to names.Count - 1 do
+      Proc(names[i]);
+  finally
+    names.Free;
+  end;
+end;
+
+procedure TTyTreeStateNamePropertyEditor.ListMeasureHeight(const AValue: ansistring;
+  Index: Integer; ACanvas: TCanvas; var AHeight: Integer);
+begin
+  if StateList <> nil then
+    AHeight := TyDesignImageRowHeight(ACanvas)
+  else
+    inherited ListMeasureHeight(AValue, Index, ACanvas, AHeight);
+end;
+
+procedure TTyTreeStateNamePropertyEditor.ListDrawValue(const AValue: ansistring; Index: Integer;
+  ACanvas: TCanvas; const ARect: TRect; AState: TPropEditDrawState);
+begin
+  if StateList = nil then
+    inherited ListDrawValue(AValue, Index, ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, StateList, TyImageIndexOfName(StateList, AValue), AValue);
+end;
+
+procedure TTyTreeStateNamePropertyEditor.PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+  AState: TPropEditDrawState);
+var
+  nm: string;
+begin
+  nm := GetVisualValue;
+  if (StateList = nil) or (nm = '') then
+    inherited PropDrawValue(ACanvas, ARect, AState)
+  else
+    TyDesignDrawImageEntry(ACanvas, ARect, StateList, TyImageIndexOfName(StateList, nm), nm);
 end;
 
 { TTyFontFamilyPropertyEditor }
@@ -946,9 +1031,21 @@ begin
     the class that declares it (TTyColumn covers the grid's columns; TTyGlyphButtonBase every
     glyph button, the tool button and the colour tool button). TyDesignImageListFor finds the
     list for all of them, so one editor of each kind serves the lot. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomControlListButton, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'ImageName', TTyImageNamePropertyEditor);
+  { #418: a glyph button's picture per state, over the same list. }
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'HotImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'PressedImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'DisabledImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'SelectedImageName', TTyImageNamePropertyEditor);
   { #334: the edit button and the file / folder edits built on it }
   RegisterPropertyEditor(TypeInfo(string), TTyCustomEditButton, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomBalloonHint, 'ImageName', TTyImageNamePropertyEditor);
+  { #434: its second button, from the edit's list (TyDesignImageListFor goes up GetOwner) }
+  RegisterPropertyEditor(TypeInfo(string), TTyEditSecondButton, 'ImageName', TTyImageNamePropertyEditor);
+  { #484: the up-down's two halves, from its Images }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomUpDown, 'UpImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomUpDown, 'DownImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomImage, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyColumn, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'ImageName', TTyImageNamePropertyEditor);
@@ -960,24 +1057,59 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyToolWindowCommand, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'SelectedName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyHeaderSection, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'StateName', TTyTreeStateNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyNavigationViewItem, 'ImageName', TTyImageNamePropertyEditor);
   { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
     TImageIndex is registered there as well, so whichever type it ends up with gets this
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomControlListButton, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
+  { #418 }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'HotImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'PressedImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'DisabledImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomEditButton, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomBalloonHint, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyEditSecondButton, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomUpDown, 'UpImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomUpDown, 'DownImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyColumn, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'OverlayImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'StateIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyListItem, 'OverlayIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), tyControls.ListView.TTyListGroup, 'TitleImage', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTabSheet, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'SelectedIndex', TTyImageIndexPropertyEditor);
+  { The header control's sections, edited in the stock collection editor of its Sections. }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyHeaderSection, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyTreeNodeItem, 'StateIndex', TTyTreeStateIndexPropertyEditor);
+  { #440: the task dialog's custom icons, a name and an index each, of its Images. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomTaskDialog, 'CustomMainIconName',
+    TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomTaskDialog, 'CustomFooterIconName',
+    TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTaskDialog, 'CustomMainIconIndex',
+    TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTaskDialog, 'CustomFooterIconIndex',
+    TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyNavigationViewItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);
+  { #480 / #478: a collapsible panel's header icon (its own list, else its accordion's -- the
+    parent fallback of TyDesignImageListFor) and a cool bar band's (the bar's list). }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomExPanel, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomExPanel, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCoolBand, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCoolBand, 'ImageIndex', TTyImageIndexPropertyEditor);
   { The tool windows' are TImageIndex, so LCL's editor already claimed them -- with the bar's own
     Images only, never the manager's shared list the bar falls back to. }
   RegisterPropertyEditor(TypeInfo(TImageIndex), TTyCustomToolWindow, 'ImageIndex', TTyImageIndexPropertyEditor);
@@ -1013,6 +1145,10 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupComboBox, 'ListField', TLookupFieldProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupListBox, 'KeyField', TLookupFieldProperty);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomDBLookupListBox, 'ListField', TLookupFieldProperty);
+  { #466: the data-aware image is no TTyCustomImage since it takes the focus; its image pair
+    gets the editors TTyCustomImage's has. }
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomDBImage, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomDBImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   // Version: read-only version display + design-time About dialog, on every registered class.
   // A few base classes cover the whole library through inheritance: the two control bases take
   // every visual control, TTyComponent every non-visual one (TTyStyleController included —
@@ -1035,9 +1171,8 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyPopupMenu, 'Version', TTyVersionEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyForm, 'Version', TTyVersionEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyFrame, 'Version', TTyVersionEditor);
-  // BorderStyle is locked to bsNone (TTyForm is a borderless custom-chrome window) —
-  // hide it from the Object Inspector so it is neither shown nor editable.
-  RegisterPropertyEditor(TypeInfo(TFormBorderStyle), TTyForm, 'BorderStyle', THiddenPropertyEditor);
+  // #486: BorderStyle is no longer locked -- the window stays borderless, and the style says
+  // what its chrome offers (VCL's bsSingle / bsDialog / tool windows) -- so it is shown again.
   // #78: TTyForm does not use Form.Menu (a native menu bar) -- MenuBar makes a TTyMenuBar the
   // window's menu. Still published, inherited from TForm, so a form saved with Menu = ... loads.
   RegisterPropertyEditor(TypeInfo(TMainMenu), TTyForm, 'Menu', THiddenPropertyEditor);

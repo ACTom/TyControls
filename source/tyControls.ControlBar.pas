@@ -6,17 +6,36 @@ unit tyControls.ControlBar;
   A TTyControlBar arranges its child controls (typically toolbars / small panels) into
   horizontal BANDS (rows). Each child sits on a band; a band may hold several children
   side by side; when the current row runs out of width the next child wraps down to a new
-  band. Each band draws a left GRIPPER (a couple of vertical dotted rails, theme-derived)
-  and every child on the band is indented past that gripper. The gripper is DECORATIVE:
-  there are no mouse handlers in this unit, so nothing can be grabbed by it yet. This
-  mirrors the layout of the classic Delphi/VCL TControlBar / an Office rebar, not its drag.
-  (TTyCoolBar is the one that does implement band dragging.)
+  band. Every child has a GRIPPER of its own before it (a couple of vertical dotted rails,
+  theme-derived), as VCL's TControlBar draws them -- BandGrippers, True by default since 4.0.
+  With BandGrippers off there is one gripper per row, before its first child, the look of 3.x.
+
+  #477: THE GRIPPER IS A HANDLE. Grabbing it moves the band -- the child after a row's
+  gripper, or with BandGrippers the child the gripper belongs to -- to wherever the pointer
+  takes it: along its row (past a neighbour's middle), onto another row, or below the last
+  row onto a row of its own. The same approach as TTyCoolBar: the bands' ORDER is the
+  children's order (SetControlIndex), and a band that STARTS a row on purpose carries a
+  break (BandBreak), so a row a band was dragged onto stays a row while the others still
+  wrap by width. A form keeps the arrangement in its children's positions, which is where
+  VCL keeps it too: when the form is read, a child that starts a row it would have fitted
+  before is given its break back. AutoDrag (VCL's): dragged a band's height out of the bar,
+  the band starts an ordinary drag-and-drop of its control (OnBandDrag may refuse) -- there
+  is no docking. RowSnap (VCL's): True stretches every band to RowSize; False leaves each its
+  own height, a row as tall as its tallest band. OnBeginBandMove / OnBandMove / OnEndBandMove
+  report the drag. TTyCoolBar keeps its own drag (BandGripAt answers nil there).
+
+  A CHILD THAT SIZES ITSELF. A band aligned alTop / alBottom -- a TTyToolBar is, by default --
+  grows its own height to its content (a tool bar to its rows). The bar does not fight it: that
+  band keeps its height and its row grows to it, the way a rebar row is as tall as its tallest
+  band. Every other band is stretched to its row. Forcing the row height on such a band was a
+  layout loop: the bar set RowSize, the tool bar set its rows back, and on a shown form the LCL
+  stopped the pair with "ChangeBounds loop detected". A bar that cannot let a band size itself
+  (TTyCoolBar.Vertical) makes it alNone, as the LCL's TCoolBand does with every band.
 
   It descends from TTyCustomPanel (GetStyleTypeKey='TyPanel') — reusing the panel's themed frame —
   and adds the band packing. The PACKING is a pure unit-level function (TyControlBarPack)
   the tests exercise directly with no window handle; the control is a thin shell that runs
-  the solver in AlignControls and SetBounds()s each child. Live drag-to-reband is a
-  real-machine follow-up (the drag interaction), but a per-child band assignment (which
+  the solver in AlignControls and SetBounds()s each child. A per-child band assignment (which
   band index a child ends up on) is stored keyed by the child TControl and dropped when the
   child is freed (via Notification), so it survives across relayouts.
 
@@ -31,9 +50,30 @@ uses
   tyControls.Panel;
 
 type
+  TTyControlBarCtls = array of TControl;
+
+  { #477, VCL's event shapes. }
+  TTyBeginBandMoveEvent = procedure(Sender: TObject; Control: TControl;
+    var AllowMove: Boolean) of object;
+  TTyBandEvent = procedure(Sender: TObject; Control: TControl) of object;
+  TTyBandDragEvent = procedure(Sender: TObject; Control: TControl;
+    var Drag: Boolean) of object;
+
   { TTyControlBar — a dockable band host (descends from TTyCustomPanel). }
   TTyCustomControlBar = class(TTyCustomPanel)
   private
+    { #477: the drag, the row breaks, and the properties that steer them. }
+    FBreakCtl: TTyControlBarCtls;      // the bands that start a row on purpose
+    FDragBand: TControl;
+    FDragStart: TPoint;
+    FDragLive: Boolean;                // past the threshold: the pointer moves the band
+    FAutoDrag: Boolean;
+    FRowSnap: Boolean;
+    FBandGrippers: Boolean;
+    FOnBeginBandMove: TTyBeginBandMoveEvent;
+    FOnBandMove: TTyBandEvent;
+    FOnEndBandMove: TTyBandEvent;
+    FOnBandDrag: TTyBandDragEvent;
     FBandHeight: Integer;
     { True once a host/.lfm pins BandHeight; False = follow the theme's --header-control-height
       token (density-aware: classic 26 == the original constant, modern raises it). }
@@ -48,6 +88,14 @@ type
       takes no preferred-band parameter, so setting it does not steer the packer. }
     FAssignCtl: array of TControl;
     FAssignBand: array of Integer;
+    { The last packing had a band of its own height (BandOwnHeight), so its rows may differ in
+      height: row ordinals are counted, not divided out of RowSize. }
+    FRowsVary: Boolean;
+    procedure SetRowSnap(AValue: Boolean);
+    procedure SetBandGrippers(AValue: Boolean);
+    procedure EndBandMove;
+    { #477: give back the breaks a form's child positions say a band was dragged onto. }
+    procedure AdoptStreamedBreaks;
     function GetBandHeight: Integer;
     procedure SetBandHeight(AValue: Integer);
     procedure SetGripperWidth(AValue: Integer);
@@ -74,9 +122,20 @@ type
       ControlBar -- a grip per BAND rather than one per row -- so they are the seam a subclass
       overrides instead of duplicating the whole layout. }
     function PackBands(const ABands: array of TControl; const ASizes: array of TSize;
+      const AOwnHeights: array of Integer;
       AAvail, ABandHeight, AGripperW, ASpacing: Integer): TTyRectArray; virtual;
     procedure PaintGrippers(APainter: TTyPainter; const AStyle: TTyStyleSet;
       ABandCount, ABandHeight, AGripperW, ASpacing: Integer); virtual;
+    { Whether a child is laid out as a band: a visible child. A subclass with chrome of its own
+      among the children (TTyCoolBar's chevrons) leaves that out. }
+    function IsBand(AControl: TControl): Boolean; virtual;
+    { The height a band gives itself, which the bar keeps (device px), or 0 for a band the bar
+      stretches to its row. A band aligned alTop / alBottom sizes its own height -- a TTyToolBar
+      grows to its rows -- so it keeps it. TTyCoolBar.Vertical answers 0: a band there runs DOWN
+      the column, and its height is the band's length. }
+    function BandOwnHeight(AControl: TControl): Integer; virtual;
+    { The last layout had a band of its own height, so its rows may differ in height. }
+    property RowsVary: Boolean read FRowsVary;
     procedure Paint; override;
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
     { The bands are placed with SetBounds, and LCL's own CM_BIDIMODECHANGED handling only
@@ -85,14 +144,48 @@ type
       was. (Same hole TTyCheckGroup/TTyRadioGroup had to plug.) }
     procedure CMBiDiModeChanged(var Message: TLMessage); message CM_BIDIMODECHANGED;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    procedure Loaded; override;
+    { #477: the drag. }
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure CaptureChanged; override;
+    { #477: the band whose gripper is under (X, Y), or nil. TTyCoolBar answers nil: it has a
+      drag of its own. }
+    function BandGripAt(X, Y: Integer): TControl; virtual;
+    { #477: the gripper rect of every laid-out band (an empty rect for a band with none: a
+      row's later bands when the grippers are per row). }
+    function BandGripRect(AControl: TControl): TRect;
+    { #477: moves the dragged band to where (X, Y) points; True when it moved. }
+    function MoveBandTo(ABand: TControl; X, Y: Integer): Boolean; virtual;
+    function DoBeginBandMove(AControl: TControl): Boolean; virtual;
+    procedure DoBandMove(AControl: TControl); virtual;
+    procedure DoEndBandMove(AControl: TControl); virtual;
+    { #477, VCL's DragControl: OnBandDrag, then the control's own BeginDrag. }
+    function DragBandOut(AControl: TControl): Boolean; virtual;
+    { #477: published by TTyControlBar only -- TTyCoolBar has its own drag. }
+    property AutoDrag: Boolean read FAutoDrag write FAutoDrag default True;
+    property RowSnap: Boolean read FRowSnap write SetRowSnap default True;
+    property BandGrippers: Boolean read FBandGrippers write SetBandGrippers default True;
+    property OnBeginBandMove: TTyBeginBandMoveEvent read FOnBeginBandMove write FOnBeginBandMove;
+    property OnBandMove: TTyBandEvent read FOnBandMove write FOnBandMove;
+    property OnEndBandMove: TTyBandEvent read FOnEndBandMove write FOnEndBandMove;
+    property OnBandDrag: TTyBandDragEvent read FOnBandDrag write FOnBandDrag;
   public
     constructor Create(AOwner: TComponent); override;
     function GetStyleTypeKey: string; override;
+    { #477: a band that starts a row even where it would fit on the one before -- what dragging
+      it onto a row of its own sets. Inert on the first band. }
+    procedure SetBandBreak(AControl: TControl; AValue: Boolean);
+    function BandBreak(AControl: TControl): Boolean;
+    { #477: the band being dragged, or nil. }
+    property DraggedBand: TControl read FDragBand;
     { The band index a child currently sits on (-1 when the control is not a child / not yet
       laid out). Read-only view of the packer's result. }
     function BandIndexOf(AControl: TControl): Integer;
-    { The uniform pixel height of each band (row). Every child is forced to this height when
-      packed. Changing it re-lays the bands. RowSize is a VCL-familiar alias. Left unset it
+    { The pixel height of each band (row). A child is stretched to its row; a row is this high,
+      or as high as a band on it that sizes itself (BandOwnHeight -- an alTop tool bar), when
+      that is more. Changing it re-lays the bands. RowSize is a VCL-familiar alias. Left unset it
       follows the theme's --header-control-height token, so bands pack denser at classic
       density (26) and roomier at modern automatically; set it explicitly and that value wins
       and is streamed (stored FBandHeightExplicit). }
@@ -177,7 +270,52 @@ type
     property RowSize;
     property GripperWidth;
     property BandSpacing;
+    property AutoDrag;
+    property RowSnap;
+    property BandGrippers;
+    property OnBeginBandMove;
+    property OnBandMove;
+    property OnEndBandMove;
+    property OnBandDrag;
   end;
+
+{ #477. The packing with breaks, grippers per band and rows of their own height.
+
+  ABreaks (parallel to AChildSizes, a missing entry reads False) starts a row at that child
+  even where it would fit. APerBandGrip reserves a gripper before EVERY child instead of only
+  the first of a row. ARowSnap = False gives every child its own height (cy; a non-positive cy
+  falls back to ABandHeight) and every row the height of its tallest child; True is the old
+  rule, every child ABandHeight. With no breaks, per-row grippers and RowSnap this is
+  TyControlBarPack to the pixel. }
+function TyControlBarPackEx(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft, APerBandGrip, ARowSnap: Boolean): TTyRectArray; overload;
+
+{ The same, with bands that keep a height of their own. AOwnHeights is parallel to
+  AChildSizes; a positive entry is a band that sized itself (an alTop tool bar): with ARowSnap
+  it keeps that height and its row grows to it -- a row is as tall as ABandHeight or its tallest
+  such band, whichever is more, and every other band on it is stretched to the row. A band's
+  Top is its row's top. Without ARowSnap every band keeps its own height already and the entries
+  change nothing. A missing or non-positive entry is a band the bar sizes; with none at all this
+  is the overload above to the pixel. }
+function TyControlBarPackEx(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  const AOwnHeights: array of Integer;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft, APerBandGrip, ARowSnap: Boolean): TTyRectArray; overload;
+
+{ The rows of a horizontal packing, read back off its rects in packing order: a band whose Top
+  differs from the band before it starts a row (the packers put every band of a row at the row's
+  top). ARowTop / ARowHeight are per row; a row is as tall as its tallest band, and at least
+  AMinHeight -- RowSize, for a packing that stretches its bands to their rows. }
+procedure TyBandRowsOf(const ARects: array of TRect; AMinHeight: Integer;
+  out ARowTop, ARowHeight: TIntegerDynArray);
+
+{ The row ordinal at AY, for rows of the heights TyBandRowsOf read: the last row whose top is at
+  or above AY, a row's gap below it included. Past the last row's gap the count goes on in
+  steps of AStep (RowSize + spacing) -- the rows a band could be dragged onto. Above the first row,
+  or with AStep <= 0, it is 0. With no rows at all it is AY div AStep. For rows that are all
+  RowSize high this is AY div AStep exactly. }
+function TyBandRowAt(const ARowTop, ARowHeight: array of Integer; ASpacing, AStep, AY: Integer): Integer;
 
 { Pure packing: place each child (widths+heights in AChildSizes, device px) left-to-right
   into horizontal bands of height ABandHeight, each band indented past a AGripperW gripper,
@@ -210,9 +348,28 @@ implementation
 function TyControlBarPack(const AChildSizes: array of TSize;
   AAvail, ABandHeight, AGripperW, ASpacing: Integer;
   ARightToLeft: Boolean = False): TTyRectArray;
+begin
+  Result := TyControlBarPackEx(AChildSizes, [], AAvail, ABandHeight, AGripperW, ASpacing,
+    ARightToLeft, False, True);
+end;
+
+function TyControlBarPackEx(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft, APerBandGrip, ARowSnap: Boolean): TTyRectArray;
+begin
+  Result := TyControlBarPackEx(AChildSizes, ABreaks, [], AAvail, ABandHeight, AGripperW,
+    ASpacing, ARightToLeft, APerBandGrip, ARowSnap);
+end;
+
+function TyControlBarPackEx(const AChildSizes: array of TSize; const ABreaks: array of Boolean;
+  const AOwnHeights: array of Integer;
+  AAvail, ABandHeight, AGripperW, ASpacing: Integer;
+  ARightToLeft, APerBandGrip, ARowSnap: Boolean): TTyRectArray;
 var
-  N, I, contentLeft, x, y, w, usable: Integer;
-  firstOnBand: Boolean;
+  N, I, row, x, w, h, own, lead, left: Integer;
+  rowOf, hOf, rowH, rowTop: array of Integer;
+  stretch: array of Boolean;
+  firstOnBand, brk: Boolean;
   span: TRect;
 begin
   Result := nil;
@@ -222,33 +379,75 @@ begin
   if ABandHeight < 0 then ABandHeight := 0;
   if AGripperW < 0 then AGripperW := 0;
   if ASpacing < 0 then ASpacing := 0;
+  SetLength(rowOf, N);
+  SetLength(hOf, N);
+  SetLength(stretch, N);
+  SetLength(rowH, N);              // at most one row per band
 
-  contentLeft := AGripperW;              // children start just past the band gripper
-  usable := AAvail - AGripperW;          // width available to children on one band
-  if usable < 0 then usable := 0;
-
-  x := contentLeft;
-  y := 0;
+  { Pass 1 -- the run: which row each band lands on, where along it, and how tall each row is.
+    The tops wait for pass 2: a row's height is known only once the row is complete. }
+  x := 0;          // the row's run so far, gripper(s) included
+  row := 0;
+  rowH[0] := 0;
   firstOnBand := True;
   for I := 0 to N - 1 do
   begin
     w := AChildSizes[I].cx;
     if w < 0 then w := 0;
-    // Wrap: this child (past the first on the band) would overflow the usable row width.
-    if (not firstOnBand) and (x + w > contentLeft + usable) then
+    own := 0;
+    if (I < Length(AOwnHeights)) and (AOwnHeights[I] > 0) then own := AOwnHeights[I];
+    stretch[I] := False;
+    if not ARowSnap then
     begin
-      Inc(y, ABandHeight + ASpacing);
-      x := contentLeft;
-      firstOnBand := True;
+      h := AChildSizes[I].cy;
+      if h <= 0 then h := ABandHeight;
+    end
+    else if own > 0 then
+      h := own                     // it sized itself: it keeps that, and its row grows to it
+    else
+    begin
+      h := ABandHeight;            // stretched to its row once the row's height is known
+      stretch[I] := True;
     end;
+    hOf[I] := h;
+    brk := (I < Length(ABreaks)) and ABreaks[I];
+    // A gripper before the first child of a row -- before every child with APerBandGrip.
+    if firstOnBand or APerBandGrip then lead := AGripperW else lead := 0;
+    // Wrap: a break, or this child (past the first on the band) would overflow the row.
+    if (not firstOnBand) and (brk or (x + lead + w > AAvail)) then
+    begin
+      Inc(row);
+      rowH[row] := 0;
+      x := 0;
+      firstOnBand := True;
+      lead := AGripperW;
+    end;
+    left := x + lead;
     // A child wider than the usable row is clamped so it fits its own band exactly.
-    if w > usable then w := usable;
-    Result[I].Left := x;
-    Result[I].Top := y;
-    Result[I].Right := x + w;
-    Result[I].Bottom := y + ABandHeight;
-    Inc(x, w + ASpacing);
+    if left + w > AAvail then w := AAvail - left;
+    if w < 0 then w := 0;
+    Result[I].Left := left;
+    Result[I].Right := left + w;
+    rowOf[I] := row;
+    // RowSize is a floor under a snapped row: a short band of its own height leaves it as tall.
+    if ARowSnap and (h < ABandHeight) then h := ABandHeight;
+    if h > rowH[row] then rowH[row] := h;
+    x := left + w + ASpacing;
     firstOnBand := False;
+  end;
+
+  { Pass 2 -- the tops: each row starts a spacing below the one before. }
+  SetLength(rowTop, row + 1);
+  rowTop[0] := 0;
+  for I := 1 to row do
+    rowTop[I] := rowTop[I - 1] + rowH[I - 1] + ASpacing;
+  for I := 0 to N - 1 do
+  begin
+    Result[I].Top := rowTop[rowOf[I]];
+    if stretch[I] then
+      Result[I].Bottom := Result[I].Top + rowH[rowOf[I]]
+    else
+      Result[I].Bottom := Result[I].Top + hOf[I];
   end;
   { MIRROR once, at the end, through LCL's BidiFlipRect (controls.pp:2966). Bands (the y
     axis) are untouched: top-to-bottom is not a reading direction this library mirrors. }
@@ -258,6 +457,50 @@ begin
     for I := 0 to N - 1 do
       Result[I] := BidiFlipRect(Result[I], span, True);
   end;
+end;
+
+procedure TyBandRowsOf(const ARects: array of TRect; AMinHeight: Integer;
+  out ARowTop, ARowHeight: TIntegerDynArray);
+var
+  I, n, h: Integer;
+begin
+  ARowTop := nil;
+  ARowHeight := nil;
+  SetLength(ARowTop, Length(ARects));
+  SetLength(ARowHeight, Length(ARects));
+  n := 0;
+  for I := 0 to High(ARects) do
+  begin
+    if (I = 0) or (ARects[I].Top <> ARects[I - 1].Top) then
+    begin
+      ARowTop[n] := ARects[I].Top;
+      ARowHeight[n] := AMinHeight;
+      Inc(n);
+    end;
+    h := ARects[I].Bottom - ARects[I].Top;
+    if h > ARowHeight[n - 1] then ARowHeight[n - 1] := h;
+  end;
+  SetLength(ARowTop, n);
+  SetLength(ARowHeight, n);
+end;
+
+function TyBandRowAt(const ARowTop, ARowHeight: array of Integer; ASpacing, AStep, AY: Integer): Integer;
+var
+  I, last, past: Integer;
+begin
+  Result := 0;
+  if AStep <= 0 then Exit;
+  if Length(ARowTop) = 0 then
+  begin
+    if AY > 0 then Result := AY div AStep;
+    Exit;
+  end;
+  last := High(ARowTop);
+  past := ARowTop[last] + ARowHeight[last] + ASpacing;   // where a row after the last would start
+  if AY >= past then
+    Exit(last + 1 + (AY - past) div AStep);
+  for I := 0 to last do
+    if ARowTop[I] <= AY then Result := I;
 end;
 
 // ===========================================================================
@@ -274,6 +517,9 @@ begin
   FBandHeightExplicit := False;  { follow --header-control-height (density-aware) until set }
   FGripperWidth := 12;
   FBandSpacing := 3;
+  FAutoDrag := True;             { #477: VCL's defaults }
+  FRowSnap := True;
+  FBandGrippers := True;         { 4.0: a gripper per band, as VCL; False is the 3.x look }
   Width := 320;
   Height := TyDensityHeight(ActiveController, 32);
 end;
@@ -324,34 +570,388 @@ begin
 end;
 
 function TTyCustomControlBar.PackBands(const ABands: array of TControl; const ASizes: array of TSize;
+  const AOwnHeights: array of Integer;
   AAvail, ABandHeight, AGripperW, ASpacing: Integer): TTyRectArray;
+var
+  brks: array of Boolean;
+  i: Integer;
 begin
   { A ControlBar reserves ONE gripper per row, at the row's LEADING edge -- its left, or its
-    right when the bar reads right-to-left. ABands is unused here and passed only so a
-    subclass keying on per-band state can reach it. }
-  Result := TyControlBarPack(ASizes, AAvail, ABandHeight, AGripperW, ASpacing, IsRightToLeft);
+    right when the bar reads right-to-left -- or one per band with BandGrippers (#477). A band
+    dragged onto a row of its own starts it (BandBreak); RowSnap = False lets each band keep
+    its height. }
+  SetLength(brks, Length(ABands));
+  for i := 0 to High(ABands) do brks[i] := BandBreak(ABands[i]);
+  Result := TyControlBarPackEx(ASizes, brks, AOwnHeights, AAvail, ABandHeight, AGripperW,
+    ASpacing, IsRightToLeft, FBandGrippers, FRowSnap);
+end;
+
+function TTyCustomControlBar.BandOwnHeight(AControl: TControl): Integer;
+begin
+  Result := 0;
+  if (AControl <> nil) and (AControl.Align in [alTop, alBottom]) then
+    Result := AControl.Height;
+end;
+
+{ ---- #477: breaks, grippers, the drag ---- }
+
+procedure TTyCustomControlBar.SetRowSnap(AValue: Boolean);
+begin
+  if FRowSnap = AValue then Exit;
+  FRowSnap := AValue;
+  Relayout;
+end;
+
+procedure TTyCustomControlBar.SetBandGrippers(AValue: Boolean);
+begin
+  if FBandGrippers = AValue then Exit;
+  FBandGrippers := AValue;
+  Relayout;
+end;
+
+function TTyCustomControlBar.BandBreak(AControl: TControl): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FBreakCtl) do
+    if FBreakCtl[i] = AControl then Exit(True);
+  Result := False;
+end;
+
+{ Without the relayout: the drag sets several and lays out once. }
+procedure SetBreakIn(var AList: TTyControlBarCtls; AControl: TControl; AValue: Boolean);
+var
+  i, j: Integer;
+begin
+  if AControl = nil then Exit;
+  for i := 0 to High(AList) do
+    if AList[i] = AControl then
+    begin
+      if not AValue then
+      begin
+        for j := i to High(AList) - 1 do AList[j] := AList[j + 1];
+        SetLength(AList, Length(AList) - 1);
+      end;
+      Exit;
+    end;
+  if AValue then
+  begin
+    SetLength(AList, Length(AList) + 1);
+    AList[High(AList)] := AControl;
+  end;
+end;
+
+procedure TTyCustomControlBar.SetBandBreak(AControl: TControl; AValue: Boolean);
+begin
+  if (AControl = nil) or (BandBreak(AControl) = AValue) then Exit;
+  SetBreakIn(FBreakCtl, AControl, AValue);
+  Relayout;
+end;
+
+procedure TTyCustomControlBar.AdoptStreamedBreaks;
+var
+  i, gw, sp, lead: Integer;
+  prev, cur: TControl;
+  content: TRect;
+begin
+  { A form keeps where the bands were. A band that starts a later row although it would have
+    fitted after the band before it was put there on purpose -- dragged onto a row of its own --
+    and gets its break back; one that only wrapped for want of room gets none, so a form saved
+    before #477, whose rows all came from wrapping, lays out as it always did. }
+  content := BandContentRect;
+  gw := MulDiv(FGripperWidth, Font.PixelsPerInch, 96);
+  sp := MulDiv(FBandSpacing, Font.PixelsPerInch, 96);
+  if FBandGrippers then lead := gw else lead := 0;
+  prev := nil;
+  for i := 0 to ControlCount - 1 do
+  begin
+    cur := Controls[i];
+    if not IsBand(cur) then Continue;
+    if (prev <> nil) and (cur.Top >= prev.Top + prev.Height) then
+    begin
+      if IsRightToLeft then
+      begin
+        if prev.Left - sp - lead - cur.Width >= content.Left then
+          SetBreakIn(FBreakCtl, cur, True);
+      end
+      else if prev.Left + prev.Width + sp + lead + cur.Width <= content.Right then
+        SetBreakIn(FBreakCtl, cur, True);
+    end;
+    prev := cur;
+  end;
+end;
+
+procedure TTyCustomControlBar.Loaded;
+begin
+  AdoptStreamedBreaks;   // before the first layout moves anything
+  inherited Loaded;
+end;
+
+function TTyCustomControlBar.BandGripRect(AControl: TControl): TRect;
+var
+  i, row, gw, rTop, rBottom: Integer;
+  content: TRect;
+  c: TControl;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if (AControl = nil) or not IsBand(AControl) then Exit;
+  row := BandIndexOf(AControl);
+  if row < 0 then Exit;
+  gw := MulDiv(FGripperWidth, Font.PixelsPerInch, 96);
+  if gw <= 0 then Exit;
+  if FBandGrippers then
+  begin
+    { Immediately before the band, on its reading side. }
+    if IsRightToLeft then
+      Result := Rect(AControl.Left + AControl.Width, AControl.Top,
+        AControl.Left + AControl.Width + gw, AControl.Top + AControl.Height)
+    else
+      Result := Rect(AControl.Left - gw, AControl.Top, AControl.Left,
+        AControl.Top + AControl.Height);
+    Exit;
+  end;
+  { One per row, the first band's: as tall as the row's tallest band. }
+  rTop := MaxInt;
+  rBottom := -MaxInt;
+  for i := 0 to ControlCount - 1 do
+  begin
+    c := Controls[i];
+    if not IsBand(c) or (BandIndexOf(c) <> row) then Continue;
+    if rTop = MaxInt then
+      if c <> AControl then Exit;   // a later band of the row: the grip is the first one's
+    if c.Top < rTop then rTop := c.Top;
+    if c.Top + c.Height > rBottom then rBottom := c.Top + c.Height;
+  end;
+  if rTop = MaxInt then Exit;
+  content := BandContentRect;
+  Result := Rect(content.Left, rTop, content.Left + gw, rBottom);
+  if IsRightToLeft then
+    Result := BidiFlipRect(Result, Rect(content.Left, 0, content.Right, 0), True);
+end;
+
+function TTyCustomControlBar.BandGripAt(X, Y: Integer): TControl;
+var
+  i: Integer;
+  r: TRect;
+begin
+  Result := nil;
+  for i := 0 to ControlCount - 1 do
+  begin
+    r := BandGripRect(Controls[i]);
+    if (r.Right > r.Left) and PtInRect(r, Point(X, Y)) then Exit(Controls[i]);
+  end;
+end;
+
+function TTyCustomControlBar.DoBeginBandMove(AControl: TControl): Boolean;
+begin
+  Result := True;
+  if Assigned(FOnBeginBandMove) then FOnBeginBandMove(Self, AControl, Result);
+end;
+
+procedure TTyCustomControlBar.DoBandMove(AControl: TControl);
+begin
+  if Assigned(FOnBandMove) then FOnBandMove(Self, AControl);
+end;
+
+procedure TTyCustomControlBar.DoEndBandMove(AControl: TControl);
+begin
+  if Assigned(FOnEndBandMove) then FOnEndBandMove(Self, AControl);
+end;
+
+function TTyCustomControlBar.DragBandOut(AControl: TControl): Boolean;
+begin
+  Result := True;
+  if Assigned(FOnBandDrag) then FOnBandDrag(Self, AControl, Result);
+  { The control's own drag-and-drop, as VCL's DragControl starts it -- whatever its DragKind
+    says; this bar docks nothing. }
+  if Result then AControl.BeginDrag(True);
+end;
+
+procedure TTyCustomControlBar.EndBandMove;
+var
+  c: TControl;
+begin
+  c := FDragBand;
+  FDragBand := nil;
+  FDragLive := False;
+  if c <> nil then DoEndBandMove(c);
+end;
+
+function TTyCustomControlBar.MoveBandTo(ABand: TControl; X, Y: Integer): Boolean;
+var
+  list, rowList: TTyControlBarCtls;
+  i, n, idx, targetRow, k, maxBottom, mid, bi, ti: Integer;
+  after: Boolean;
+  first, prev, oldNext: TControl;
+begin
+  Result := False;
+  if ABand = nil then Exit;
+  { The bands as the packer last laid them, in order. }
+  SetLength(list, ControlCount);
+  n := 0;
+  idx := -1;
+  maxBottom := -MaxInt;
+  for i := 0 to ControlCount - 1 do
+    if IsBand(Controls[i]) and (BandIndexOf(Controls[i]) >= 0) then
+    begin
+      list[n] := Controls[i];
+      if list[n] = ABand then idx := n;
+      if list[n].Top + list[n].Height > maxBottom then maxBottom := list[n].Top + list[n].Height;
+      Inc(n);
+    end;
+  SetLength(list, n);
+  if idx < 0 then Exit;
+  oldNext := nil;
+  if (idx < n - 1) and (BandIndexOf(list[idx + 1]) = BandIndexOf(ABand)) then
+    oldNext := list[idx + 1];
+
+  if Y >= maxBottom then
+  begin
+    { Below every row: a row of its own at the end -- unless it is that already. }
+    if (idx = n - 1) and ((oldNext = nil) and ((idx = 0)
+       or (BandIndexOf(list[idx - 1]) <> BandIndexOf(ABand)))) then Exit;
+    if BandBreak(ABand) and (oldNext <> nil) then SetBreakIn(FBreakCtl, oldNext, True);
+    SetControlIndex(ABand, ControlCount - 1);
+    SetBreakIn(FBreakCtl, ABand, True);
+  end
+  else
+  begin
+    { The row under the pointer: the last row starting at or above it. }
+    targetRow := 0;
+    for i := 0 to n - 1 do
+      if list[i].Top <= Y then targetRow := BandIndexOf(list[i]);
+    SetLength(rowList, n);
+    k := 0;
+    for i := 0 to n - 1 do
+      if (i <> idx) and (BandIndexOf(list[i]) = targetRow) then
+      begin
+        rowList[k] := list[i];
+        Inc(k);
+      end;
+    SetLength(rowList, k);
+    if Length(rowList) = 0 then Exit;   // its own row, alone on it: nowhere to go
+    { Where on the row: past a band's middle is after it -- mirrored, past it to the left. }
+    k := 0;
+    for i := 0 to High(rowList) do
+    begin
+      mid := rowList[i].Left + rowList[i].Width div 2;
+      if IsRightToLeft then after := X < mid else after := X >= mid;
+      if after then k := i + 1;
+    end;
+    { Already there: on that row, with the same bands before it. }
+    if BandIndexOf(ABand) = targetRow then
+    begin
+      bi := 0;
+      for i := 0 to idx - 1 do
+        if BandIndexOf(list[i]) = targetRow then Inc(bi);
+      if bi = k then Exit;
+    end;
+    { Its row keeps its boundary: a band that opened one hands the break on. }
+    if BandBreak(ABand) and (oldNext <> nil) then SetBreakIn(FBreakCtl, oldNext, True);
+    SetBreakIn(FBreakCtl, ABand, False);
+    if k = 0 then
+    begin
+      first := rowList[0];
+      { It opens the row now: below the first row that takes a break of its own, or the band
+        would rejoin the row above wherever it had room there. }
+      if (targetRow > 0) or BandBreak(first) then
+      begin
+        SetBreakIn(FBreakCtl, ABand, True);
+        SetBreakIn(FBreakCtl, first, False);
+      end;
+      bi := GetControlIndex(ABand);
+      ti := GetControlIndex(first);
+      { SetControlIndex takes the band out first: moving later, the index lands after. }
+      if bi < ti then SetControlIndex(ABand, ti - 1) else SetControlIndex(ABand, ti);
+    end
+    else
+    begin
+      prev := rowList[k - 1];
+      bi := GetControlIndex(ABand);
+      ti := GetControlIndex(prev);
+      if bi < ti then SetControlIndex(ABand, ti) else SetControlIndex(ABand, ti + 1);
+    end;
+  end;
+  Relayout;
+  DoBandMove(ABand);
+  Result := True;
+end;
+
+procedure TTyCustomControlBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  c: TControl;
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  if (Button <> mbLeft) or not IsEnabled then Exit;
+  c := BandGripAt(X, Y);
+  if (c = nil) or not DoBeginBandMove(c) then Exit;
+  FDragBand := c;
+  FDragStart := Point(X, Y);
+  FDragLive := False;
+end;
+
+procedure TTyCustomControlBar.MouseMove(Shift: TShiftState; X, Y: Integer);
+var
+  th, m: Integer;
+  c: TControl;
+begin
+  inherited MouseMove(Shift, X, Y);
+  if FDragBand = nil then Exit;
+  if not FDragLive then
+  begin
+    { A twitch on the grip is a click, not a drag. }
+    th := MulDiv(4, Font.PixelsPerInch, 96);
+    if (Abs(X - FDragStart.X) < th) and (Abs(Y - FDragStart.Y) < th) then Exit;
+    FDragLive := True;
+  end;
+  { AutoDrag (VCL's rule): a band's height out of the bar, and the band leaves it as an
+    ordinary drag-and-drop of its control. }
+  if FAutoDrag and not (csDesigning in ComponentState) then
+  begin
+    m := FDragBand.Height;
+    if (X < -m) or (Y < -m) or (X > ClientWidth + m) or (Y > ClientHeight + m) then
+    begin
+      c := FDragBand;
+      EndBandMove;
+      DragBandOut(c);
+      Exit;
+    end;
+  end;
+  MoveBandTo(FDragBand, X, Y);
+end;
+
+procedure TTyCustomControlBar.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if Button = mbLeft then EndBandMove;
+end;
+
+procedure TTyCustomControlBar.CaptureChanged;
+begin
+  inherited CaptureChanged;
+  { The mouse was taken away mid-drag (a dialog, Alt+Tab): the drag is over. }
+  if (FDragBand <> nil) and (GetCaptureControl <> Self) then EndBandMove;
 end;
 
 procedure TTyCustomControlBar.PaintGrippers(APainter: TTyPainter; const AStyle: TTyStyleSet;
   ABandCount, ABandHeight, AGripperW, ASpacing: Integer);
 var
-  i, bandTop: Integer;
-  strip, content: TRect;
+  i: Integer;
+  strip: TRect;
 begin
-  { The SAME box AlignControls packed into. Drawn from ClientRect instead, every gripper sat one
-    frame-inset up and to the left of the band it belongs to. }
-  content := BandContentRect;
-  for i := 0 to ABandCount - 1 do
+  { #477: the strips the grip is hit-tested against, so a gripper is drawn exactly where it is
+    grabbed -- one per row before its first band (in the box AlignControls packed into,
+    mirrored with it: BandGripRect), or one before every band with BandGrippers. }
+  for i := 0 to ControlCount - 1 do
   begin
-    bandTop := content.Top + i * (ABandHeight + ASpacing);
-    strip := Rect(content.Left, bandTop, content.Left + AGripperW, bandTop + ABandHeight);
-    { MIRRORING: the gripper column is the strip TyControlBarPack indented the children past,
-      so it moves with them. Reflected about the same content span the packer was handed --
-      restating it as `ClientWidth - AGripperW` would be a second copy of the same fact. }
-    if IsRightToLeft then
-      strip := BidiFlipRect(strip, Rect(content.Left, 0, content.Right, 0), True);
-    DrawGripper(APainter, strip, AStyle);
+    strip := BandGripRect(Controls[i]);
+    if strip.Right > strip.Left then DrawGripper(APainter, strip, AStyle);
   end;
+end;
+
+function TTyCustomControlBar.IsBand(AControl: TControl): Boolean;
+begin
+  Result := (AControl <> nil) and AControl.Visible;
 end;
 
 procedure TTyCustomControlBar.Relayout;
@@ -411,11 +1011,12 @@ var
   I, N, bands: Integer;
   list: array of TControl;
   sizes: array of TSize;
+  own: array of Integer;
   rects: TTyRectArray;
   spacing, gripW, bandH: Integer;
   ppi: Integer;
   ctl: TControl;
-  newH: Integer;
+  newH, maxBottom, b: Integer;
   content: TRect;
 begin
   // Re-entrancy guard: the trailing Height assignment triggers another AlignControls.
@@ -430,13 +1031,30 @@ begin
 
     // Collect the visible child controls in child order.
     SetLength(list, ControlCount);
+    SetLength(own, ControlCount);
     N := 0;
+    FRowsVary := False;
     for I := 0 to ControlCount - 1 do
     begin
       ctl := Controls[I];
-      if ctl.Visible then begin list[N] := ctl; Inc(N); end;
+      if IsBand(ctl) then
+      begin
+        { A band that sizes its own height keeps it, and its row grows to it. A TTyToolBar is
+          alTop by default and grows to its rows: forced to RowSize it set its rows' height back
+          after every pass of the bar, and on a shown form the LCL stopped the pair with
+          "ChangeBounds loop detected". Where the bar cannot let it (BandOwnHeight 0), it is
+          not aligned at all -- as the LCL's TCoolBand sets Align := alNone. }
+        own[N] := BandOwnHeight(ctl);
+        if own[N] > 0 then
+          FRowsVary := True
+        else if ctl.Align in [alTop, alBottom] then
+          ctl.Align := alNone;
+        list[N] := ctl;
+        Inc(N);
+      end;
     end;
     SetLength(list, N);
+    SetLength(own, N);
     SetLength(sizes, N);
     for I := 0 to N - 1 do
     begin
@@ -449,22 +1067,35 @@ begin
       origin below. Keeping the mirror inside the packer (one reflection, about the content
       width) is what stops a mirrored bar acquiring a one-pixel seam at the frame. }
     content := BandContentRect;
-    rects := PackBands(list, sizes, content.Right - content.Left, bandH, gripW, spacing);
+    rects := PackBands(list, sizes, own, content.Right - content.Left, bandH, gripW, spacing);
 
     // Rebuild the per-child band assignment from the packed rects (band index = the row
     // ordinal, derived from Top / (bandH + spacing)). Keyed by the child control so it
     // survives relayouts and is dropped on free.
     SetLength(FAssignCtl, N);
     SetLength(FAssignBand, N);
+    maxBottom := 0;
     for I := 0 to N - 1 do
     begin
       FAssignCtl[I] := list[I];
       { The band ordinal is read off the CONTENT-local Top, which is what the packer returned --
-        translating first would make every row index drift by the frame inset. }
-      if (bandH + spacing) > 0 then
+        translating first would make every row index drift by the frame inset. Rows of their
+        own height (#477, RowSnap off) are counted instead: a new Top is a new row. }
+      if (not FRowSnap) or FRowsVary then
+      begin
+        if I = 0 then FAssignBand[I] := 0
+        else if rects[I].Top > rects[I - 1].Top then FAssignBand[I] := FAssignBand[I - 1] + 1
+        else FAssignBand[I] := FAssignBand[I - 1];
+      end
+      else if (bandH + spacing) > 0 then
         FAssignBand[I] := rects[I].Top div (bandH + spacing)
       else
         FAssignBand[I] := 0;
+      { A snapped row is RowSize high at least, even when its one band is a shorter one of its
+        own height. }
+      b := rects[I].Bottom;
+      if FRowSnap and (rects[I].Top + bandH > b) then b := rects[I].Top + bandH;
+      if b > maxBottom then maxBottom := b;
       { The packed rect's own height, not bandH: the two are the same across a row, but a
         packer that runs bands DOWN a column (TTyCoolBar.Vertical) hands back each band's
         length there, and bandH made every one of them a band-height long. }
@@ -476,7 +1107,12 @@ begin
     // Grow the bar to fit the bands when top/bottom-docked (like the toolbar auto-grow).
     if (Align in [alTop, alBottom]) and (bands > 0) then
     begin
-      newH := bands * bandH + (bands - 1) * spacing;
+      { The last row's bottom -- every row RowSize high with RowSnap, its own height without, or
+        with a band of its own height on it. }
+      if FRowSnap and not FRowsVary then
+        newH := bands * bandH + (bands - 1) * spacing
+      else
+        newH := maxBottom;
       // Breathing room below the last band, plus the frame strip on BOTH edges -- the bands now
       // start at the content top, so the frame has to be paid for twice or the bar would be one
       // inset too short and the bottom stroke would land back under the last band. BorderWidth
@@ -513,6 +1149,14 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent is TControl) then
   begin
+    { #477: nor may a freed band be dragged on, or keep a break a new control at its address
+      would inherit. }
+    SetBreakIn(FBreakCtl, TControl(AComponent), False);
+    if FDragBand = AComponent then
+    begin
+      FDragBand := nil;
+      FDragLive := False;
+    end;
     // Drop the freed child's band assignment (compact the parallel arrays).
     I := 0;
     while I <= High(FAssignCtl) do

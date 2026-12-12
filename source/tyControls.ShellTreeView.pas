@@ -27,11 +27,11 @@ unit tyControls.ShellTreeView;
 interface
 
 uses
-  Classes, SysUtils, TypInfo, Graphics, Controls, ImgList,
+  Classes, SysUtils, Math, TypInfo, Graphics, Controls, ImgList, ExtCtrls, LCLType, LCLIntf,
   LazFileUtils,
   BGRABitmap, BGRABitmapTypes,
   tyControls.TreeView, tyControls.ImageCollection, tyControls.FileSystem,
-  tyControls.ShellListView;
+  tyControls.ShellListView, tyControls.ShellIcons, tyControls.ShellChangeNotifier;
 
 const
   { The pixel edge of the tree's icon list. The 128px BGRA masters are rendered
@@ -107,7 +107,16 @@ type
   TTyShellNodeInfo = record
     Path:  string;
     IsDir: Boolean;
+    { #446: the system's picture of the node in Images, -1 when there is none (or
+      UseSystemIcons is off). }
+    SysIcon: Integer;
   end;
+
+  { #445. A rename in place is about to happen: APath is the folder (or file) as it is on
+    disk, ANewName the leaf name the user typed. Change ANewName to rename it to something
+    else; set AAllow False to leave it as it is (the node keeps its name). }
+  TTyShellRenameEvent = procedure(Sender: TObject; const APath: string;
+    var ANewName: string; var AAllow: Boolean) of object;
 
   { ===================================================================
     TTyShellTreeView
@@ -153,6 +162,45 @@ type
     FBusy:           Integer;
     FPendingRefresh: Boolean;
     FDraining:       Boolean;
+    { #445: rename in place. The tree's own OnEditing / OnNewText slots carry the shell's
+      handlers; the application's handlers live here, under the same published names. }
+    FOnRenaming:     TTyShellRenameEvent;
+    FAppEditing:     TTyTreeEditingEvent;
+    FAppNewText:     TTyTreeNewTextEvent;
+    FInDblClick:     Boolean;          { a double-click opens a folder, it does not rename it }
+    FArmOnUp:        Boolean;          { the press was a plain one on the focused node's name }
+    FSlowClickNode:  PTyTreeNode;      { the node a slow second click will rename }
+    FSlowClickTimer: TTimer;           { made the first time a slow click is armed }
+    { #446: the system's pictures, beside the library's in FIcons / FImages. }
+    FUseSystemIcons: Boolean;
+    FSysPictures:    TTyShellSystemPictures;   { owned; made the first time it is needed }
+    { #448: AutoRefresh's watcher, owned; nil while AutoRefresh is off. }
+    FAutoRefresh:    Boolean;
+    FNotifier:       TTyShellChangeNotifier;
+    FAutoContextMenus: Boolean;                { #447 }
+
+    { #446: the system picture of a node of APath; -1 while UseSystemIcons is off or the
+      system has none. A top-level node is a drive, a place or the scoped Root: its own. }
+    function  SystemIconOf(const APath: string; AIsDir, ATopLevel: Boolean): Integer;
+    procedure SetUseSystemIcons(AValue: Boolean);
+    { #448: the folder the watcher is on: the selected one (a selected file's folder), else a
+      scoped Root; '' for none. }
+    function  WatchedFolder: string;
+    { Point the watcher at WatchedFolder, or drop it. Cheap when nothing moved. }
+    procedure SyncWatch;
+    procedure SetAutoRefresh(AValue: Boolean);
+    procedure NotifierChange(Sender: TObject; const AChanges: TTyShellChanges);
+
+    { #445: the shell's halves of the tree's editing events. }
+    procedure ShellEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      var Allowed: Boolean);
+    procedure ShellNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode; Column: Integer;
+      const NewText: string);
+    { Every materialised node at or under AOld -- and the selected path -- now names the
+      same place under ANew. The nodes stay (expanded, focused); only their paths move. }
+    procedure RemapPaths(const AOld, ANew: string);
+    procedure ArmSlowClick(ANode: PTyTreeNode);
+    procedure DisarmSlowClick;
 
     { Build the fixed-palette folder + drive + file glyphs and assign them to Images. }
     procedure BuildGlyphs;
@@ -236,6 +284,32 @@ type
       can list places of its own; an entry of Kind rkPlace is shown as a folder under its
       Display name, any other as a drive. }
     function  TopLevelPlaces: TTyFsRootArray; virtual;
+    { #445: the slow second click that renames, as Explorer's does. }
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure DblClick; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    { The armed slow click elapsed: rename the node it was armed on, if it is still the
+      focused one. The timer's handler; protected so a test can stand in for the clock. }
+    procedure SlowClickElapsed(Sender: TObject);
+    { The rename itself, once the name is checked and free: RenameFileUTF8. Virtual so a
+      descendant can rename another way -- and a test can see whether it was reached. }
+    function RenameOnDisk(const AOldPath, ANewPath: string): Boolean; virtual;
+    { #448. Folders changed on disk (AutoRefresh): AChanges as the notifier gave them. The
+      folders they are in that the tree shows are read again (UpdateView keeps expansion and
+      selection), and the scroll position is put back. Virtual: a descendant can do less, or
+      more. }
+    procedure FoldersChanged(const AChanges: TTyShellChanges); virtual;
+    { #447: with AutoContextMenus, a right-click on a node shows Explorer's menu for it (the
+      application's OnContextPopup is asked first and may take it). }
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { #447: whether the Explorer menu of ANode offers Rename -- only when the tree can rename
+      it in place: editable (toEditable), and not a drive, a place or the scoped Root. }
+    function ContextMenuCanRename(ANode: PTyTreeNode): Boolean; virtual;
+    { #445: the application's handlers, under the names the tree publishes them by. The
+      tree's own slots carry the shell's (ShellEditing / ShellNewText), which call these. }
+    property OnEditing: TTyTreeEditingEvent read FAppEditing write FAppEditing;
+    property OnNewText: TTyTreeNewTextEvent read FAppNewText write FAppNewText;
   public
     constructor Create(AOwner: TComponent); override;
     destructor  Destroy; override;
@@ -386,6 +460,40 @@ type
       LCL: shellctrls.pas:135. }
     property UseBuiltinIcons: Boolean read FUseBuiltinIcons write SetUseBuiltinIcons
       default TyShellTreeUseBuiltinIcons;
+    { #446. Show the system's own pictures -- Explorer's on Windows, the Finder's on macOS --
+      instead of the library's folder, drive and file glyphs: a drive as its kind, a special
+      folder as itself. Linux and the other platforms keep the library's, as does any node
+      the system has no picture for. Off by default, so a form keeps the library's look, the
+      one drawn to sit in every theme.
+
+      The system is asked once per kind -- each drive and place, once for folders, once per
+      file extension -- and the answer is kept for the whole program. UseBuiltinIcons False
+      still means no pictures at all. }
+    property UseSystemIcons: Boolean read FUseSystemIcons write SetUseSystemIcons
+      default False;
+    { #448. Bring the tree up to date by itself when folders change on disk, as VCL's
+      AutoRefresh does. The tree watches the folder that is selected (a selected file's
+      folder; a scoped Root while nothing is): a folder made, renamed or deleted in it shows
+      up there at once, with the expansion, the selection and the scroll position kept.
+      Elsewhere the tree catches up when a folder is opened again -- ExpandCollapseMode
+      re-reads on every expand by default -- which is also why it does not watch the whole
+      disk: a thread on every drive would cost far more than it shows.
+
+      Off by default, as VCL's: it keeps a thread and a folder handle open. Never in the
+      designer. A file is watched for only when ObjectTypes lists files. On Windows, while it
+      watches, no folder above the watched one can be renamed or moved. }
+    property AutoRefresh: Boolean read FAutoRefresh write SetAutoRefresh default False;
+    { #448. The watcher AutoRefresh uses; nil while it is off. Owned by the tree. }
+    property ChangeNotifier: TTyShellChangeNotifier read FNotifier;
+    { #447. A right-click on a folder, drive or file shows Explorer's own context menu for it
+      and carries out what is picked; its Rename is the tree's own rename in place (when the
+      tree is editable). A right-click beside the nodes shows PopupMenu as before. VCL's
+      AutoContextMenus, under its name.
+
+      WINDOWS ONLY: elsewhere this does nothing. Off by default, so a tree on an existing form
+      keeps its own PopupMenu. The folder the node is in is read again after a command. }
+    property AutoContextMenus: Boolean read FAutoContextMenus write FAutoContextMenus
+      default False;
     { Fires whenever the focused directory changes (SelectedPath is the new path). }
     property OnPathChange: TNotifyEvent read FOnPathChange write FOnPathChange;
     { Per-entry veto, raised once for every entry a node's enumeration produced: set
@@ -399,6 +507,19 @@ type
       rendered text -- ordering by extension, date or natural-numeric needs the
       file records, which is what this hands over. }
     property OnSortCompare: TTyFsCompareEvent read FOnSortCompare write SetOnSortCompare;
+    { #445. Rename in place renames the folder (or file) on disk. It is on when the tree is
+      editable -- toEditable in Options, i.e. ReadOnly False; off by default, as the tree
+      always was -- and starts as Explorer's does: F2, or a second, slow click on the name of
+      the node already selected. A double-click still opens the folder. Drives, places and a
+      scoped Root are not renamed.
+
+      This is asked first, with the name typed: change ANewName to use another, or set AAllow
+      False to keep the old one. A name that is blank, unchanged or holds a path delimiter is
+      dropped without asking; a rename the file system refuses (the name is taken, the folder
+      is in use) leaves the node as it was. After a rename the node, the folders under it
+      and the selection all carry the new path -- nothing is collapsed or re-read -- and
+      OnNewText fires with the new name. }
+    property OnRenaming: TTyShellRenameEvent read FOnRenaming write FOnRenaming;
     { A companion shell list, assignable in the Object Inspector: selecting a
       folder here loads it into the list. Without it the canonical two-control file
       browser could not be assembled in the designer at all, and every host had to
@@ -539,12 +660,16 @@ type
     property OnAddItem;
     property OnSortCompare;
     property ShellListView;
+    property OnRenaming;
+    property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
 implementation
 
 uses
-  tyControls.Types;
+  tyControls.Types, tyControls.ShellSystem;
 
 { ---------------------------------------------------------------------------
   Lifecycle
@@ -580,10 +705,18 @@ begin
 
   BuildGlyphs;
   PopulateRoots;
+
+  { #445: the tree's own editing slots carry the shell's handlers; the application's are
+    the ones published under the same names (FAppEditing / FAppNewText), and the shell's
+    call them. The seam reaches the base's slots past the redeclared properties. }
+  SetBaseEditHandlers(@ShellEditing, @ShellNewText);
 end;
 
 destructor TTyCustomShellTreeView.Destroy;
 begin
+  FreeAndNil(FNotifier);      { stops its thread before anything it reports to goes }
+  DisarmSlowClick;
+  FreeAndNil(FSysPictures);   { borrows FIcons / FImages.Names: goes first }
   { FImages/FIcons are created ownerless (see BuildGlyphs). Free FImages first --
     its FreeNotification nils the inherited Images reference before we drop it. }
   FImages.Free;
@@ -705,6 +838,7 @@ begin
   SetLength(FNodes, idx + 1);
   FNodes[idx].Path  := AFullPath;
   FNodes[idx].IsDir := AIsDir;
+  FNodes[idx].SysIcon := SystemIconOf(AFullPath, AIsDir, AParent = nil);
   PInteger(GetNodeData(Result))^ := idx;
   { Materialise now (headless: no paint loop to lazy-init it) so the has-children
     arrow is stamped via DoInitNode from the cheap probe. }
@@ -943,13 +1077,25 @@ end;
 procedure TTyCustomShellTreeView.DoGetImageIndex(Node: PTyTreeNode; AKind: TTyVTImageKind;
   AColumn: Integer; var AGhosted: Boolean; var AIndex: Integer);
 var
-  i: Integer;
+  i, idx: Integer;
   p: string;
 begin
   { A file leaf gets the page glyph; a top-level node of an UNSCOPED tree is one of
-    the TyFsRoots places and gets the drive glyph; everything else is a folder.
-    (Kind is ignored: the same glyph serves normal/selected.) }
-  if not NodeIsDir(Node) then
+    the TyFsRoots places and gets the drive glyph; everything else is a folder. The same
+    glyph serves normal and selected. The shell has no overlay and no state pictures, so it
+    answers only those two kinds: it used to answer every kind, and the tree drew its
+    glyph a second time as the node's overlay (and would as its state image). }
+  if not (AKind in [ikNormal, ikSelected]) then
+  begin
+    inherited DoGetImageIndex(Node, AKind, AColumn, AGhosted, AIndex);
+    Exit;
+  end;
+  idx := -1;
+  if FUseSystemIcons and (Node <> nil) and (GetNodeData(Node) <> nil) then
+    idx := PInteger(GetNodeData(Node))^;
+  if (idx >= 0) and (idx <= High(FNodes)) and (FNodes[idx].SysIcon >= 0) then
+    AIndex := FNodes[idx].SysIcon   { #446: the system's picture }
+  else if not NodeIsDir(Node) then
     AIndex := TyShellTreeFileGlyph
   else if (Node <> nil) and (Node^.Parent = RootNode) and (FRoot = '') then
   begin
@@ -999,7 +1145,181 @@ begin
       PushToList;
     end;
   end;
+  { #445: a slow click belongs to the node it was armed on. }
+  if (FSlowClickNode <> nil) and (FocusedNode <> FSlowClickNode) then DisarmSlowClick;
   inherited DoFocusChanged(Node);
+end;
+
+{ ---------------------------------------------------------------------------
+  #445: rename in place
+  --------------------------------------------------------------------------- }
+
+procedure TTyCustomShellTreeView.ShellEditing(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; var Allowed: Boolean);
+begin
+  DisarmSlowClick;
+  { A double-click on a name opens the folder, as in Explorer: the base would edit it. A
+    top-level node is a drive, a place or the scoped Root -- none is the tree's to rename. }
+  if FInDblClick or (Node = nil) or (Node^.Parent = RootNode) or (NodePath(Node) = '') then
+    Allowed := False;
+  if Allowed and Assigned(FAppEditing) then FAppEditing(Sender, Node, Column, Allowed);
+end;
+
+procedure TTyCustomShellTreeView.ShellNewText(Sender: TTyCustomTreeView; Node: PTyTreeNode;
+  Column: Integer; const NewText: string);
+var
+  oldPath, newName, newPath: string;
+  allow: Boolean;
+begin
+  oldPath := NodePath(Node);
+  if oldPath = '' then Exit;
+  newName := Trim(NewText);
+  { A leaf name or nothing: a delimiter would move it elsewhere, and an unchanged one has
+    nothing to do (case-sensitive, so a rename that only changes case goes through). Dropped
+    before OnRenaming is asked, as documented -- and checked again after a handler rewrote it. }
+  if not TyFsIsLeafName(newName) or (newName = ExtractFileName(oldPath)) then Exit;
+  allow := True;
+  if Assigned(FOnRenaming) then FOnRenaming(Self, oldPath, newName, allow);
+  if not allow then Exit;
+  if not TyFsIsLeafName(newName) or (newName = ExtractFileName(oldPath)) then Exit;
+  newPath := AppendPathDelim(ExtractFileDir(oldPath)) + newName;
+  { A name already taken is refused on every platform: the POSIX rename of Linux and macOS
+    would replace an existing file or empty folder silently. }
+  if not TyFsRenameIsFree(oldPath, newPath) then Exit;
+  if not RenameOnDisk(oldPath, newPath) then Exit;
+  RemapPaths(oldPath, newPath);
+  { A linked list standing in the renamed folder's parent shows the new name now. }
+  if (FShellListView <> nil) and SameFileName(ChompPathDelim(FShellListView.Directory),
+       ChompPathDelim(ExtractFileDir(oldPath))) then
+    FShellListView.UpdateView;
+  if Assigned(FAppNewText) then FAppNewText(Sender, Node, Column, newName);
+end;
+
+function TTyCustomShellTreeView.RenameOnDisk(const AOldPath, ANewPath: string): Boolean;
+begin
+  Result := RenameFileUTF8(AOldPath, ANewPath);
+end;
+
+procedure TTyCustomShellTreeView.RemapPaths(const AOld, ANew: string);
+var
+  i: Integer;
+  prefix: string;
+
+  function Moved(const APath: string; out AResult: string): Boolean;
+  begin
+    Result := True;
+    if SameFileName(APath, AOld) then
+      AResult := ANew
+    else if (Length(APath) > Length(prefix))
+         and SameFileName(Copy(APath, 1, Length(prefix)), prefix) then
+      AResult := AppendPathDelim(ANew) + Copy(APath, Length(prefix) + 1, MaxInt)
+    else
+      Result := False;
+  end;
+
+var
+  moved_: string;
+begin
+  prefix := AppendPathDelim(AOld);
+  for i := 0 to High(FNodes) do
+    if Moved(FNodes[i].Path, moved_) then
+    begin
+      FNodes[i].Path := moved_;
+      { A file renamed to another extension is another kind (#446). }
+      if not FNodes[i].IsDir then
+        FNodes[i].SysIcon := SystemIconOf(moved_, False, False);
+    end;
+  if (FSelectedPath <> '') and Moved(FSelectedPath, moved_) then
+  begin
+    FSelectedPath := moved_;
+    if Assigned(FOnPathChange) then FOnPathChange(Self);
+    PushToList;
+  end;
+  RequestRepaint;
+end;
+
+procedure TTyCustomShellTreeView.ArmSlowClick(ANode: PTyTreeNode);
+begin
+  if FSlowClickTimer = nil then
+  begin
+    FSlowClickTimer := TTimer.Create(Self);
+    FSlowClickTimer.Enabled := False;
+    FSlowClickTimer.OnTimer := @SlowClickElapsed;
+  end;
+  FSlowClickTimer.Enabled := False;
+  { The double-click time: a second press inside it is a double-click, which opens. }
+  FSlowClickTimer.Interval := Max(1, Integer(GetDoubleClickTime));
+  FSlowClickNode := ANode;
+  FSlowClickTimer.Enabled := True;
+end;
+
+procedure TTyCustomShellTreeView.DisarmSlowClick;
+begin
+  FSlowClickNode := nil;
+  if FSlowClickTimer <> nil then FSlowClickTimer.Enabled := False;
+end;
+
+procedure TTyCustomShellTreeView.SlowClickElapsed(Sender: TObject);
+var
+  node: PTyTreeNode;
+begin
+  node := FSlowClickNode;
+  DisarmSlowClick;
+  if (node = nil) or (node <> FocusedNode) or IsEditing then Exit;
+  EditNode(node, Header.MainColumn);   { toEditable and ShellEditing still decide }
+end;
+
+procedure TTyCustomShellTreeView.MouseDown(Button: TMouseButton; Shift: TShiftState;
+  X, Y: Integer);
+var
+  part: TTyTreeHitPart;
+  node: PTyTreeNode;
+begin
+  DisarmSlowClick;
+  FArmOnUp := False;
+  { Read BEFORE the press moves the focus: only a press on the node that was already
+    selected can become a slow click. }
+  if (Button = mbLeft) and (Shift * [ssShift, ssCtrl, ssAlt, ssDouble] = [])
+     and (toEditable in Options) and not IsEditing then
+  begin
+    node := GetNodeAtPoint(X, Y, part);
+    FArmOnUp := (node <> nil) and (node = FocusedNode) and (part = hpLabel);
+  end;
+  inherited MouseDown(Button, Shift, X, Y);
+end;
+
+procedure TTyCustomShellTreeView.MouseUp(Button: TMouseButton; Shift: TShiftState;
+  X, Y: Integer);
+var
+  part: TTyTreeHitPart;
+  node: PTyTreeNode;
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if FArmOnUp and (Button = mbLeft) then
+  begin
+    FArmOnUp := False;
+    node := GetNodeAtPoint(X, Y, part);
+    if (node <> nil) and (node = FocusedNode) and (part = hpLabel) then
+      ArmSlowClick(node);
+  end;
+end;
+
+procedure TTyCustomShellTreeView.DblClick;
+begin
+  DisarmSlowClick;
+  FArmOnUp := False;
+  FInDblClick := True;
+  try
+    inherited DblClick;
+  finally
+    FInDblClick := False;
+  end;
+end;
+
+procedure TTyCustomShellTreeView.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  DisarmSlowClick;
+  inherited KeyDown(Key, Shift);
 end;
 
 { ---------------------------------------------------------------------------
@@ -1022,6 +1342,7 @@ end;
 
 procedure TTyCustomShellTreeView.PushToList;
 begin
+  SyncWatch;   { #448: the watcher follows the selection, as the list does }
   if (FShellListView = nil) or (FLinkLock > 0) then Exit;
   if FSelectedPath = '' then Exit;
   if ComponentState * [csLoading, csDesigning] <> [] then Exit;
@@ -1283,6 +1604,7 @@ begin
     begin
       kept[n].Path  := '';
       kept[n].IsDir := False;
+      kept[n].SysIcon := -1;
     end;
     PInteger(GetNodeData(r))^ := n;
     Inc(n);
@@ -1409,6 +1731,7 @@ begin
     EndUpdate;
     DrainPendingRefresh;
   end;
+  SyncWatch;   { #448: the selection may have moved }
 end;
 
 procedure TTyCustomShellTreeView.Refresh(ANode: PTyTreeNode);
@@ -1486,6 +1809,7 @@ begin
   FRoot := wanted;
   FSelectedPath := '';   { the node it named is about to be freed }
   PopulateRoots;
+  SyncWatch;   { #448: nothing selected: the scoped Root is watched }
 end;
 
 function TTyCustomShellTreeView.TopLevelPlaces: TTyFsRootArray;
@@ -1576,6 +1900,198 @@ begin
     { Detach rather than free: the switch is a toggle, and FImages/FIcons stay
       owned by this control either way (the destructor frees them). }
     Images := nil;
+  RequestRepaint;
+end;
+
+{ ---------------------------------------------------------------------------
+  #448: AutoRefresh
+  --------------------------------------------------------------------------- }
+
+function TTyCustomShellTreeView.WatchedFolder: string;
+begin
+  Result := FSelectedPath;
+  if (Result <> '') and not DirectoryExistsUTF8(AppendPathDelim(Result)) then
+    Result := ExtractFileDir(ChompPathDelim(Result));   { a file: its folder }
+  if Result = '' then Result := FRoot;
+end;
+
+procedure TTyCustomShellTreeView.SyncWatch;
+var
+  folder: string;
+  filters: TTyNotifyFilters;
+begin
+  if not FAutoRefresh or (ComponentState * [csLoading, csDesigning, csDestroying] <> []) then
+  begin
+    FreeAndNil(FNotifier);
+    Exit;
+  end;
+  folder := WatchedFolder;
+  if folder = '' then
+  begin
+    FreeAndNil(FNotifier);
+    Exit;
+  end;
+  filters := [nfDirNameChange];
+  if fotFiles in FObjectTypes then Include(filters, nfFileNameChange);
+  if (FNotifier <> nil) and SameFileName(FNotifier.Root, folder)
+     and (FNotifier.NotifyFilters = filters) then Exit;   { already there }
+  if FNotifier = nil then
+  begin
+    FNotifier := TTyShellChangeNotifier.Create(nil);
+    FNotifier.Active := False;
+    FNotifier.WatchSubTree := False;
+    FNotifier.OnChange := @NotifierChange;
+  end;
+  FNotifier.Active := False;
+  FNotifier.NotifyFilters := filters;
+  FNotifier.Root := folder;
+  FNotifier.Active := True;
+end;
+
+procedure TTyCustomShellTreeView.SetAutoRefresh(AValue: Boolean);
+begin
+  if FAutoRefresh = AValue then Exit;
+  FAutoRefresh := AValue;
+  SyncWatch;
+end;
+
+procedure TTyCustomShellTreeView.NotifierChange(Sender: TObject;
+  const AChanges: TTyShellChanges);
+begin
+  FoldersChanged(AChanges);
+end;
+
+procedure TTyCustomShellTreeView.FoldersChanged(const AChanges: TTyShellChanges);
+var
+  dirs: TStringList;
+  i, keepTop, keepLeft: Integer;
+  d: string;
+  node: PTyTreeNode;
+begin
+  dirs := TStringList.Create;
+  try
+    dirs.Sorted := True;
+    dirs.Duplicates := dupIgnore;
+    for i := 0 to High(AChanges) do
+      if AChanges[i].Kind = sckChanged then
+        dirs.Add(ChompPathDelim(AChanges[i].Path))
+      else
+      begin
+        dirs.Add(ExtractFileDir(ChompPathDelim(AChanges[i].Path)));
+        if AChanges[i].Kind = sckRenamed then
+          dirs.Add(ExtractFileDir(ChompPathDelim(AChanges[i].OldPath)));
+      end;
+    keepTop := ScrolledTop;
+    keepLeft := ScrolledLeft;
+    for i := 0 to dirs.Count - 1 do
+    begin
+      d := dirs[i];
+      { A folder that went away is its parent's news: that is where its node is listed. }
+      if not DirectoryExistsUTF8(AppendPathDelim(d)) then d := TyFsParent(d);
+      if d = '' then Continue;
+      node := FindNode(d);
+      if node = nil then Continue;
+      UpdateView(d);
+      { A folder never opened has no children to read again, but its expand arrow is the
+        news: the first folder made in an empty one has to give it one, the last one gone
+        has to take it away. }
+      node := FindNode(d);
+      if (node <> nil) and (node^.ChildCount = 0) and NodeIsDir(node) then
+      begin
+        if TyFsHasEntry(NodePath(node), FObjectTypes) then
+          Include(node^.States, nsHasChildren)
+        else
+          Exclude(node^.States, nsHasChildren);
+        RequestRepaint;
+      end;
+    end;
+    { The rows the user was looking at stay where they were. }
+    ScrolledTop := keepTop;
+    ScrolledLeft := keepLeft;
+  finally
+    dirs.Free;
+  end;
+  SyncWatch;   { the selection may have moved off a folder that is gone }
+end;
+
+function TTyCustomShellTreeView.ContextMenuCanRename(ANode: PTyTreeNode): Boolean;
+begin
+  Result := (toEditable in Options) and (ANode <> nil) and (ANode^.Parent <> RootNode)
+    and (NodePath(ANode) <> '');
+end;
+
+procedure TTyCustomShellTreeView.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  node: PTyTreeNode;
+  pt: TPoint;
+  target, verb, folder: string;
+begin
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or not FAutoContextMenus or not TyShellContextMenuAvailable then Exit;
+  if not HandleAllocated then Exit;
+  if (MousePos.X = -1) and (MousePos.Y = -1) then
+  begin
+    node := FocusedNode;   { from the keyboard }
+    pt := ClientToScreen(Point(0, 0));
+  end
+  else
+  begin
+    node := GetNodeAt(MousePos.X, MousePos.Y);
+    pt := ClientToScreen(MousePos);
+  end;
+  if node = nil then Exit;   { beside the nodes: PopupMenu, as before }
+  target := NodePath(node);
+  if target = '' then Exit;
+  if node <> FocusedNode then FocusedNode := node;
+  if ContextMenuCanRename(node) then
+  begin
+    if not TyShellContextMenuPopup(Handle, [target], pt, ['rename'], verb) then Exit;
+  end
+  else if not TyShellContextMenuPopup(Handle, [target], pt, [], verb) then Exit;
+  Handled := True;
+  if SameText(verb, 'rename') then
+    EditNode(node, Header.MainColumn)
+  else if verb <> '' then
+  begin
+    { The command may have changed the folder the node is in. A drive's or a place's folder
+      is not in the tree: read the tree again. }
+    if node^.Parent = RootNode then folder := '' else folder := ExtractFileDir(ChompPathDelim(target));
+    UpdateView(folder);
+  end;
+end;
+
+function TTyCustomShellTreeView.SystemIconOf(const APath: string; AIsDir,
+  ATopLevel: Boolean): Integer;
+begin
+  Result := -1;
+  if not FUseSystemIcons or not TySystemIconsAvailable then Exit;
+  if FSysPictures = nil then
+    FSysPictures := TTyShellSystemPictures.Create(FIcons, FImages.Names);
+  Result := FSysPictures.IndexFor(APath, AIsDir, ATopLevel);
+end;
+
+procedure TTyCustomShellTreeView.SetUseSystemIcons(AValue: Boolean);
+var
+  n: PTyTreeNode;
+  idx: Integer;
+begin
+  if FUseSystemIcons = AValue then Exit;
+  FUseSystemIcons := AValue;
+  { The nodes stay; only their pictures change. }
+  if FSysPictures <> nil then FSysPictures.BeginBatch;
+  try
+    n := GetFirst;
+    while n <> nil do
+    begin
+      idx := PInteger(GetNodeData(n))^;
+      if (idx >= 0) and (idx <= High(FNodes)) then
+        FNodes[idx].SysIcon := SystemIconOf(FNodes[idx].Path, FNodes[idx].IsDir,
+          n^.Parent = RootNode);
+      n := GetNext(n);
+    end;
+  finally
+    if FSysPictures <> nil then FSysPictures.EndBatch;
+  end;
   RequestRepaint;
 end;
 

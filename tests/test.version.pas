@@ -16,15 +16,19 @@ uses
   tyControls.ColorToolButton,
   tyControls.ColorListBox, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
   tyControls.EditButton, tyControls.FileNameEdit, tyControls.DirectoryEdit,
+  tyControls.SearchBox, tyControls.HotKey,
   tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
   tyControls.DateTimePicker, tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About,
   tyControls.Dialogs.Color, tyControls.Dialogs.FileDialog, tyControls.Dialogs.Find,
+  tyControls.Dialogs.TextFile, tyControls.Dialogs.TaskDialog,
   tyControls.Dialogs.Font, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Dialogs.IconBrowser,
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  tyControls.DB.RichEdit, tyControls.DB.CtrlGrid,
+  tyControls.Print.Dialogs,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
-  tyControls.ExPanel, tyControls.Accordion, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
+  tyControls.ExPanel, tyControls.Accordion, tyControls.PageScroller, tyControls.FilterComboBox, tyControls.FloatSpinEdit, tyControls.FlowPanel,
   tyControls.FontComboBox,
   tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Frame,
   tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
@@ -33,7 +37,8 @@ uses
   tyControls.HeaderControl, tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont,
   tyControls.Icons.Lucide,
   tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
-  tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox, tyControls.ListGroupPanel,
+  tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox, tyControls.ControlList, tyControls.ListGroupPanel,
+  tyControls.SplitView, tyControls.NavigationView,
   tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit, tyControls.Memo,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.Terminal,
   tyControls.Menu, tyControls.Meter, tyControls.NativeStyler, tyControls.Notification,
@@ -44,8 +49,9 @@ uses
   tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
   tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollPanel, tyControls.Segmented,
   tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView,
+  tyControls.ShellChangeNotifier,
   tyControls.ShellTreeView, tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit,
-  tyControls.Splitter, tyControls.StarShape, tyControls.StatusBar, tyControls.Steps,
+  tyControls.Splitter, tyControls.StackPanel, tyControls.StarShape, tyControls.StatusBar, tyControls.Steps,
   tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.ToggleSwitch,
   tyControls.ToolWindows, tyControls.ToolWindows.Manager,
   tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.TrackBar,
@@ -415,6 +421,8 @@ begin
     core, PackageVersion('tycontrols_dt.lpk'));
   AssertEquals('tycontrols_db.lpk version must match TyVersion''s release number',
     core, PackageVersion('tycontrols_db.lpk'));
+  AssertEquals('tycontrols_print.lpk version must match TyVersion''s release number',
+    core, PackageVersion('tycontrols_print.lpk'));
 end;
 
 { The design-time-reachability check in the sweep answers "does ACls descend from a class the
@@ -471,13 +479,14 @@ initialization
     TTyStyleController, TTyNativeStyler, TTyButton, TTyGlyphButton, TTyGlyphContainerButton,
     TTySpeedButton, TTyDropDownButton, TTyMenuButton, TTyColorButton, TTyButtonGroup, TTyLabel,
     TTyHtmlLabel, TTyLinkLabel, TTyShadowLabel, TTyGlowLabel, TTyTag, TTyBadge, TTyEdit,
-    TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTyComboEdit, TTyTrackEdit,
+    TTyLabeledEdit, TTyNumericEdit, TTyCurrencyEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTySearchBox, TTyHotKey, TTyComboEdit, TTyTrackEdit,
     TTyCalcEdit, TTyCalcCurrencyEdit, TTyCalculator, TTyMemo, TTyRichEdit, TTyRichEditRuler,
     TTyTerminalView,
     TTySpinEdit, TTyFloatSpinEdit, TTyUpDown,
     TTyCheckBox, TTyRadioButton, TTyToggleSwitch, TTyRadioGroup, TTyCheckGroup, TTySegmented,
     TTyComboBox, TTyMRUComboBox, TTyComboBoxEx, TTyOfficeComboBox]);
   Reg([
+    TTyControlList, TTyControlListButton,
     TTyAdvancedComboBox, TTyCheckComboBox, TTyListBox, TTyCheckListBox, TTyOfficeListBox,
     TTyAdvancedListBox, TTyValueListEditor, TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader,
     TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyColorPalette, TTyLColorPicker,
@@ -491,10 +500,11 @@ initialization
     TTyControlBar, TTyCoolBar, TTyAlert, TTyPagination, TTySteps, TTyBreadcrumb,
     TTyHeaderControl, TTyPanel, TTyGroupBox, TTyBevel, TTyDivider, TTySplitter, TTyPaintPanel,
     TTySizeBox, TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion,
-    TTyGridPanel,
-    TTyRelativePanel,
-    TTyToolGroupPanel, TTyListGroupPanel, TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
+    TTyPageScroller, TTyGridPanel,
+    TTyRelativePanel, TTyFlowPanel, TTyStackPanel,
+    TTyToolGroupPanel, TTyListGroupPanel, TTySplitView, TTyNavigationView, TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
     TTyCard, TTyEmpty, TTyTreeView, TTyListView, TTyShellListView, TTyShellTreeView,
+    TTyShellChangeNotifier,
     TTyPreviewBox, TTyImageView, TTyCalendar, TTyDateTimePicker, TTyDrawGrid, TTyStringGrid,
     TTyMenuBar, TTyPopupMenu, TTyImagesMenu]);
   Reg([
@@ -507,7 +517,7 @@ initialization
     TTySelectPathDialog, TTyColorDialog, TTyFontDialog, TTyFindDialog, TTyReplaceDialog,
     TTyProgressDialog, TTyAboutDialog, TTyOpenDialog, TTySaveDialog, TTyOpenPictureDialog,
     TTySavePictureDialog, TTyOpenPreviewDialog, TTySavePreviewDialog, TTyNotification,
-    TTyIconBrowserDialog]);
+    TTyIconBrowserDialog, TTyOpenTextFileDialog, TTySaveTextFileDialog, TTyTaskDialog]);
   {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
   Reg([
     TTyGridCell, TTyFormSurface, TTyForm, TTyDialog, TTyFrame,
@@ -519,7 +529,9 @@ initialization
     TTyDBSpinEdit, TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch,
     TTyDBRadioGroup, TTyDBSegmented, TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox,
     TTyDBListBox, TTyDBLookupListBox, TTyDBImage, TTyDBDateTimePicker, TTyDBCalendar,
-    TTyDBGrid]);
+    TTyDBGrid, TTyDBRichEdit, TTyDBCtrlGrid]);
+  { The print dialogs (tycontrols_print). }
+  Reg([TTyPrintDialog, TTyPrinterSetupDialog, TTyPageSetupDialog]);
   { The BASE classes the Version property editor is registered on. They are never dropped on
     a form, so nothing else registers them — but InheritsFromAnEditorBase resolves them by
     name, and an unresolvable base would make that check quietly answer False for everything

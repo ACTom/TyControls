@@ -13,8 +13,9 @@ unit test.db.typekeys;
   * the base controls answer the keys those chains end in;
   * in every built-in theme, light and dark, each DB key resolves to exactly the style of its
     base key, at rest, under the pointer, focused and disabled -- no built-in theme has a TyDB
-    rule, which is checked first. One deliberate exception, from the base layer (light.tycss),
+    rule, which is checked first. Two deliberate exceptions, from the base layer (light.tycss),
     under every theme: the navigator's strip drops the tool bar's frame and fill, and only those;
+    the image, which takes the focus (#466), has a focus ring, and nothing else of its own;
   * a theme rule for TyDBEdit changes the DB edit and nothing else. }
 
 interface
@@ -291,6 +292,16 @@ begin
     + AChild.Present * [tpBackground, tpBorderWidth];
 end;
 
+{ #466: the data-aware image takes the focus and the base layer gives it a focus ring
+  (TyDBImage:focus), which TyImage -- never focused -- has not. Everything else is TyImage's. }
+procedure KeepTheImagesOwnRing(const AChild: TTyStyleSet; var AParent: TTyStyleSet);
+begin
+  AParent.OutlineColor := AChild.OutlineColor;
+  AParent.OutlineWidth := AChild.OutlineWidth;
+  AParent.OutlineOffset := AChild.OutlineOffset;
+  AParent.Present := AParent.Present - [tpOutline] + AChild.Present * [tpOutline];
+end;
+
 { C9. Each DB key against its parent's key (the base control's for every one but the two
   lookups, whose parent is the DB combo / list box -- and that one's parent is the base): equal
   to the last field, in every theme and mode, in all four states. The navigator's strip is
@@ -324,6 +335,8 @@ begin
             ps := c.Model.ResolveStyle(parent, '', CStates[s]);
             cs := c.Model.ResolveStyle(CChains[k].Key, '', CStates[s]);
             if CChains[k].Key = 'TyDBNavigator' then KeepTheNavigatorsOwn(cs, ps);
+            if (CChains[k].Key = 'TyDBImage') and (tysFocused in CStates[s]) then
+              KeepTheImagesOwnRing(cs, ps);
             a := Dump(ps);
             b := Dump(cs);
             Inc(compared);

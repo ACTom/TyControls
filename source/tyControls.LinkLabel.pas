@@ -13,19 +13,25 @@ function TyLinkUnderlineRect(const AContentRect: TRect; AWidthPx, AUnderlineDrop
   AAlign: TAlignment): TRect;
 
 type
-  { A themed hyperlink label. Leaf TTyGraphicControl: the caption is drawn in the
-    theme ACCENT colour (reused from the 'TyGaugeFill' style so no new .tycss rule
-    is needed) and underlined with a 1px accent hairline spanning the measured text
-    width (like the About-dialog homepage link). On hover the accent is brightened
-    slightly. Clicking opens URL via OpenURL when AutoOpen and URL <> ''. Text
-    colour/font come from CurrentStyle (typeKey 'TyLabel'), never hard-coded. }
-  TTyCustomLinkLabel = class(TTyGraphicControl)
+  { A themed hyperlink label: the caption is drawn in the theme's link ink (TyLinkLabelLink)
+    and underlined with a 1px hairline spanning the measured text width (like the About-dialog
+    homepage link). On hover the ink is brightened slightly. Clicking opens URL via OpenURL when
+    AutoOpen and URL <> ''. Text font comes from CurrentStyle (typeKey 'TyLinkLabel'), never
+    hard-coded.
+
+    #426: WINDOWED (TTyCustomControl), so the link can have the keyboard: with TabStop on, Tab
+    reaches it, Enter or Space opens it -- OnClick, then URL, exactly as a click -- and a focus
+    ring (TyLinkLabel:focus's outline) is drawn round the link's text. It was a graphic control,
+    which LCL can never focus. TabStop stays off by default, as VCL's TLinkLabel: a form keeps
+    its Tab order until the author puts the link in it. }
+  TTyCustomLinkLabel = class(TTyCustomControl)
   private
     FAlignment: TAlignment;
     FLayout: TTextLayout;
     FURL: string;
     FAutoOpen: Boolean;
     FRefitting: Boolean;   // guards the AutoSize re-fit in Invalidate against re-entry
+    FSpaceDown: Boolean;   // Space held down on it; it opens the link on the key-up
     procedure SetAlignment(AValue: TAlignment);
     procedure SetLayout(AValue: TTextLayout);
     procedure SetURL(const AValue: string);
@@ -58,8 +64,25 @@ type
     procedure RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
     procedure Paint; override;
     procedure Click; override;
+    { #426: Enter opens the link at once; Space on its key-up, once (a check box's #151 rule). }
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure KeyUp(var Key: Word; Shift: TShiftState); override;
+    procedure DoExit; override;
+    { #426: the focus ring is drawn while this is True -- Focused; virtual so a test can draw
+      it without a window that has the focus. }
+    function LinkHasFocus: Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    { #426: only a tab stop takes the focus -- by Tab, by the arrows, by a click or from code.
+      LCL's arrow keys walk every control CanFocus admits (TApplication.DoArrowKey ->
+      SelectNext with CheckTabStop off; GetTabOrderList filters by CanFocus), so with only
+      TabStop off a windowed link was one arrow press away, and Enter then opened it. VCL's
+      TLinkLabel does not take the focus from a click either while TabStop is off; the click
+      itself opens the link as always. The scroll bar does the same (#56). }
+    function CanFocus: Boolean; override;
+    { #426: the box round the link's text, client px at APPI -- where the underline runs across
+      and the text's line box down. The focus ring is drawn round it. }
+    function LinkTextRect(APPI: Integer): TRect;
   protected
     property URL: string read FURL write SetURL;
     property AutoOpen: Boolean read FAutoOpen write FAutoOpen default True;
@@ -93,6 +116,15 @@ type
     property OnContextPopup;
     property OnResize;
     property OnChangeBounds;
+    { #426: off by default (VCL's too): set it and Tab reaches the link. }
+    property TabStop;
+    property TabOrder;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
     { Off by default (a designed link keeps the width the .lfm gave it). Switch it on and the
       link WIDENS to hug its caption plus the theme's padding, so a caption that grows
       lengthens the control -- and with it the accent underline -- instead of being clipped.
@@ -134,6 +166,30 @@ uses
   tyControls.StyleModel,         // ActiveController.Model.ResolveStyle
   tyControls.Css.Values;         // TyLighten
 
+{ #426: the box the caption's text takes in AContent: its line box down (ATextSize.cy, placed by
+  ALayout), and across the stretch the underline runs (TyLinkUnderlineRect: the text's width,
+  never wider than AContent, placed by AAlign). The underline and the focus ring both stand on
+  it. }
+function LinkBox(const AContent: TRect; const ATextSize: TSize; ALayout: TTextLayout;
+  AAlign: TAlignment): TRect;
+var
+  u: TRect;
+begin
+  Result := AContent;
+  case ALayout of
+    tlTop:    Result.Bottom := Result.Top + ATextSize.cy;
+    tlCenter: begin
+                Result.Top := Result.Top + ((AContent.Bottom - AContent.Top) - ATextSize.cy) div 2;
+                Result.Bottom := Result.Top + ATextSize.cy;
+              end;
+  else
+    Result.Top := Result.Bottom - ATextSize.cy;
+  end;
+  u := TyLinkUnderlineRect(Result, ATextSize.cx, 0, AAlign);
+  Result.Left := u.Left;
+  Result.Right := u.Right;
+end;
+
 function TyLinkUnderlineRect(const AContentRect: TRect; AWidthPx, AUnderlineDrop: Integer;
   AAlign: TAlignment): TRect;
 var
@@ -162,6 +218,68 @@ begin
   FLayout := tlCenter;
   FAutoOpen := True;
   Cursor := crHandPoint;
+  TabStop := False;   // #426: Tab reaches it once the author says so (VCL's default)
+end;
+
+procedure TTyCustomLinkLabel.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  if not IsEnabled then Exit;
+  inherited KeyDown(Key, Shift);
+  if Shift * [ssCtrl, ssAlt, ssMeta] <> [] then Exit;
+  case Key of
+    VK_RETURN:
+      begin
+        Key := 0;
+        Click;   // OnClick, then the URL: what a click does
+      end;
+    VK_SPACE:
+      begin
+        FSpaceDown := True;   // the key-up opens it
+        Key := 0;
+      end;
+  end;
+end;
+
+procedure TTyCustomLinkLabel.KeyUp(var Key: Word; Shift: TShiftState);
+begin
+  inherited KeyUp(Key, Shift);
+  if (Key = VK_SPACE) and FSpaceDown then
+  begin
+    FSpaceDown := False;
+    Key := 0;
+    if IsEnabled then Click;
+  end;
+end;
+
+procedure TTyCustomLinkLabel.DoExit;
+begin
+  FSpaceDown := False;
+  inherited DoExit;
+end;
+
+function TTyCustomLinkLabel.LinkTextRect(APPI: Integer): TRect;
+var
+  P: TTyPainter;
+  S: TTyStyleSet;
+  ContentRect: TRect;
+  weight: Integer;
+  ts: TSize;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if Caption = '' then Exit;
+  S := CurrentStyle;
+  weight := S.FontWeight;
+  if weight <= 0 then weight := 400;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(nil, Rect(0, 0, 1, 1), APPI);   // measure only
+    ts := P.MeasureText(Caption, S.FontName, ResolveFontSize(S), weight);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
+  ContentRect := Rect(0, 0, ClientWidth, ClientHeight);
+  Result := LinkBox(ContentRect, ts, FLayout, FAlignment);
 end;
 
 function TTyCustomLinkLabel.GetStyleTypeKey: string;
@@ -309,12 +427,22 @@ begin
   end;
 end;
 
+function TTyCustomLinkLabel.CanFocus: Boolean;
+begin
+  Result := TabStop and inherited CanFocus;
+end;
+
+function TTyCustomLinkLabel.LinkHasFocus: Boolean;
+begin
+  Result := Focused;
+end;
+
 procedure TTyCustomLinkLabel.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
-  S: TTyStyleSet;
-  ContentRect, UnderR, TextR: TRect;
-  fontSize, weight, tw: Integer;
+  S, FrameS, FocS: TTyStyleSet;
+  ContentRect, UnderR, TextR, Ring: TRect;
+  fontSize, weight, tw, off: Integer;
   ts: TSize;
   col: TTyColor;
   fill: TTyFill;
@@ -323,13 +451,18 @@ begin
   try
     P.BeginPaint(ACanvas, ARect, APPI);
     S := CurrentStyle;
-    if tpOpacity in S.Present then
-      P.Opacity := S.Opacity;   // honor :disabled { opacity: ... }
+    ContentRect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    { #426: a windowed control now. DrawFrame lays the parent's backdrop under it (the surface
+      a graphic control drew straight onto) and honours :disabled { opacity } as the label did;
+      the theme gives TyLinkLabel no background or border, so that is all it draws. Its :focus
+      outline is the LINK's, drawn round the text below -- not round the control. }
+    FrameS := S;
+    Exclude(FrameS.Present, tpOutline);
+    DrawFrame(P, ContentRect, FrameS);
     fontSize := ResolveFontSize(S);
     weight := S.FontWeight;
     if weight <= 0 then weight := 400;
     col := LinkColor;
-    ContentRect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
 
     P.DrawText(ContentRect, Caption, S.FontName, fontSize, weight, col,
       FAlignment, FLayout, False);
@@ -341,23 +474,30 @@ begin
       tw := ts.cx;
       { #181: under the text where Layout put it -- the line box DrawText laid it in -- not at
         the bottom of the control, which only matched the text when the two were one height. }
-      TextR := ContentRect;
-      case FLayout of
-        tlTop:    TextR.Bottom := TextR.Top + ts.cy;
-        tlCenter: begin
-                    TextR.Top := TextR.Top + ((ContentRect.Bottom - ContentRect.Top) - ts.cy) div 2;
-                    TextR.Bottom := TextR.Top + ts.cy;
-                  end;
-      else
-        TextR.Top := TextR.Bottom - ts.cy;
-      end;
-      UnderR := TyLinkUnderlineRect(TextR, tw, P.Scale(3), FAlignment);
+      TextR := LinkBox(ContentRect, ts, FLayout, FAlignment);
+      UnderR := Rect(TextR.Left, TextR.Bottom - P.Scale(3), TextR.Left + TextR.Right - TextR.Left,
+        TextR.Bottom - P.Scale(3) + 1);
+      if tw <= 0 then UnderR.Right := UnderR.Left;
       if (UnderR.Right > UnderR.Left) then
       begin
         fill := Default(TTyFill);
         fill.Kind := tfkSolid;
         fill.Color := col;
         P.FillBackground(UnderR, fill, TyUniformCorners(0));
+      end;
+      { #426: the focus ring round the link's text, outline-offset from it (negative = out), kept
+        inside the control so the window does not cut it off. }
+      if LinkHasFocus then FocS := StyleInState(CurrentStates + [tysFocused]);
+      if LinkHasFocus and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
+      begin
+        Ring := TextR;
+        off := P.Scale(FocS.OutlineOffset);
+        InflateRect(Ring, -off, -off);
+        if Ring.Left < ContentRect.Left then Ring.Left := ContentRect.Left;
+        if Ring.Top < ContentRect.Top then Ring.Top := ContentRect.Top;
+        if Ring.Right > ContentRect.Right then Ring.Right := ContentRect.Right;
+        if Ring.Bottom > ContentRect.Bottom then Ring.Bottom := ContentRect.Bottom;
+        P.StrokeBorder(Ring, TyEffectiveCorners(FocS), FocS.OutlineWidth, FocS.OutlineColor);
       end;
     end;
     P.EndPaint;

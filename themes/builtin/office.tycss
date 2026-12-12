@@ -85,6 +85,7 @@ TyCaptionButton:active { background: alpha(on(var(--accent)), 0.30); color: on(v
 
 /* Labels: theme ink on the canvas. */
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Default button: white face, thin field-strength border, tight command-bar padding.
    Hover recedes to the neutral window tone; pressed reads a touch deeper. Flat, quiet. */

@@ -486,37 +486,54 @@ begin
 end;
 
 procedure TDisplay181Test.TestTheUnderlineFollowsTheLayout;
-var lk: TLink181; b: TBitmap;
+var
+  lk: TLink181;
+  ground, b: TBitmap;
+
+  { A windowed link (#426) paints the parent backdrop too. Compare it with the
+    same link without a caption, so the backdrop never counts as text or ink. }
+  function LinkInk(Y1, Y2: Integer): Integer;
+  var
+    x, y: Integer;
+  begin
+    Result := 0;
+    for y := Y1 to Y2 - 1 do
+      for x := 0 to b.Width - 1 do
+        if b.Canvas.Pixels[x, y] <> ground.Canvas.Pixels[x, y] then Inc(Result);
+  end;
+
+  procedure Render(ALayout: TTextLayout);
+  var
+    r: TRect;
+  begin
+    lk.Layout := ALayout;
+    lk.RenderTo(b.Canvas, Rect(0, 0, 140, 60), 96);
+    r := lk.LinkTextRect(96);
+    AssertTrue('a continuous underline beneath the text',
+      (r.Right > r.Left) and (LinkInk(r.Bottom - 3, r.Bottom - 2) >= r.Right - r.Left));
+  end;
+
 begin
   lk := TLink181.Create(FForm);
   lk.Parent := FForm;
-  lk.Caption := 'Open the site';
   lk.SetBounds(0, 0, 140, 60);
-  lk.Layout := tlTop;
+  ground := NewGround(140, 60);
   b := NewGround(140, 60);
   try
-    lk.RenderTo(b.Canvas, Rect(0, 0, 140, 60), 96);
-    AssertTrue('setup: the text is at the top', InkIn(b, Rect(0, 0, 140, 25)) > 0);
-    AssertEquals('and so is its underline -- nothing near the bottom', 0, InkIn(b, Rect(0, 35, 140, 60)));
+    lk.Caption := '';
+    lk.RenderTo(ground.Canvas, Rect(0, 0, 140, 60), 96);
+    lk.Caption := 'Open the site';
+    Render(tlTop);
+    AssertTrue('setup: the text is at the top', LinkInk(0, 25) > 0);
+    AssertEquals('and so is its underline -- nothing near the bottom', 0, LinkInk(35, 60));
+    Render(tlBottom);
+    AssertEquals('at the bottom, nothing near the top', 0, LinkInk(0, 25));
+    Render(tlCenter);
+    AssertEquals('centred, nothing near the top', 0, LinkInk(0, 12));
+    AssertEquals('nor near the bottom: the underline is under the text', 0, LinkInk(48, 60));
   finally
     b.Free;
-  end;
-  lk.Layout := tlBottom;
-  b := NewGround(140, 60);
-  try
-    lk.RenderTo(b.Canvas, Rect(0, 0, 140, 60), 96);
-    AssertEquals('at the bottom, nothing near the top', 0, InkIn(b, Rect(0, 0, 140, 25)));
-  finally
-    b.Free;
-  end;
-  lk.Layout := tlCenter;
-  b := NewGround(140, 60);
-  try
-    lk.RenderTo(b.Canvas, Rect(0, 0, 140, 60), 96);
-    AssertEquals('centred, nothing near the top', 0, InkIn(b, Rect(0, 0, 140, 12)));
-    AssertEquals('nor near the bottom: the underline is under the text', 0, InkIn(b, Rect(0, 48, 140, 60)));
-  finally
-    b.Free;
+    ground.Free;
   end;
 end;
 

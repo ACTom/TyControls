@@ -60,10 +60,12 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyCurrencyEdit](currencyedit.md) | 货币编辑框（NumericEdit + 货币符号，仅显示态加符号） |
 | [TTyMaskEdit](maskedit.md) | 掩码编辑框（日期 / 电话 / IP；LCL / Delphi 的掩码语言，就地覆写录入 + 自动字面量） |
 | [TTyURLEdit](urledit.md) | URL 编辑框（尾部"打开"按钮，默认浏览器打开） |
-| [TTyEditButton](editbutton.md) | 带按钮的编辑框（对应 LCL 的 TEditButton，按钮在边框内，可放左侧或右侧） |
+| [TTyEditButton](editbutton.md) | 带按钮的编辑框（对应 LCL 的 TEditButton，按钮在边框内，可放左侧或右侧；还可以再加一个按钮，对应 VCL 的 TButtonedEdit） |
 | [TTyFileNameEdit](filenameedit.md) | 选择文件的编辑框（对应 LCL 的 TFileNameEdit，弹出主题化的文件对话框） |
 | [TTyDirectoryEdit](directoryedit.md) | 选择文件夹的编辑框（对应 LCL 的 TDirectoryEdit，弹出主题化的文件夹选择器） |
 | [TTyComboEdit](comboedit.md) | 带下拉箭头的编辑按钮（TTyEditButton 派生，OnDropDown 弹任意 popup，组合式基座） |
+| [TTySearchBox](searchbox.md) | 搜索框（对应 VCL 的 TSearchBox，回车或点放大镜搜索，可边输入边搜索，带清除按钮） |
+| [TTyHotKey](hotkey.md) | 快捷键输入框（对应 VCL 的 THotKey，按下组合键即设为快捷键） |
 | [TTyTrackEdit](trackedit.md) | 数值编辑框 + 内嵌迷你滑块（拖动设值，NumericEdit 派生） |
 | [TTyCalculator](calculator.md) | 四则运算计算器（显示 + 5×4 键盘阵，可键盘输入；供下拉复用） |
 | [TTyCalcEdit](calcedit.md) | 数值编辑框 + 计算器下拉（尾部按钮弹计算器，结果写回） |
@@ -101,6 +103,8 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyOfficeComboBox](officecombobox.md) | 带分组标题行的组合框（下拉按组分节，标题行不可选） |
 | [TTyAdvancedListBox](advancedlistbox.md) | 富行列表框（每行 图标 + 加粗标题 + 暗色副标题） |
 | [TTyAdvancedComboBox](advancedcombobox.md) | 富行组合框（下拉每项 图标+标题+副标题；字段显图标+标题） |
+| [TTyControlList](controllist.md) | 用一个条目模板绘制虚拟列表，支持多列和多选 |
+| [TTyControlListButton](controllist.md#条目内的按钮) | 根据所在行处理点击 |
 | [TTyListBox](listbox.md) | 列表框：键盘导航、内嵌自动滚动条 |
 | [TTyTreeView](treeview.md) | 虚拟树（VirtualTreeView 级）：百万节点、多列 + 排序、复选 + 三态 + 单选、多选 + 整行、内联编辑、节点拖放、逐单元格自绘 |
 | [TTyListView](listview.md) | 平铺项视图（TreeView 的非层级兄弟）：报表 / 列表 / 大图标 / 小图标 / 平铺五种模式、列 + 排序、多选 + 框选、虚拟模式（十万行零对象） |
@@ -109,6 +113,7 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyShellTreeView](shelltreeview.md) | 文件系统后备的目录树（TTyTreeView 适配器）：只显示文件夹、懒加载展开、路径定位 |
 | [TTyFilterComboBox](filtercombobox.md) | 过滤预设下拉（TTyComboBox 适配器）：解析 LCL 过滤串，选中段即生效掩码 |
 | [TTyShellComboBox](shellcombobox.md) | 查找范围下拉（TTyComboBox 适配器）：当前目录面包屑 + 盘符，点行跳转 |
+| [TTyShellChangeNotifier](shellchangenotifier.md) | 文件夹监视(非可视):文件新建、删除、改名、写入时在主线程上通知，说明是哪一项;Shell 列表和树的 `AutoRefresh` 用它 |
 | [tyControls.FileSystem](filesystem.md) | 上面这几个文件系统控件共用的**非可视工具单元**：目录枚举、根位置、排序与过滤（不是控件，不进面板） |
 | [TTyTransfer](transfer.md) | 双列表穿梭框(源/目标两栏 + 移动键;经典桌面控件) |
 | [TTyTreeSelect](treeselect.md) | 树形下拉(字段 + 弹出真 `TTyTreeView`) |
@@ -139,14 +144,19 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyScrollBox](scrollbox.md) | 滚动视口容器（内容溢出自动显示内嵌滚动条） |
 | [TTyScrollPanel](scrollpanel.md) | 自动平移滚动容器（拖到视口边缘朝该边自动滚） |
 | [TTyExPanel](expanel.md) | 可折叠/展开面板（点标题栏折叠,高度缓动动画；标题栏可带操作区、可用键盘操作） |
+| [TTyPageScroller](pagescroller.md) | 翻页滚动器（给一个子控件加两端滚动箭头，内容超出时才出现） |
 | [TTyAccordion](accordion.md) | 堆叠容器（把 `TTyExPanel` 当作一节节上下堆叠,按权重分高度,拖动边界,保存 / 恢复布局） |
-| [TTyGridPanel](gridpanel.md) | 固定网格布局（列×行轨道:绝对/百分比/star,`SetCell` 跨格摆放） |
-| [TTyRelativePanel](relativepanel.md) | 相对布局（子控件按规则相对兄弟/父容器摆放,拓扑求解,环安全） |
+| [TTyGridPanel](gridpanel.md) | 网格布局（格子容器；列×行轨道：绝对 / 百分比 / star / auto；跨列跨行；新格子自动落位） |
+| [TTyRelativePanel](relativepanel.md) | 相对布局（规则存进窗体文件，可参照多个兄弟，两边都有规则时拉伸；对应 VCL 的 TRelativePanel） |
+| [TTyFlowPanel](flowpanel.md) | 流式面板（控件依次排开、自动换行，对应 LCL / VCL 的 TFlowPanel） |
+| [TTyStackPanel](stackpanel.md) | 堆叠面板（控件依次堆叠，每个控件单独靠左 / 居中 / 靠右 / 拉满，对应 VCL 的 TStackPanel） |
 | [TTyToolBarEx](toolbarex.md) | 带溢出 `»` 折叠的工具条（非换行时尾部按钮收进弹出浮层） |
 | [TTyControlBar](controlbar.md) | 可停靠工具带宿主（子控件排成水平 band/行,带左侧抓手） |
 | [TTyCoolBar](coolbar.md) | Rebar：抓手拖拽移动band间的缝（改邻带宽度）、拖过邻带可换序、拖到行下另起一行（继承 TTyCustomControlBar） |
-| [TTyHeaderControl](headercontrol.md) | 独立列头条（分节:标题/宽度/对齐/排序,点击排序 + 拖边界调宽） |
+| [TTyHeaderControl](headercontrol.md) | 独立列头条（分节:标题/宽度/对齐/排序/图标/复选框,点击排序 + 拖边界调宽 + 拖动排序,可自绘） |
 | [TTyListGroupPanel](listgrouppanel.md) | Outlook 式分组可展开列表（手风琴,`AddGroup`/`AddItem`） |
+| [TTySplitView](splitview.md) | 可收起的侧栏（停靠或浮在内容上,收起后隐藏或留窄边,开合动画,Esc 收起;对应 VCL 的 TSplitView） |
+| [TTyNavigationView](navigationview.md) | 竖向导航栏（三种显示模式、汉堡按钮、三种选中样式、拖动排序、自绘;跟随所在的侧栏收展;对应 Delphi 13.2 的 TNavigationView） |
 | [TTyPreviewBox](previewbox.md) | 可复用预览控件（图片走 TTyImage / 文本走只读 TTyMemo / 占位 / 交出位图·文本自定义） |
 | [TTyImageView](imageview.md) | 图片查看器：平移/缩放（平滑动画）+ 非破坏性 BGRA 滤镜（灰度/模糊/锐化/反相/着色） |
 | [TTyChart](chart.md) | 折线/柱/饼/环形图：设计期系列、自动量程 + nice 刻度、网格、图例、标题、悬停数值 tooltip（BGRA Canvas2D） |
@@ -166,7 +176,8 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 
 | 控件 | 说明 |
 |------|------|
-| [数据感知控件](dbcontrols.md) | `tycontrols_db` 包里绑字段的 21 个控件：`TTyDBEdit`、`TTyDBNavigator`、查找下拉等，绑 `TDataSource` 的字段即用 |
+| [数据感知控件](dbcontrols.md) | `TTyDBEdit`、`TTyDBRichEdit`、`TTyDBNavigator`、查找下拉等 |
+| [TTyDBCtrlGrid](dbctrlgrid.md) | 重复显示同一套面板，每块对应一条数据记录 |
 | [TTyDBGrid](dbgrid.md) | 数据表格：一行一条记录，就地编辑、插入、删除、多选，行为照 LCL `TDBGrid` |
 
 ## 范围与进度
@@ -260,7 +271,11 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | 控件 | 说明 |
 |------|------|
 | [对话框](dialogs.md) | 全部 11 个自绘对话框组件 + 全局函数（消息 / 输入 / 密码 / 文本 / 选值 / 选路径 / 颜色 / 字体 / 查找 / 替换 / 进度） |
-| [文件对话框](filedialog.md) | TTyOpen/Save + 图片版 + 通用预览版（右侧图片/文本预览 + OnPreview 自定义）：树+列表+查找范围+过滤+文件名,三层 API 对齐 LCL |
+| [文件对话框](filedialog.md) | TTyOpen/Save + 图片版 + 通用预览版（右侧图片/文本预览 + OnPreview 自定义）+ 文本文件版（编码下拉）：树+列表+查找范围+过滤+文件名,三层 API 对齐 LCL |
+| [任务对话框](taskdialog.md) | TTyTaskDialog（对应 TTaskDialog）：主说明、命令链接、单选项、「不再提示」、可展开的详细信息、进度条、页脚、链接 |
+| [TTyPrintDialog](printdialog.md) | 打印对话框（`tycontrols_print` 包）：打印机、份数、逐份、页面范围、打印到文件，读写 `Printer` |
+| [TTyPrinterSetupDialog](printersetupdialog.md) | 打印机设置对话框（`tycontrols_print` 包）：打印机、纸张大小和来源、方向 |
+| [TTyPageSetupDialog](pagesetupdialog.md) | 页面设置对话框（`tycontrols_print` 包）：纸张、方向、毫米或英寸的页边距、页面预览 |
 
 ## 主题与集成
 

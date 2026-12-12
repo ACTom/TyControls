@@ -198,8 +198,8 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--input-border` | `var(--border)` | 同一批输入类控件的边框色;与 `--border` 分开,皮肤改输入框边框时不会连带分隔线、网格线和面板边框 |
 | `--grid-bg` | `var(--surface)` | 数据表格正文的底色 |
 | `--richedit-colors` | `document` | 富文本的外观:`document`(白纸,不随主题)或 `theme`(底和字随主题);由 `TTyRichEdit` 读,控件自己 StyleOverride 里的写法是 `ColorMode`;写了这两个词以外的词会被忽略,由上一层决定 |
-| `--paper` | `#FFFFFF` | 富文本文档外观的纸色;随主题外观只认控件自己 StyleOverride 里的这个(= `PaperColor`) |
-| `--paper-ink` | `#000000` | 文档外观里"自动"颜色的字,以及表格自动框线;控件自己的字体颜色(`Font.Color`)设了就用它;墨色和纸对比太弱时画成它的反色(深色的纸上字仍清楚);光标和拖列宽的竖线取"自动"字落在纸上的颜色 |
+| `--paper` | `#FFFFFF` | 富文本文档外观的纸色;随主题外观只认控件自己 StyleOverride 里的这个(= `PaperColor`)。页面设置对话框(`tycontrols_print`)预览里的纸也是这个颜色 |
+| `--paper-ink` | `#000000` | 文档外观里"自动"颜色的字,以及表格自动框线;控件自己的字体颜色(`Font.Color`)设了就用它;墨色和纸对比太弱时画成它的反色(深色的纸上字仍清楚);光标和拖列宽的竖线取"自动"字落在纸上的颜色。页面设置对话框的预览用它淡化后画示意的文字行和纸的阴影(纸的边框用 `--border`,页边距的框用 `--accent`) |
 | `--paper-selection` | `alpha(var(--accent), 0.30)` | 文档外观的选区底色 |
 | `--paper-link` | `#0563C1` | 文档外观里"自动"颜色的链接;深色的纸要同时改它 |
 
@@ -255,8 +255,13 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyTabSet` 和 `TTyPageControl` 的关闭按钮令牌(§3.8);`TTyToolBar` 的 `--toolbar-icon-size`(§3.9);
 `TTyTrackBar` 的三个滑块令牌(§3.10);`TTyScrollBox`(含 `TTyScrollPanel`)的 `--scrollbox-bars`(§3.11);
 `TTyToolButton`、`TTySpeedButton`、`TTyColorToolButton` 的 `--colorbar-height`、`--colorbar-gap`;
-工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`;
-`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7)。
+`TTyButton`、`TTyGlyphButton` 的五个 `--commandlink-*` 令牌;
+工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`、`--toolbar-marked-background`、
+`--toolbar-indeterminate-opacity`;
+`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;`TTyFlowPanel` 的 `--flowpanel-spacing`、`TTyStackPanel` 的 `--stackpanel-spacing`(两个面板的 `Spacing` 属性就是读写它);表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7);
+`TTyHeaderControl` 的 `--headercontrol-icon-size`、`--headercontrol-icon-gap`,以及它读来画分节复选框的
+`--checkbox-size`、`--checkbox-gap`;
+`TTyNavigationView` 的 `--navview-*` 尺寸令牌和 `--navview-selection-style`;`TTySplitView` 的 `--splitview-animation-duration`。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
 3.0.4 以前的版本会忽略控件 `StyleOverride` 里的 `--` 声明,用新版本保存的窗体在旧版本里照样能打开。
 
@@ -394,6 +399,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--grid-selected-bg`、`--grid-selected-color` | 颜色 | `--accent`、`--on-accent` | 选区。 |
 | `--grid-selected-hover-bg` | 颜色 | `--grid-selected-bg` | 鼠标下的选区。 |
 | `--grid-selected-inactive-bg`、`--grid-selected-inactive-color` | 颜色 | 淡的强调色、`--on-surface` | 表格没有焦点时的选区。 |
+| `--dbctrlgrid-selected-bg` | 颜色 | 淡的强调色 | `TyDBCtrlGridPanel:selected` 的当前记录底色。可以通过控件的 `SelectedColor` 设置单个实例。 |
 | `--grid-active-cell-bg`、`--grid-active-cell-color` | 颜色 | `--surface-active`、`--on-surface` | 光标所在的格。 |
 | `--grid-focus-ring-width` | 长度 | `0` | 光标所在格的焦点框。 |
 | `--grid-focus-ring-color`、`--grid-focus-ring-style` | 颜色、同表格线线型 | 表格边框色、`solid` | 焦点框的颜色和线型。 |
@@ -573,6 +579,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--track-thumb-length` | 长度 | `12px` | 滑块沿滑轨方向的大小。 |
 | `--track-thumb-thickness` | 长度 | 占满滑轨所在的带 | 滑块垂直于滑轨方向的大小。超过那条带就按带算。 |
 | `--track-thumb-radius` | 长度 | `TyTrackThumb` 规则的 `border-radius` | 滑块的圆角。 |
+| `--track-tip-gap` | 长度 | `4px` | 拖动滑块时数值提示（`PositionToolTip`，#425）离滑块多远。提示框本身是主题化的提示，样式在 `TyHint`。多滑块控件也认。 |
 
 圆形:长和厚相等,圆角用默认值。
 
@@ -644,6 +651,131 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 页脚用 `--muted`。版本号胶囊是 `--accent` 的字,底色是 `--accent` 淡淡地混进页面底色。
 
 3.0.5 新增。更早的版本不读这些令牌。
+
+### 3.13 勾选列表的标题行
+
+`TTyCheckListBox` 的标题行(`Header[]`,一组条目上面的分组标题)由 `TyCheckListHeader` 规则画,规则读下面两个
+令牌。和 §3.4 的令牌一样,写在主题的 `:root` 里改所有勾选列表,写进某一个列表的 `StyleOverride` 只改它——
+列表的 `HeaderColor`、`HeaderBackgroundColor` 属性读写的就是它自己 `StyleOverride` 里的这两个令牌。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--checklist-header-color` | 颜色 | `--on-surface` | 标题行的文字色。 |
+| `--checklist-header-background` | 颜色 | `--on-surface` 的 8% 淡色 | 标题行的底带。淡色铺在列表底色上,浅色、深色列表上都看得出是一条带子。 |
+
+```css
+/* 所有勾选列表的标题行:强调色的底、白字 */
+:root { --checklist-header-background: var(--accent); --checklist-header-color: var(--on-accent); }
+```
+
+字重、内距等其余样子写在 `TyCheckListHeader` 规则里(基础层是粗体、`--pad-control` 的内距;`:disabled` 用
+`--muted`)。整条规则在基础层,每个内置皮肤都用自己的颜色画它。
+
+4.0 新增。
+
+### 3.14 页签的宽度和末端按钮
+
+`TTyTabSet`、`TTyPageControl`(和 `TTyRibbon` 的页签)多宽、末端两个按钮多大,由下面的令牌决定。可以写在主题里,
+也可以写进某一个控件的 `StyleOverride`;控件上的 `TabWidth`、`TabMinWidth`、`TabMaxWidth` 属性读写的就是它自己
+`StyleOverride` 里的前三个。长度都是逻辑像素,随 DPI 缩放。
+
+| 令牌 | 默认 | 含义 |
+|---|---|---|
+| `--tab-width` | `0px` | 每个页签都这么宽,关闭槽位和图标算在里面。`0`:和标题一样宽。 |
+| `--tab-min-width` | `48px` | 按标题算宽度时最窄多宽(有关闭槽位的页签再加上槽位)。`0`:不设下限。 |
+| `--tab-max-width` | `0px` | 按标题算宽度时最宽多宽,长标题以省略号结尾。`0`:不设上限。下限比上限大时下限说了算。 |
+| `--tab-button-width` | `28px` | 「新建页签」「全部页签」按钮各占页签条多长。 |
+| `--tab-button-size` | `22px` | 按钮底片的边长。 |
+| `--glyph-tab-add` | 内置的 + | 「新建页签」按钮的符号,写法见 §9 第 16 条。 |
+| `--glyph-tab-menu` | 下拉框的 V(`--glyph-dropdown`) | 「全部页签」按钮的符号。 |
+
+两个按钮的颜色和底片是 `TyTabButton` 规则:平时只有符号(`color`),`:hover` 是指针移上去时的底片,`:active` 是
+按下时。多选的 `TTyTabSet` 里,当前页签以外被选中的页签上叠一层 `TyTabSelection`(默认 `background: var(--selection)`)。
+两个都是独立的 typeKey,写在内置主题里,所有皮肤都有;皮肤要改就写自己的规则。
+
+```css
+/* 整个应用:页签最宽 200px */
+:root { --tab-max-width: 200px; }
+/* 按钮平时也有底片 */
+TyTabButton       { background: var(--surface-tab-rest); color: var(--on-surface); border-radius: 999px; }
+TyTabButton:hover { background: var(--surface-tab-hover); }
+```
+
+4.0 新增。
+
+### 3.15 形状的线型和填充图案
+
+`TTyShape` 的外框可以画成虚线,里面可以填斜线、网格这类图案(VCL 里 `TShape` 的 `Pen.Style` 和
+`Brush.Style`)。和 §3.4 的令牌一样,写在主题里管所有形状,写进某个形状的 `StyleOverride` 只管它。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--shape-pen-style` | `solid` / `dashed` / `dotted` / `dash-dot` / `dash-dot-dot` / 一串长度 | `solid` | 外框的线型。 |
+| `--shape-brush-style` | `solid` / `none` / `horizontal` / `vertical` / `fdiagonal` / `bdiagonal` / `cross` / `diagcross` | `solid` | 里面怎么填。 |
+| `--shape-hatch-size` | 长度 | `8px` | 图案线的间距。 |
+| `--shape-hatch-width` | 长度 | `1px` | 图案线的粗细。 |
+
+线型的几个词以边框宽度为单位,边框越粗,虚线越长,和 CSS 的虚线边框一样:`dotted` 是实 1 空 1,`dashed` 是
+实 3 空 3,`dash-dot` 是 3、2、1、2,`dash-dot-dot` 是 3、2、1、2、1、2。所以 1 像素边框的 `dotted`、`dashed`
+和树线的同名写法(§3.5)看起来一样。写长度时同 SVG 的 `stroke-dasharray`:先实后空,单位是逻辑像素,随 DPI
+缩放;个数是单数时整串重复一遍,比如 `6px 2px 2px 2px` 是点划线。读不懂的值按实线画。
+
+图案是 VCL 的六种:`horizontal` 横线,`vertical` 竖线,`fdiagonal` 从左上到右下的斜线(`\`),`bdiagonal`
+从左下到右上的斜线(`/`),`cross` 横竖网格,`diagcross` 斜网格。线用填充色(`background`)画,线和线之间不填,
+透出形状后面的东西,和 VCL 透明模式的图案画刷一样。线从控件左上角开始排,所以并排的几个形状图案对得齐。
+`none` 不填,只画外框(VCL 的 `bsClear`)。
+
+```css
+/* 整个应用的形状都用虚线框 */
+:root { --shape-pen-style: dashed; }
+```
+
+只改一个形状:
+
+```text
+background: var(--accent); --shape-brush-style: diagcross; --shape-pen-style: dotted;
+```
+
+线型和图案不改变点击范围:虚线的空隙、图案线之间、`none` 的里面,点下去都算点在形状上。
+
+4.0 新增。`TTyShape` 的 `PenStyle`、`BrushStyle` 属性改的就是它自己 `StyleOverride` 里的前两个令牌,见
+[controls/shape.md](controls/shape.md) 第 3 节。
+
+### 3.16 忙碌指示的颜色
+
+`TTyActivityIndicator` 亮起的部分(转动的弧、圆点、亮的扇区和辐条、刷新箭头)默认用 `TyActivityIndicatorFill`
+规则的 `background`。`--activity-indicator-color` 不是 `transparent` 时用它。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--activity-indicator-color` | 颜色 | `transparent` | 亮起部分的颜色。`transparent` 表示不另设。 |
+
+写在主题里管所有忙碌指示,写进某一个的 `StyleOverride` 只管它。它的 `IndicatorColor` 属性改的就是这个令牌,
+见 [controls/activityindicator.md](controls/activityindicator.md) 第 3 节。暗的部分(轨道环、没亮的扇区和辐条)
+仍是 `TyActivityIndicator` 规则的 `background`。
+
+4.0 新增。
+
+### 3.17 按钮组和列表分组面板
+
+`TTyButtonGroup` 的按钮带图标、按钮各自成块、拖动排序，`TTyListGroupPanel` 拖动条目或分组时，用到下面几个令牌。
+和 §3.4 的令牌一样，可以写在主题的 `:root` 里，也可以只写进某一个控件的 `StyleOverride`。单位都是逻辑像素，随 DPI 缩放。
+
+| 令牌 | 默认 | 含义 |
+|---|---|---|
+| `--buttongroup-icon-size` | `16px` | 按钮上图标的边长。 |
+| `--buttongroup-icon-gap` | `6px` | 图标和标题之间的距离。 |
+| `--buttongroup-gap` | `2px` | 设了 `ButtonWidth` 或 `ButtonHeight` 的按钮彼此分开，这是两个按钮之间的距离。默认的分段条各段紧挨着，不受它影响。 |
+| `--buttongroup-insert-width` | `2px` | 拖动按钮时，落点处那条标记线的粗细。 |
+| `--listgroup-insert-width` | `2px` | 拖动条目或分组时，落点处那条标记线的粗细。 |
+
+两种标记线都用 `--accent` 的颜色。列表分组面板的其他尺寸令牌见 [controls/listgrouppanel.md](controls/listgrouppanel.md)。
+
+```text
+--buttongroup-icon-size: 20px; --buttongroup-gap: 4px;
+```
+
+4.0 新增。
 
 ---
 
@@ -1328,7 +1460,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
-| `TyButton` | 普通按钮外框 + 文字 | `TTyButton`(及同族未重写键的控件:`TTyGlyphButton`、`TTyColorButton`、`TTyDropDownButton`、`TTyMenuButton`、`TTyTransferArrowButton`)。输入框边框里的按钮(`TTyEditButton` 及其派生、`TTyComboEdit` 的箭头、数字框的增减按钮)取它的 `background` / `color`:平时(`TTyEditButton` 非 `Flat` 时)、`:hover`、`:active`、`:disabled`;只给 `opacity` 的 `:disabled` 会把底色和文字一起变淡;`render-style` 是 `bevel3d` / `inset3d` 时,非 `Flat` 的 `TTyEditButton` 画成这种立体按钮 |
+| `TyButton` | 普通按钮外框 + 文字 | `TTyButton`(及同族未重写键的控件:`TTyGlyphButton`、`TTyColorButton`、`TTyDropDownButton`、`TTyMenuButton`、`TTyTransferArrowButton`)。输入框边框里的按钮(`TTyEditButton` 的两个按钮及其派生、`TTyComboEdit` 的箭头、数字框的增减按钮)取它的 `background` / `color`:平时(`TTyEditButton` 非 `Flat` 时)、`:hover`、`:active`、`:disabled`;只给 `opacity` 的 `:disabled` 会把底色和文字一起变淡;`render-style` 是 `bevel3d` / `inset3d` 时,非 `Flat` 的 `TTyEditButton` 画成这种立体按钮 |
 | `TySpeedButton` | 工具条上的快捷按钮 | `TTySpeedButton` |
 | `TyGlyphContainerButton` | 带图标容器的按钮 | `TTyGlyphContainerButton` |
 | `TyRibbonAppMenu` | Ribbon 左上角的应用菜单按钮 | `TTyRibbonAppMenu` |
@@ -1352,8 +1484,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
 | `TyLabel` | 静态标题文字 | `TTyLabel`、`TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带) | `TTyHtmlLabel` |
-| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色) | `TTyLinkLabel` |
+| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带);`:focus` 的 `outline` 画在键盘所在的链接外面(#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色);`:focus` 的 `outline` 画在链接文字外面(#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | 带投影的文字 | `TTyShadowLabel` |
 | `TyGlowLabel` | 带光晕的文字 | `TTyGlowLabel` |
 | `TyDivider` | 分隔线及其嵌入标题 | `TTyDivider` |
@@ -1373,7 +1505,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 / 变体 |
 |---|---|---|---|
-| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyLabeledEdit`/`TTyEditButton`/`TTyFileNameEdit`/`TTyDirectoryEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`)。`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
+| `TyEdit` | 单行输入框 | `TTyEdit` 及同族未重写键的控件(`TTyLabeledEdit`/`TTyEditButton`/`TTyFileNameEdit`/`TTyDirectoryEdit`/`TTySearchBox`/`TTyHotKey`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`)。`TTyCalculator` 的显示条也显式解析它 | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | 数字微调输入框 | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | 多行文本框 | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | 下拉框字段(下拉箭头用 `color`) | `TTyComboBox` 及同族的另外 11 个控件;`TTyTreeSelect` 刻意共用(§8.5) | `:hover` `:focus` `:disabled` |
@@ -1398,13 +1530,14 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyRadioButton` | 单选钮的圆圈 | `TTyRadioButton` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleSwitch` | 开关的轨道(`Checked=True` 时追加 `:active`) | `TTyToggleSwitch` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleKnob` | 开关旋钮(tier-a 着色面) | `TTyToggleSwitch` | 无状态 |
+| `TyToggleSwitchState` | 开关旁边的状态文字（`ShowStateCaption`，#424）；开着时追加 `:active`。这条规则没写的（墨色、字体）取开关自己的，所以带 `.on-titlebar` 的开关不用另写规则；默认主题只给了 `font-weight` | `TTyToggleSwitch` | `:active` `:disabled` |
 | `TyTrackBar` | 滑杆轨道 | `TTyTrackBar` | `:focus` `:disabled` |
 | `TyRangeTrackBar` / `TyMultiTrackBar` / `TyGradientTrackBar` | 多滑块控件本体,父键 `TyTrackBar`(没写自己的规则时与 `TTyTrackBar` 一样) | `TTyRangeTrackBar` / `TTyMultiTrackBar` / `TTyGradientTrackBar` | `:focus` `:disabled` |
 | `TyTrackThumb` | 滑杆滑块(tier-a);`:focus` 的 `outline` 画在滑块**内侧**(`outline-offset` 往里缩),默认主题用 `--on-accent` 画一圈环。多滑块控件会在滑块自己的类后面再加两个变体:`.removing`(拖出轨道、松手就删的滑块;控件把它的 `opacity` 乘到这个滑块的颜色上,默认主题取 `--disabled-opacity`)、`.stop`(`TTyGradientTrackBar` 的色标;用色标自己的颜色填充,默认主题加 1px `--on-surface` 的边)。写了自己 `TyTrackThumb` 规则的主题要连这两个变体一起写(§8.1) | `TTyTrackBar`、`TTyRangeTrackBar`、`TTyMultiTrackBar`、`TTyGradientTrackBar`、`TTyTrackEdit` | `:hover` `:active` `:focus`(控件有焦点时方向键要动的那个滑块) |
 | `TyTrackSelection` | 滑杆选区(`SelStart..SelEnd`)和 `TTyRangeTrackBar` 的区间,读 `background`、`border-radius` | `TTyTrackBar`、`TTyRangeTrackBar` | 无 |
 | `TyTrackSegment` | `TTyMultiTrackBar` 两个滑块之间的一段,按 `Segments` 项的 `StyleClass` 解析,读 `background`、`border-radius`。不带类时不画;默认主题有 `.success` `.warning` `.danger` 三个变体 | `TTyMultiTrackBar` | 无 |
 | `TyProgressBar` | 进度条轨道 | `TTyProgressBar` | `:disabled` |
-| `TyProgressFill` | 进度条填充段(tier-a);部分填充时只圆起始角 | `TTyProgressBar` | 无状态 |
+| `TyProgressFill` | 进度条填充段(tier-a);部分填充时只圆起始角。`Style = pbstMarquee` 时是一遍遍跑过轨道的那一段。`State = pbsError` / `pbsPaused` 时不用它的底色,改用令牌 `--progress-error` / `--progress-paused`(主题没写就用 `--danger` / `--warning`;控件自己的 `StyleOverride` 里写的优先),4.0 | `TTyProgressBar` | 无状态 |
 
 #### 8.2.6 容器与面板
 
@@ -1423,7 +1556,9 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TySizeBox` | 右下角尺寸夹点 | `TTySizeBox` |
 | `TyControlBar` | 可停靠工具条容器与其装饰性握把 | `TTyControlBar` |
 | `TyCoolBar` | 可拖拽分带工具条(握把可交互) | `TTyCoolBar` |
-| `TyColorGrid` | 色块矩阵与选中环 | `TTyColorGrid` |
+| `TyColorGrid` | 色块矩阵与选中环。键盘焦点格的外圈是 `--focus-ring`(没有时取 `--accent`);前景 / 背景标记文字(#439)和焦点格内圈用文字色与 `--surface` 中跟色块反差更大的一个 | `TTyColorGrid` |
+| `TyFlowPanel` | 流式面板的外框、底色、内边距;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。子控件排在内边距以内,间距是 §9 第 15 条的 `--flowpanel-spacing` | `TTyFlowPanel` |
+| `TyStackPanel` | 堆叠面板的外框、底色、内边距;同上挂在 `TyPanel` 下面,间距是 `--stackpanel-spacing` | `TTyStackPanel` |
 | `TyColorPalette` | 颜色卡片的外框、底色、文字;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。选中环是 `--accent`,悬停的文字行是 `--surface-hover`,键盘焦点是 `--focus-ring`,尺寸见 §9 第 15 条的 `--colorpalette-*` | `TTyColorPalette` |
 | `TyShape` | 矢量图元(椭圆/矩形/三角/线) | `TTyShape` |
 | `TyStarShape` | 星形图元 | `TTyStarShape` |
@@ -1442,6 +1577,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyExPanelActions` | 折叠面板标题带末端的操作区。内置不给 `background`:这时它接着画标题带的底、顶边线和焦点环;给了就按自己的画。子控件的排布读 `--expander-actions-pad` / `--expander-actions-gap` | `TTyExPanelActions` | — |
 | `TyAccordion` | 堆叠容器的外框(内置:表面色、无边框) | `TTyAccordion` | — |
 | `TyAccordionSplitter` | 堆叠容器里相邻两个展开节之间的拖动条(内置静止时 `background: none`);粗细读 `--accordion-splitter-size` | `TTyAccordion` | `:hover`(鼠标在条上)、`:active`(拖动中) |
+| `TyPageScroller` | 翻页滚动器(`TTyPageScroller`)子控件底下的表面:边距和子控件不够长时空出来的地方(内置:表面色、无边框)。两端的箭头是带 `ghost` 类的字形按钮(解析 `TyButton.ghost`),粗细读 `--pagescroller-button-size`,一步滚多远读 `--pagescroller-step` | `TTyPageScroller` | — |
 | `TyGroupBox` | 分组框(**必须声明 `background`**,用于遮盖标题处的边框线) | `TTyGroupBox`、`TTyRadioGroup`、`TTyCheckGroup`;`TTyOfficeListBox`/`TTyOfficeComboBox` 的分组标题带也解析它 | — |
 | `TyToolGroupPanel` | Ribbon 风格的命令簇(与 `TyGroupBox` 共块) | `TTyToolGroupPanel` | — |
 | `TyGridPanel` | **刻意不定义**(§8.4) | `TTyGridPanel` | — |
@@ -1461,12 +1597,16 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 |
 |---|---|---|---|
+| `TyControlList` | 虚拟列表外框，继承 `TyListBox` | [`TTyControlList`](controls/controllist.md) | `:hover` `:focus` `:disabled` |
+| `TyControlListItem` | 模板条目，继承 `TyListItem` | [`TTyControlList`](controls/controllist.md) | `:hover` `:active` `:focus` `:disabled` |
+| `TyControlListButton` | 条目按钮，继承 `TyButton` | [`TTyControlListButton`](controls/controllist.md) | `:hover` `:active` `:disabled` |
 | `TyListBox` | 列表外框 | `TTyListBox` 及同族 14 个未重写键的控件;`TTyComboBox`/`TTyValueListEditor` 的下拉体、`TTyPopupSurface`、`TTyGalleryGrid`(画廊弹出网格)也解析它 | `:hover` `:focus` `:disabled` |
 | `TyValueListEditor` | 属性网格外框(与 `TyListBox` 共块) | `TTyValueListEditor` | `:hover` `:focus` `:disabled` |
 | `TyRibbonGallery` | Ribbon 画廊的内嵌行外框(与 `TyListBox` 共块) | `TTyRibbonGallery` | `:hover` `:focus` `:disabled` |
 | `TyListItem` | 单行条目:`background` 决定行底、`color` 决定文字 | `TTyListBox`;`TTyRibbonGallery` 的图块也仍解析它 | `:hover` `:active`(=选中行) |
 | `TyValueListEditorRow` | 属性网格的一行(与 `TyListItem` 共块) | `TTyValueListEditor` | `:hover` `:active` |
 | `TyValueListEditorGroup` | 属性网格的标题行(`TTyValueRow.Heading`,属性表格的分类)平时的底色、文字色、字重;挂在 `TyValueListEditorRow` 下面 | `TTyValueListEditor` | —(悬停、选中时照 `TyValueListEditorRow` 画) |
+| `TyCheckListHeader` | 勾选列表的标题行(`Header[]`):底带、文字色、字重、内距。颜色来自 `--checklist-header-color` / `--checklist-header-background`(§3.13) | `TTyCheckListBox` | `:disabled`(标题行不会被选中、也不悬停) |
 
 `TyValueListEditorKey` / `-Value` / `-Divider` / `-Expander` 由代码解析但**基础层刻意不定义**,见 §8.4。
 
@@ -1481,13 +1621,13 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyTreeHeader` | 树的列头**带**(画在自己框内,不描边) | `TTyTreeView` | — |
 | `TyListViewHeader` | 列表视图的列头带 | `TTyListView` | — |
 | `TyListViewGroupHeader` | 列表视图的**分组**带(从前与列头带同键,无法分开配) | `TTyListView` | — |
-| `TyHeaderControl` | 独立表头条:它**就是**外框,故 `border-radius`/`shadow` 在这里有意义(与上面三个共块) | `TTyHeaderControl` | — |
+| `TyHeaderControl` | 独立表头条:它**就是**外框,故 `border-radius`/`shadow` 在这里有意义(与上面三个共块)。分节复选框不另立键,用 `TyCheckBox`(勾上是 `:active`),和 `TTyCheckListBox` 一样;拖动排序的标记取 `--accent`,没有时取这里的 `border-color` | `TTyHeaderControl` | — |
 | `TyTreeHeaderSection` | 一个列头单元格 | `TTyTreeView`;`TTyHeaderControl` **仍共用**(其专属 section 键是推迟项) | `:hover` `:selected` |
 | `TyListViewHeaderSection` | 列表视图的列头单元格(与上共块) | `TTyListView` | `:hover` `:selected` |
 | `TyTreeCheckBox` | 树节点勾选框 | `TTyTreeView` | `:active` `:selected` `:disabled` |
 | `TyListViewCheckBox` | 列表视图勾选框(与上共块) | `TTyListView` | `:active` `:selected` `:disabled` |
 
-`TyListViewLine` / `TyListViewMarquee` 由代码解析但**基础层刻意不定义**,见 §8.4。
+`TyListViewLine` / `TyListViewMarquee` / `TyListViewGroupFooter`(分组页脚,4.0)由代码解析但**基础层刻意不定义**,见 §8.4。
 
 #### 8.2.10 数据网格 `TTyGrid`
 
@@ -1567,10 +1707,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 
 | typeKey | 画什么 | 谁解析 | 状态 |
 |---|---|---|---|
-| `TyCalendar` | 日历外框 | `TTyCalendar`、`TTyDateTimePicker` 的下拉日历 | — |
+| `TyCalendar` | 日历外框 | `TTyCalendar`、`TTyDateTimePicker` 的下拉日历和时间下拉 | — |
 | `TyCalendarTitle` | 顶部年月标题(粗体) | `TTyCalendar` | `:hover` |
 | `TyCalendarWeekday` | 星期行表头(弱化墨色) | `TTyCalendar` | — |
-| `TyCalendarCell` | 一个日期格 | `TTyCalendar` | `:hover` `:selected` `:disabled` |
+| `TyCalendarCell` | 一个日期格；时间下拉里的一行 | `TTyCalendar`、`TTyDateTimePicker` 的时间下拉 | `:hover` `:selected` `:disabled` |
+| `TyCalendarMark` | 标记日：`background` 是日子下方的圆点(`none` 则无点)，`font-weight` / `color` 用于数字 | `TTyCalendar`(`MarkedDates`、`OnGetMonthInfo`) | — |
 | `TyDateTimePicker` | 见 §8.2.4 | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 
 #### 8.2.14 Ribbon 族
@@ -1689,6 +1830,11 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyListGroupHeader` | 分组标题。左内边距决定图标或文字的起点。内置主题用 `--pad-group-header` 设置两级共用的 `padding`。`:selected` 表示组已展开。 | `TTyListGroupPanel` | `:hover` `:selected` |
 | `TyListGroupItem` | 子项。`--listgroup-item-inset` 默认 6px，控制两侧内缩。`--listgroup-item-indent` 默认 16px，在左内边距之外增加缩进。分隔线与子项对齐。这两个变量都支持单个面板的 `StyleOverride`。`:active` 表示选中。 | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
 | `TyListGroupSeparator` | 组内分隔线。未设 `border-color` 时沿用 `TyToolSeparator` 的线色。未设 `border-width` 时保持 1 个设备像素，显式宽度随 DPI 缩放，上限为 `--listgroup-separator-height` | `TTyListGroupPanel` | `:disabled` |
+| `TySplitView` | 可收起侧栏的底面。边框只是靠内容一侧的一条线(`border-color` 是线色、`border-width` 是粗细),另三边不画。`shadow` 只在覆盖模式的侧栏伸出槽位时才画,画在侧栏外侧那一条上;那一条铺的是它下面那个内容控件的底色(主题里的纯色背景或它的 `Color`),内容控件上的文字和子控件不画。`--splitview-animation-duration`(毫秒,默认 200)是开合一次的时间;这几个颜色走 `--splitview-bg`、`--splitview-edge-color`、`--splitview-shadow-color` | `TTySplitView` | `:disabled`;变体 `.overlay`(覆盖模式) |
+| `TyNavigationView` | 导航栏的外框。内置主题不铺底色,放在侧栏里显示侧栏的底色。`padding` 是项四周留的边 | `TTyNavigationView` | `:disabled` |
+| `TyNavigationViewItem` | 一项。`padding` 的左右是图标和文字离项边缘的距离;`:selected` 是选中项,`:active` 是按下,`:focus` 是键盘所在的项(画 `outline`)。选中样式是类:`.pill`(圆角底 + 短竖条)、`.bar`(方角底 + 整高竖条)、`.fill`(整块强调色);窄栏模式下再带 `.narrow`。尺寸令牌:`--navview-item-height`、`--navview-item-spacing`、`--navview-icon-size`、`--navview-icon-gap`、`--navview-scroll-button-height`;`--navview-selection-style` 是 `SelectionStyle` 为 `nvssDefault` 时用哪种(`pill` / `bar` / `fill`) | `TTyNavigationView` | `:hover` `:selected` `:active` `:focus` `:disabled`;变体 `.pill` `.bar` `.fill` `.narrow` |
+| `TyNavigationViewIndicator` | 选中项起始一侧的竖条(`.pill`、`.bar` 样式)。只读 `background` 和 `border-radius`;宽、高是 `--navview-indicator-width`、`--navview-indicator-height`(`.bar` 用整个项高) | `TTyNavigationView` | 变体 `.pill` `.bar` |
+| `TyNavigationViewButton` | 菜单(汉堡)按钮和项放不下时的上、下滚动按钮;`color` 是图形的墨色 | `TTyNavigationView` | `:hover` `:active` `:disabled` |
 
 > `TTyTreeSelect` **没有**自己的键,也不该有:它解析 `TyComboBox`(它就是一个下拉树的组合框),
 > 弹出体是真的 `TTyTreeView`、由 `TyTreeView` 着色。写 `TyTreeSelect { … }` 是**永不命中的死 CSS**。
@@ -1719,6 +1865,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyFormSurface` | `TTyFormSurface` | 为 3.x 写的窗体里才有(已废弃,5.0 删除)。**它没有自己的 CSS。**Surface 渲染的是宿主窗体的 `form` 背景(见其 `Paint`),并承载各自解析样式的子控件。中性键的意义是:不要让 `TyForm` 的 padding / border 意外套到 surface 自己的布局上 |
 | `TyListViewLine` | `TTyListView` | `background` → 否则取列表视图外框的 `border-color` |
 | `TyListViewMarquee` | `TTyListView` | `background` → 否则取 `TyListViewItem:selected` 的背景(色相跟主题走、alpha 是常数) |
+| `TyListViewGroupFooter` | `TTyListView` | 分组页脚(4.0)。`color` 和字体 → 否则取 `TyListViewGroupHeader` 的,再否则取外框的;`background` → 否则不画底(页脚是组里各项下面的一行说明,不是第二条组头带) |
 | `TyValueListEditorKey` | `TTyValueListEditor` | `color` → 否则取**该行当前状态**下的行色 |
 | `TyValueListEditorValue` | `TTyValueListEditor` | 同上 |
 | `TyValueListEditorExpander` | `TTyValueListEditor` | 同上 |
@@ -1843,9 +1990,15 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
     - `--checkbox-size` / `--checkbox-gap` — 复选框指示框边长 / 与标题的间距(默认 16 / 6);
     - `--radio-size` / `--radio-gap` — 单选钮同上(圆点随框尺寸等比缩放);
     - `--groupbox-caption-height` — GroupBox 顶部标题带高度(默认 16)。
+    - `--calendar-month-gap` / `--calendar-mark-size` — 日历并排几个月时月与月的间距 / 标记日圆点的直径(默认 12 / 4)。
     - `--track-remove-distance` — 多滑块控件里,滑块垂直于轨道拖出控件边缘多远算「拖出去了」,松手即删(默认 24)。
     - `--listview-text-margin` / `--listview-icon-gap` — 列表视图报表行内容的起点 / 图标与文字的
       间距(默认 4 / 2);
+    - `--listview-state-icon-size` — 列表视图状态图标(`StateImages`)的边长(默认跟
+      `--listview-small-icon-size` 一样,16);
+    - `--listview-group-footer-height` — 列表视图分组页脚的高度(默认跟
+      `--listview-group-header-height` 一样,22);`--listview-group-image-size` — 组头图标
+      (`GroupHeaderImages`)的边长(默认 16,不超过组头带的高度);
     - `--treeview-margin` / `--treeview-icon-gap` — 树主列的前导留白 / 文字前的间距(默认 4 / 2)。
       这两组还可以只给一个控件设,见 §3.4。
     - `--memo-tab-size` — Memo 的制表位间距，写法同 CSS 的 `tab-size`:写数字是几个空格宽，写长度
@@ -1854,15 +2007,34 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `--colorpalette-padding` / `--colorpalette-row-height` — 颜色卡片(`TTyColorPalette`)的色块边长、
       同一行色块之间和非变体行之间的间距、两段之间的间距、四周内边距、「自动」「无颜色」「其他颜色」
       和各段标题的行高(默认 16 / 4 / 8 / 8 / 26)。也可以只给一张卡片设,见 §3.4。
+    - `--flowpanel-spacing` / `--stackpanel-spacing` — 流式面板(`TTyFlowPanel`)相邻控件之间、行与行之间的间距,
+      堆叠面板(`TTyStackPanel`)相邻控件之间的间距(默认 0 / 2,和 LCL / VCL 的同名面板一样)。也可以只给一个
+      面板设,见 §3.4;面板的 `Spacing` 属性读写的就是它自己 `StyleOverride` 里的这个令牌。
     - `--colorpalette-caption-weight` — 颜色卡片各段标题的字重(`100`–`900`)。**没有内置值**:未设时
       用卡片自己的字重;写 `700` 标题就加粗,其余文字不变。
     - `--colorbar-height` / `--colorbar-gap` — 工具按钮、快捷按钮(和 `TTyColorToolButton`)图标下面
       色条的高度、离图标的距离(默认 3 / 1;距离可以是负数,色条压进图标底部的空白行)。也可以只给一个
       按钮设,见 §3.4。
+    - `--commandlink-caption-grow` / `--commandlink-note-gap` / `--commandlink-glyph-size` /
+      `--commandlink-glyph-gap` — 命令链接按钮(`TTyButton`、`TTyGlyphButton` 的 `Style = bsCommandLink`):
+      标题比按钮本身的字号大多少、标题和下面那行说明(`CommandLinkHint`)之间的距离、左边箭头的边长、
+      箭头和文字之间的距离(默认 3 / `var(--pad-tight)` / `var(--icon-size)` / `var(--glyph-button-gap)`,
+      后三个跟着密度走)。`TTyGlyphButton` 设了 `GlyphSize` 时箭头位置上画按钮自己的图,用 `GlyphSize`。
+      也可以只给一个按钮设,见 §3.4。
+    - `--commandlink-note-color` — 命令链接按钮那行说明的颜色(默认 `var(--muted)`)。按钮禁用时说明改用
+      禁用的文字色,和标题一样。也可以只给一个按钮设,见 §3.4。
     - `--toolbar-drop-arrow-width` — 带箭头的工具按钮(`tbsDropDown`、`tbsButtonDrop`,也包括
       `TTyColorToolButton`)的箭头区宽度,从按钮边缘量起,右内边距算在里面(默认 14)。工具条的
       `DropDownWidth` 大于 0 时以它为准。也可以只给一个按钮设,见 §3.4。菜单按钮、下拉按钮和下拉框的箭头
       仍是 `--drop-arrow-width`。
+    - `--toolbar-marked-background` — 工具按钮 `Marked` 为真时铺的底色,是**颜色**令牌(默认
+      `var(--selection)`)。铺在边框以内、图标和文字下面;悬停、按下的样子照样透得出来。
+    - `--toolbar-indeterminate-opacity` — 工具按钮 `Indeterminate` 为真时,图标、文字和箭头画出来的
+      不透明度,写 `0`–`1` 的小数或百分数(默认 `var(--disabled-opacity)`,内置主题是 0.5)。按钮自己的
+      底色和边框不受影响。这两个也可以只给一个按钮设,见 §3.4。
+    - `--headercontrol-icon-size` / `--headercontrol-icon-gap` — 表头控件(`TTyHeaderControl`)分节图标的
+      边长、图标与标题的间距(默认 16 / 4)。控件的 `ImagesWidth` 大于 0 时以它为准。也可以只给一条表头设,
+      见 §3.4。分节复选框的大小和它后面的间距用上面的 `--checkbox-size` / `--checkbox-gap`。
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — 浮层移入
       走的距离(默认 8)、显示动画和淡出的毫秒数(默认 150 / 100,**不带单位**)。也可以只给一个
       浮层设,见 §3.4。

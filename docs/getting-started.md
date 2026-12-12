@@ -48,7 +48,8 @@ TyControls 是一套面向 Lazarus 的**皮肤控件库**,让你的应用在 Win
 
 > `tycontrols.lpk` 依赖:`BGRABitmapPack`、`LCL`
 > `tycontrols_db.lpk`(数据感知控件)依赖:`tycontrols`、`FCL`、`LCL`
-> `tycontrols_dt.lpk` 依赖:`tycontrols`、`tycontrols_db`、`IDEIntf`
+> `tycontrols_print.lpk`(打印对话框)依赖:`tycontrols`、`Printer4Lazarus`(Lazarus 自带)、`FCL`、`LCL`
+> `tycontrols_dt.lpk` 依赖:`tycontrols`、`tycontrols_db`、`tycontrols_print`、`IDEIntf`
 
 ### 方案 B — 纯源码路径(无需安装包)
 

@@ -10,8 +10,8 @@ $classes = @(
   'TTyButton',
   'TTyGlyphButton','TTyGlyphContainerButton','TTySpeedButton','TTyDropDownButton','TTyMenuButton','TTyColorButton','TTyButtonGroup',
   'TTyRibbon','TTyRibbonPage','TTyRibbonGroup','TTyRibbonAppMenu','TTyRibbonQuickAccess','TTyRibbonGallery','TTyRibbonBackstage',
-  'TTyLabel','TTyEdit','TTyLabeledEdit','TTyNumericEdit','TTyCurrencyEdit','TTyMaskEdit','TTyURLEdit','TTyEditButton','TTyFileNameEdit','TTyDirectoryEdit','TTyComboEdit','TTyTrackEdit','TTyColorBox','TTyColorComboBox','TTyMRUComboBox','TTyComboBoxEx','TTyOfficeListBox','TTyOfficeComboBox','TTyColorGrid','TTyColorPalette','TTyLColorPicker','TTyHSColorPicker','TTyAdvancedListBox','TTyAdvancedComboBox','TTyCheckComboBox','TTyValueListEditor','TTyPropertyGrid','TTyCalculator','TTyCalcEdit','TTyCalcCurrencyEdit','TTyColorListBox','TTyFontComboBox','TTyFontListBox','TTyFontSizeComboBox','TTyCheckListBox','TTyCheckBox','TTyRadioButton',
-  'TTyComboBox','TTyToggleSwitch','TTyTrackBar','TTyRangeTrackBar','TTyMultiTrackBar','TTyGradientTrackBar','TTyProgressBar','TTyGauge','TTyCircularProgress','TTyActivityIndicator','TTyActivityBar','TTyMeter','TTyLevelMeter','TTyDial','TTyAnalogClock','TTySparkline','TTyRating','TTyGearDial','TTyGearActivityIndicator','TTyUpDown','TTyLinkLabel','TTyShadowLabel','TTyGlowLabel','TTyListBox',
+  'TTyLabel','TTyEdit','TTyLabeledEdit','TTyNumericEdit','TTyCurrencyEdit','TTyMaskEdit','TTyURLEdit','TTyEditButton','TTyFileNameEdit','TTyDirectoryEdit','TTyComboEdit','TTySearchBox','TTyHotKey','TTyTrackEdit','TTyColorBox','TTyColorComboBox','TTyMRUComboBox','TTyComboBoxEx','TTyOfficeListBox','TTyOfficeComboBox','TTyColorGrid','TTyColorPalette','TTyLColorPicker','TTyHSColorPicker','TTyAdvancedListBox','TTyAdvancedComboBox','TTyCheckComboBox','TTyValueListEditor','TTyPropertyGrid','TTyCalculator','TTyCalcEdit','TTyCalcCurrencyEdit','TTyColorListBox','TTyFontComboBox','TTyFontListBox','TTyFontSizeComboBox','TTyCheckListBox','TTyCheckBox','TTyRadioButton',
+  'TTyComboBox','TTyToggleSwitch','TTyTrackBar','TTyRangeTrackBar','TTyMultiTrackBar','TTyGradientTrackBar','TTyProgressBar','TTyGauge','TTyCircularProgress','TTyActivityIndicator','TTyActivityBar','TTyMeter','TTyLevelMeter','TTyDial','TTyAnalogClock','TTySparkline','TTyRating','TTyGearDial','TTyGearActivityIndicator','TTyUpDown','TTyLinkLabel','TTyShadowLabel','TTyGlowLabel','TTyControlList','TTyControlListButton','TTyListBox',
   'TTyPageControl','TTyTabSheet','TTyTabSet','TTyGroupBox','TTyPanel','TTyScrollBar','TTySpinEdit','TTyFloatSpinEdit',
   'TTyMemo','TTyRichEdit','TTyRichEditRuler','TTyTerminalView','TTyTitleBar','TTyMenuBar','TTyStyleController','TTyPopupMenu','TTyImagesMenu','TTyMenuEx',
   'TTyNativeStyler','TTyHint','TTyBalloonHint',
@@ -23,23 +23,27 @@ $classes = @(
   'TTyMessage','TTyInputDialog','TTyPasswordDialog','TTyTextDialog',
   'TTySelectValueDialog','TTySelectPathDialog','TTyColorDialog','TTyFontDialog',
   'TTyFindDialog','TTyReplaceDialog','TTyProgressDialog','TTyAboutDialog','TTyIconBrowserDialog',
+  # Print dialogs (tycontrols_print, same 'TyControls Dialogs' palette group)
+  'TTyPrintDialog','TTyPrinterSetupDialog','TTyPageSetupDialog',
   # Phase 5 containers & layout
   'TTyBevel','TTyDivider','TTyPaintPanel','TTySizeBox',
   'TTyRadioGroup','TTyCheckGroup','TTyToolGroupPanel',
-  'TTyScrollBox','TTyScrollPanel','TTyExPanel','TTyExPanelActions','TTyAccordion',
-  'TTyGridPanel','TTyRelativePanel',
+  'TTyScrollBox','TTyScrollPanel','TTyExPanel','TTyExPanelActions','TTyAccordion','TTyPageScroller',
+  'TTyGridPanel','TTyRelativePanel','TTyFlowPanel','TTyStackPanel',
   'TTyToolBarEx','TTyControlBar','TTyCoolBar',
-  'TTyHeaderControl','TTyListGroupPanel','TTyToolWindowBar','TTyToolWindowManager',
+  'TTyHeaderControl','TTyListGroupPanel','TTySplitView','TTyNavigationView','TTyToolWindowBar','TTyToolWindowManager',
   # Phase 9 vector shapes
   'TTyShape','TTyStarShape','TTyArrow',
   # Phase 8 data views (pulled forward: Phase 7 depends on it)
-  'TTyListView','TTyShellListView','TTyShellTreeView',
+  'TTyListView','TTyShellListView','TTyShellTreeView','TTyShellChangeNotifier',
   # Grids (same 'TyControls Data Views' palette group)
   'TTyDrawGrid','TTyStringGrid',
   'TTyFilterComboBox','TTyShellComboBox',
   # Phase 7 file dialogs + preview
   'TTyOpenDialog','TTySaveDialog','TTyOpenPictureDialog','TTySavePictureDialog',
   'TTyPreviewBox','TTyOpenPreviewDialog','TTySavePreviewDialog',
+  # VCL replacement (#440, #443)
+  'TTyOpenTextFileDialog','TTySaveTextFileDialog','TTyTaskDialog',
   # Phase 9 image viewer + chart + html label
   'TTyImageView','TTyChart','TTyHtmlLabel',
   # Ant Design-gap batch 1
@@ -49,7 +53,7 @@ $classes = @(
   'TTyPagination','TTySteps','TTyBreadcrumb',
   'TTyTransfer','TTyTreeSelect','TTyCascader','TTyPopover',
   # Data-aware controls (tycontrols_db, 'TyControls Data Controls')
-  'TTyDBNavigator','TTyDBText','TTyDBEdit','TTyDBMaskEdit','TTyDBNumericEdit','TTyDBCurrencyEdit','TTyDBSpinEdit','TTyDBFloatSpinEdit','TTyDBMemo','TTyDBCheckBox','TTyDBToggleSwitch','TTyDBRadioGroup','TTyDBSegmented','TTyDBRating','TTyDBComboBox','TTyDBLookupComboBox','TTyDBListBox','TTyDBLookupListBox','TTyDBImage','TTyDBDateTimePicker','TTyDBCalendar','TTyDBGrid'
+  'TTyDBNavigator','TTyDBText','TTyDBEdit','TTyDBMaskEdit','TTyDBNumericEdit','TTyDBCurrencyEdit','TTyDBSpinEdit','TTyDBFloatSpinEdit','TTyDBMemo','TTyDBCheckBox','TTyDBToggleSwitch','TTyDBRadioGroup','TTyDBSegmented','TTyDBRating','TTyDBComboBox','TTyDBLookupComboBox','TTyDBListBox','TTyDBLookupListBox','TTyDBImage','TTyDBDateTimePicker','TTyDBCalendar','TTyDBGrid','TTyDBRichEdit','TTyDBCtrlGrid'
 )
 
 # Drift guard: the icon set MUST match the components registered in Design.pas. Parse EVERY

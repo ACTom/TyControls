@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 204 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 222 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,8 +45,9 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **204 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 20 custom-drawn dialogs and 22 data-aware controls
-- **Data-aware controls**: a separate package, `tycontrols_db`, with 22 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **222 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 26 custom-drawn dialogs and 24 data-aware controls
+- **Data-aware controls**: a separate package, `tycontrols_db`, with 24 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
 - **Made to be subclassed**: most controls come in two layers, `TTyCustomXxx` (the implementation, nothing published) and `TTyXxx` (the one on the palette), so a wrapper shows only the properties you choose; a subclass keeps its parent's theme styling and can register a theme key of its own to be styled separately, see [subclassing.en.md](docs/subclassing.en.md)
@@ -75,7 +76,7 @@ Requires Lazarus 3.0+, FPC 3.2.2+, and BGRABitmap (OPM package `BGRABitmapPack`)
 
 **1. Install the package**
 
-Open `tycontrols_dt.lpk` in Lazarus and click **Use → Install**; the IDE rebuilds and restarts. The runtime packages `tycontrols.lpk` and `tycontrols_db.lpk` (the data-aware controls) install automatically as dependencies.
+Open `tycontrols_dt.lpk` in Lazarus and click **Use → Install**; the IDE rebuilds and restarts. The runtime packages `tycontrols.lpk`, `tycontrols_db.lpk` (the data-aware controls) and `tycontrols_print.lpk` (the print dialogs) install automatically as dependencies.
 
 **2. New project**
 
@@ -93,7 +94,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-204 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+222 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -127,7 +128,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyTag` | Closable tag pill |
 | `TTyBadge` | Numeric / dot badge that can attach to any control |
 
-### Text & numeric input · `TyControls Edits` (21)
+### Text & numeric input · `TyControls Edits` (23)
 
 | Control | Description |
 |---|---|
@@ -143,10 +144,12 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyCurrencyEdit` | Currency field |
 | `TTyMaskEdit` | Masked input (phone, ID, date) |
 | `TTyURLEdit` | URL field with a trailing open button |
-| `TTyEditButton` | Edit with a button inside it, the usual "…" picker; the button on the left or the right |
+| `TTyEditButton` | Edit with buttons inside it, the usual "…" picker; the button on the left or the right, and an optional second one |
 | `TTyFileNameEdit` | File name edit whose button opens the themed open / save dialog |
 | `TTyDirectoryEdit` | Folder edit whose button opens the themed folder picker |
 | `TTyComboEdit` | Edit plus a dropdown arrow; you decide what drops down |
+| [`TTySearchBox`](docs/controls/searchbox.md) | Search field: Enter or the magnifier searches, optionally after a typing pause; a clear button while there is text |
+| [`TTyHotKey`](docs/controls/hotkey.md) | Shortcut field: press a key combination to set it; shown in the UI language |
 | `TTyTrackEdit` | Numeric field with an inline slider |
 | `TTyCalcEdit` | Field with an inline calculator |
 | `TTyCalcCurrencyEdit` | Currency calculator field |
@@ -164,11 +167,13 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyCheckGroup` | Titled check-box group |
 | `TTySegmented` | Segmented control |
 
-### Lists & dropdowns · `TyControls Lists` (15)
+### Lists & dropdowns · `TyControls Lists` (17)
 
 | Control | Description |
 |---|---|
 | `TTyComboBox` | Combo box, editable, with prefix autocomplete |
+| `TTyControlList` | Virtual list with a single reusable item template |
+| `TTyControlListButton` | Button in a virtual list item |
 | `TTyListBox` | List box |
 | `TTyCheckListBox` | List with a check box per row |
 | `TTyMRUComboBox` | Combo box that remembers recent entries |
@@ -242,7 +247,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyBreadcrumb` | Breadcrumb trail |
 | `TTyHeaderControl` | Standalone column header strip |
 
-### Containers & layout · `TyControls Containers` (24)
+### Containers & layout · `TyControls Containers` (29)
 
 | Control | Description |
 |---|---|
@@ -251,11 +256,14 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyCard` | Card: title / content / actions |
 | `TTyExPanel` | Collapsible panel |
 | `TTyExPanelActions` | Action area in a collapsible panel's header, for that section's own buttons |
+| `TTyPageScroller` | Scroll arrows at the ends of one child, shown only while it does not fit |
 | `TTyAccordion` | Stacks collapsible panels as the sections of a side bar: height shared by weight, draggable boundaries, savable layout |
 | `TTyScrollBox` | Scrollable container |
 | `TTyScrollPanel` | Container that auto-scrolls near its edges |
-| `TTyGridPanel` | Designer grid container; drop controls straight into its cells |
-| `TTyRelativePanel` | Layout by relative rules |
+| `TTyGridPanel` | Designer grid container; drop controls straight into its cells; cells span columns and rows, tracks can fit their content |
+| `TTyRelativePanel` | Layout by relative rules, set in the Object Inspector: several siblings per control, stretching between two edges |
+| `TTyFlowPanel` | Flow panel: controls follow each other and wrap when a line is full, like `TFlowPanel` |
+| `TTyStackPanel` | Stack panel: controls one after another, each placed at the start, centre or end or stretched, like VCL's `TStackPanel` |
 | `TTyPageControl` | Page container; drop controls straight onto its pages |
 | `TTyTabSheet` | One page of a `TTyPageControl` |
 | `TTyTabSet` | Pure tab strip, hosts no pages |
@@ -266,12 +274,14 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTySizeBox` | Bottom-right size grip |
 | `TTyToolGroupPanel` | Tool group container |
 | `TTyListGroupPanel` | List container with group headers |
+| `TTySplitView` | Collapsible side pane: docked beside the content or floating over it, closed away or to a narrow strip, animated |
+| `TTyNavigationView` | Vertical navigation list: icon and caption, icon only, or icon over a short caption; a menu button collapses it, and in a split view it follows the pane |
 | `TTyTitleBar` | Custom-drawn title bar, pairs with `TTyForm` |
 | `TTyEmpty` | Empty state: illustration + text + action button |
 | `TTyToolWindowBar` | IDE-style side or bottom bar; tool windows move between sides and the layout can be saved |
 | `TTyToolWindowManager` | Links the bars: dragging windows across, saving and restoring the layout |
 
-### Data views · `TyControls Data Views` (10)
+### Data views · `TyControls Data Views` (11)
 
 | Control | Description |
 |---|---|
@@ -279,6 +289,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyDrawGrid` | Owner-drawn grid |
 | `TTyTreeView` | Virtual tree, million-node capable; multi-column, tri-state checks, inline edit, drag-drop |
 | `TTyListView` | List view: report / icon / tile and more, grouping, virtual mode |
+| [`TTyShellChangeNotifier`](docs/controls/shellchangenotifier.md) | Notify the application of changes in a directory |
 | `TTyShellTreeView` | File-system directory tree |
 | `TTyShellListView` | File-system file list |
 | `TTyCalendar` | Calendar with day / month / year drill-down |
@@ -286,7 +297,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyImageView` | Image viewer: pan, zoom, filters |
 | `TTyPreviewBox` | File preview pane |
 
-### Data-aware · `TyControls Data Controls` (22)
+### Data-aware · `TyControls Data Controls` (24)
 
 A separate package, `tycontrols_db`: bind a field of a `TDataSource` and go; the look follows the theme. See [docs/controls/dbcontrols.md](docs/controls/dbcontrols.md), and [docs/controls/dbgrid.md](docs/controls/dbgrid.md) for the grid (both in Chinese).
 
@@ -313,6 +324,8 @@ A separate package, `tycontrols_db`: bind a field of a `TDataSource` and go; the
 | `TTyDBImage` | Picture bound to a blob field; reads and writes LCL `TDBImage`'s format |
 | `TTyDBDateTimePicker` | Date-time picker with null-date support |
 | `TTyDBCalendar` | Calendar whose picked day is written back to the field |
+| [`TTyDBRichEdit`](docs/controls/dbcontrols.md) | Edit formatted or plain text in a field |
+| [`TTyDBCtrlGrid`](docs/controls/dbctrlgrid.md) | Repeat one panel of data-aware controls for each record |
 | `TTyDBGrid` | Data grid: a row per record, in-place editing, insert, delete, multiselect; behaves like LCL's `TDBGrid` |
 
 ### Menus · `TyControls Menus` (4)
@@ -372,7 +385,7 @@ The font is embedded in the unit — nothing to ship or install, and it costs no
 
 The advanced chart is in a separate project, [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart).
 
-### Dialogs · `TyControls Dialogs` (20)
+### Dialogs · `TyControls Dialogs` (26)
 
 | Control | Description |
 |---|---|
@@ -394,8 +407,14 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | `TTySavePictureDialog` | Save-picture dialog |
 | `TTyOpenPreviewDialog` | Open dialog with a custom preview pane |
 | `TTySavePreviewDialog` | Save dialog with a custom preview pane |
+| [`TTyOpenTextFileDialog`](docs/controls/filedialog.md) | Open a text file and choose its encoding |
+| [`TTySaveTextFileDialog`](docs/controls/filedialog.md) | Save a text file with the chosen encoding |
+| [`TTyTaskDialog`](docs/controls/taskdialog.md) | Prompt with command links, choices, expandable details and progress |
 | `TTyNotification` | Corner toast |
 | `TTyIconBrowserDialog` | Icon browser |
+| `TTyPrintDialog` | Print dialog (`tycontrols_print` package), see [printdialog.md](docs/controls/printdialog.md) |
+| `TTyPrinterSetupDialog` | Printer setup dialog (`tycontrols_print` package), see [printersetupdialog.md](docs/controls/printersetupdialog.md) |
+| `TTyPageSetupDialog` | Page setup dialog with a page preview (`tycontrols_print` package), see [pagesetupdialog.md](docs/controls/pagesetupdialog.md) |
 
 The bigger controls have docs of their own (in Chinese): [grid.md](docs/controls/grid.md) (`TTyStringGrid`) · [treeview.md](docs/controls/treeview.md) (`TTyTreeView`) · [ttyform.md](docs/controls/ttyform.md) (`TTyForm`) · [dbgrid.md](docs/controls/dbgrid.md) (`TTyDBGrid`) · [propertygrid.md](docs/controls/propertygrid.md) (`TTyPropertyGrid`) · [terminal.md](docs/controls/terminal.md) (`TTyTerminalView`) · [multitrackbar.md](docs/controls/multitrackbar.md) (the multi-thumb track bars).
 
@@ -540,6 +559,7 @@ Deploy `languages/tycontrols.<lang>.po` next to your own `.po` files. A few note
 - The deployed file name is `tycontrols.<lang>.po`, renamed from the source's `tycontrols.strconsts.<lang>.po`. The third argument must be `'tycontrols'` (no dot — LCL strips everything after a dot as an extension); the real unit name `tyControls.StrConsts` goes in the fourth.
 - English deployments should ship `tycontrols.en.po` too; it is the switch that makes the calendar's and date picker's month and weekday names follow the app language.
 - If you use the data-aware controls (`tycontrols_db`), add `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')` and deploy `tycontrols.db.strconsts.<lang>.po` renamed to `tycontrols_db.<lang>.po`.
+- If you use the print dialogs (`tycontrols_print`), add `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_print', 'tyControls.Print.StrConsts')` and deploy `tycontrols.print.strconsts.<lang>.po` renamed to `tycontrols_print.<lang>.po`.
 
 Full example: [examples/classic/demo](examples/classic/demo/).
 

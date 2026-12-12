@@ -30,10 +30,10 @@ uses
   tyControls.Types, tyControls.ImageCollection, tyControls.ImageDraw,
   tyControls.GlyphButtons, tyControls.ToolWindows;
 
-{ The image list that APersistent's ImageName / ImageIndex index, or nil when none can be
-  reached. Every name/index pair a class has today (a combo row's three, a tree node's two)
-  indexes the same list, so the property name does not take part. Never raises. }
-function TyDesignImageListFor(APersistent: TPersistent): TCustomImageList;
+{ A list item can draw its state, overlay and group title from different lists.
+  With no property name, keep the ordinary ImageName / ImageIndex lookup. }
+function TyDesignImageListFor(APersistent: TPersistent;
+  const APropertyName: string = ''): TCustomImageList;
 
 { The names AList offers, in index order, each once (the first index of a repeated name is
   the one IndexOf answers) and without blanks. Nothing for nil or a list that is not ours.
@@ -59,6 +59,13 @@ procedure TyDesignDrawImageEntry(ACanvas: TCanvas; const ARect: TRect;
   AList: TCustomImageList; AIndex: Integer; const AText: string);
 
 implementation
+
+uses
+  tyControls.ListView, tyControls.ListView.Layout;
+
+type
+  TListViewAccess = class(TTyCustomListView);
+  TPersistentAccess = class(TPersistent);   // GetOwner, protected
 
 { The object a published class-typed property holds, or nil -- also for a property that does
   not exist or is not class-typed (GetObjectProp on such a property raises). }
@@ -103,7 +110,8 @@ begin
   end;
 end;
 
-function TyDesignImageListFor(APersistent: TPersistent): TCustomImageList;
+function TyDesignImageListFor(APersistent: TPersistent;
+  const APropertyName: string): TCustomImageList;
 var
   host: TPersistent;
   hops: Integer;
@@ -123,12 +131,39 @@ begin
         host := TCollectionItem(host).Collection.Owner;
         Inc(hops);
       end;
+      if host is TTyCustomListView then
+      begin
+        if SameText(APropertyName, 'StateIndex') then
+          Exit(TListViewAccess(host).StateImages);
+        if SameText(APropertyName, 'TitleImage') then
+          Exit(TListViewAccess(host).GroupHeaderImages);
+        if SameText(APropertyName, 'OverlayIndex') then
+        begin
+          if TListViewAccess(host).ViewStyle in [lvsIcon, lvsTile] then
+            Exit(TListViewAccess(host).LargeImages);
+          Exit(TListViewAccess(host).SmallImages);
+        end;
+      end;
       if not (host is TCollectionItem) then
         Result := ListOfHost(host);
       Exit;
     end;
     Result := ListOfHost(APersistent);
     if Result <> nil then Exit;
+    if not (APersistent is TComponent) then
+    begin
+      { #434: a nested object of a component (an edit button's SecondButton) shows its icon
+        from the list of the component it belongs to (GetOwner), up to the first component. }
+      host := TPersistentAccess(APersistent).GetOwner;
+      hops := 0;
+      while (host <> nil) and not (host is TComponent) and (hops < 16) do
+      begin
+        host := TPersistentAccess(host).GetOwner;
+        Inc(hops);
+      end;
+      if host is TComponent then Result := ListOfHost(host);
+      Exit;
+    end;
     if not (APersistent is TControl) then Exit;
     { A control without a list of its own takes its parent's (a tab sheet, a tool window). A
       glyph button HAS one, but a tool bar lends its list to the buttons on it, so an empty

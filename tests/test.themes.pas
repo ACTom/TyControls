@@ -1116,6 +1116,7 @@ const
 var
   si, last: Integer;
   tag, donorDump, newDump: string;
+  donorStyle, newStyle: TTyStyleSet;
 begin
   if ABaseStateOnly then last := 0 else last := High(STATES);
   for si := 0 to last do
@@ -1123,8 +1124,20 @@ begin
     tag := ATheme + ': ' + ANew;
     if AVariant <> '' then tag := tag + '.' + AVariant;
     tag := tag + ' state#' + IntToStr(si) + ' must resolve exactly like ' + ADonor;
-    donorDump := GDumpStyle(AModel.ResolveStyle(ADonor, AVariant, STATES[si]));
-    newDump := GDumpStyle(AModel.ResolveStyle(ANew, AVariant, STATES[si]));
+    donorStyle := AModel.ResolveStyle(ADonor, AVariant, STATES[si]);
+    newStyle := AModel.ResolveStyle(ANew, AVariant, STATES[si]);
+    { A link can take keyboard focus. The golden files pin its focus outline;
+      compare every other property and every other state to the label as before. }
+    if (tysFocused in STATES[si]) and ((ANew = 'TyHtmlLabel') or (ANew = 'TyLinkLabel')) then
+    begin
+      newStyle.OutlineColor := donorStyle.OutlineColor;
+      newStyle.OutlineWidth := donorStyle.OutlineWidth;
+      newStyle.OutlineOffset := donorStyle.OutlineOffset;
+      if tpOutline in donorStyle.Present then Include(newStyle.Present, tpOutline)
+      else Exclude(newStyle.Present, tpOutline);
+    end;
+    donorDump := GDumpStyle(donorStyle);
+    newDump := GDumpStyle(newStyle);
     if donorDump <> newDump then
       Fail(tag + LineEnding
         + 'donor (' + ADonor + ') resolved: ' + donorDump + LineEnding

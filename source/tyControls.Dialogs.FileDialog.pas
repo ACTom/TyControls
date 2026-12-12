@@ -105,6 +105,11 @@ type
   TTyFileDialogPreviewEvent = procedure(Sender: TObject; const AFileName: string;
     APreview: TTyPreviewBox; var AHandled: Boolean) of object;
 
+  { #442. Asked for each file and folder as the list fills, VCL's TOpenDialog.OnIncludeItem:
+    AFileName is its full path; set AInclude False to leave it out of the list. }
+  TTyFileDialogIncludeItemEvent = procedure(Sender: TObject; const AFileName: string;
+    AIsFolder: Boolean; var AInclude: Boolean) of object;
+
   TTyCustomFileDialog = class;
 
   { ===================================================================
@@ -149,6 +154,26 @@ type
     FOnPreview:  TTyFileDialogPreviewEvent;
     FOnFolderChange: TNotifyEvent;
     FFolderReported: string;   { the folder OnFolderChange last reported }
+    { #442: the other browse events and what they report. }
+    FOnSelectionChange: TNotifyEvent;
+    FOnTypeChange: TNotifyEvent;
+    FOnIncludeItem: TTyFileDialogIncludeItemEvent;
+    FSelReported: string;      { the selection OnSelectionChange last reported (SelectionChanged) }
+    FSettingFilter: Boolean;   { Filter / FilterIndex being set in code: no OnTypeChange }
+    FBtnOK: TTyButton;         { the strip's Open / Save button (BuildFileDialogFor) }
+    FOkButtonLabel: string;
+    FFileNameLabel: string;
+    { #442: the application's own control, shown in a row below the file name while the form
+      lives, and how it was before, to give it back as it was. }
+    FExtraControl: TControl;
+    FExtraParent: TWinControl;
+    FExtraBounds: TRect;
+    FExtraAlign: TAlign;
+    FExtraAnchors: TAnchors;
+    FExtraVisible: Boolean;
+    FExtraThemed: array of TControl;                       { the Ty controls in it ... }
+    FExtraControllers: array of TTyCustomStyleController;  { ... and the controller each had }
+    FExtraRowReserved: Integer;   { the height the window was grown by for the extra row }
     { #246: the left pane and the places. }
     FLeftPane:   TTyFileDialogLeftPane;
     FPlaces:     TTyFilePlaces;   { the places as RefreshPlaces last listed them }
@@ -193,8 +218,41 @@ type
     function  CheckChosenFile(const AFileName: string): Boolean;
     { Load the focused image into the preview pane (PreviewMode only, crash-safe). }
     procedure RefreshPreview;
+    { #442. }
+    procedure ListAddItem(Sender: TObject; const ABasePath: string; const AEntry: TTyFsEntry;
+      var ACanAdd: Boolean);
+    procedure SetOnIncludeItem(AValue: TTyFileDialogIncludeItemEvent);
+    procedure SetOkButtonLabel(const AValue: string);
+    procedure SetFileNameLabel(const AValue: string);
+    procedure SetExtraControl(AValue: TControl);
+    procedure AttachExtraControl;
+    procedure DetachExtraControl;
+    { What is selected in the list now: AFocused the item the selection is about (the focused
+      one when it is selected, else the first selected), AItems every selected item, files and
+      folders, as full paths. }
+    procedure ReadSelection(out AFocused: string; AItems: TStrings);
+    { FileName and Files take what is selected, and OnSelectionChange fires when that is not
+      what it last reported. }
+    procedure SelectionChanged;
   protected
     procedure LayoutContent; override;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { #442: the row below the file name, for what the program adds to the dialog. Its height
+      in device px, 0 for no row: as tall as ExtraControl, or 0 without one. A descendant that
+      adds a control of its own there answers for it too. }
+    function ExtraRowHeight: Integer; virtual;
+    { Places what is in that row: ARow is the whole row, AFieldH the height of a field in the
+      rows above. ExtraControl gets the whole row; a descendant that keeps a part of it for
+      itself narrows ARow before it calls inherited. Called at the end of LayoutContent, so
+      FilterBox and FileTypeLabel are already where they go. }
+    procedure LayoutExtraRow(const ARow: TRect; AFieldH: Integer); virtual;
+    { The row's height changed (ExtraRowHeight answers something else now): the window grows
+      or shrinks by the difference, the list keeps its room, and the content is laid out again. }
+    procedure ExtraRowChanged;
+    { The file-type label and box of the name row, for a descendant lining something up with
+      them. }
+    function FileTypeLabel: TTyLabel;
+    function FilterBox: TTyFilterComboBox;
     { Says why a chosen name was refused: an error box. Virtual so a test can read the message
       instead of putting a modal window up. }
     procedure ReportProblem(const AMsg: string); virtual;
@@ -255,7 +313,34 @@ type
     { #335. The list moved to another folder (LCL's TOpenDialog.OnFolderChange), the first
       folder it shows included. Sender is the form. }
     property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
+    { #442. What is selected in the list changed (LCL's TOpenDialog.OnSelectionChange): FileName
+      and Files already say what is selected now -- files and folders, full paths; FileName the
+      one the selection is about, '' and Files empty when nothing is. Once per change, however
+      many rows it took. Sender is ResultTarget when there is one, which holds them too. }
+    property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
+    { #442. The user picked another file type (LCL's TOpenDialog.OnTypeChange); FilterIndex
+      already says which. Sender as above. }
+    property OnTypeChange: TNotifyEvent read FOnTypeChange write FOnTypeChange;
+    { #442. Each file and folder as the list fills (VCL's TOpenDialog.OnIncludeItem). Sender as
+      above. Set it before the dialog first lists a folder (InitialDir), or call
+      ShellList.UpdateView. }
+    property OnIncludeItem: TTyFileDialogIncludeItemEvent read FOnIncludeItem write SetOnIncludeItem;
+    { #442. The caption of the Open / Save button and of the file name label (VCL's
+      TFileOpenDialog.OkButtonLabel and FileNameLabel); '' is the dialog's own. }
+    property OkButtonLabel: string read FOkButtonLabel write SetOkButtonLabel;
+    property FileNameLabel: string read FFileNameLabel write SetFileNameLabel;
+    { #442. A control of the program's own -- a panel, a frame -- shown in a row below the file
+      name while the form lives, as wide as the row and as tall as it is; the window grows to
+      make room. It is borrowed, not taken: when the form is freed, or another control is
+      given, it goes back to its parent with its bounds, alignment, visibility and the
+      controller each Ty control in it had. }
+    property ExtraControl: TControl read FExtraControl write SetExtraControl;
+    { test seam: the Open / Save button }
+    function OkButton: TTyButton;
   end;
+
+  { The form class a file dialog component builds (TTyCustomFileDialog.FormClass). }
+  TTyFileDialogFormClass = class of TTyFileDialogForm;
 
 { Construct-only builder: create + set the two flags + OK/Cancel + size + layout. }
 function TyBuildFileDialog(ASaveMode, APreviewMode: Boolean; const ATitle: string): TTyFileDialogForm;
@@ -288,10 +373,26 @@ type
     FShowRecentFolders: Boolean;
     FOnPlaces: TTyFilePlacesEvent;
     FOnFolderChange: TNotifyEvent;
+    { #442. }
+    FOnSelectionChange: TNotifyEvent;
+    FOnTypeChange: TNotifyEvent;
+    FOnIncludeItem: TTyFileDialogIncludeItemEvent;
+    FOkButtonLabel: TTranslateString;
+    FFileNameLabel: TTranslateString;
+    FExtraControl: TControl;
+    { What FileName, Files and FilterIndex were when BuildForm built the form: the form writes
+      the live selection and file type into them while it is open, and a Cancel puts these
+      back (ApplyResult). FSaved = there is something to put back. }
+    FSaved: Boolean;
+    FSavedFileName: string;
+    FSavedFiles: TStringList;
+    FSavedFilterIndex: Integer;
     procedure FormHelpClick(Sender: TObject);
     procedure FormFolderChange(Sender: TObject);
     procedure SetPinnedFolders(AValue: TStrings);
+    procedure SetExtraControl(AValue: TControl);
   protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     { Subclasses override to pick the variant. }
     function SaveMode: Boolean; virtual;
     function PreviewMode: Boolean; virtual;
@@ -300,9 +401,15 @@ type
     function PreviewAllowsText: Boolean; virtual;
     { The filter used when Filter is empty (picture subclasses give an image filter). }
     function DefaultFilter: string; virtual;
+    { #443. The form BuildForm builds: TTyFileDialogForm, or a descendant with more in it. }
+    function FormClass: TTyFileDialogFormClass; virtual;
+    { #443. Called at the end of BuildForm, before the events are forwarded: a descendant puts
+      its own properties into the form here. }
+    procedure FormBuilt(AForm: TTyFileDialogForm); virtual;
   public
-    { #179: FileName, Files and the FilterIndex the user picked, from AForm's accepted OK. }
-    procedure TakeResult(AForm: TTyFileDialogForm);
+    { #179: FileName, Files and the FilterIndex the user picked, from AForm's accepted OK.
+      Virtual (#443): a descendant takes what else it put into the form. }
+    procedure TakeResult(AForm: TTyFileDialogForm); virtual;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     { The form Execute shows -- seeded from the properties, Help added under ofShowHelp, the
@@ -356,6 +463,28 @@ type
     { #335. The dialog moved to another folder, the first one it shows included -- LCL's
       TOpenDialog.OnFolderChange. Sender is this component. }
     property OnFolderChange: TNotifyEvent read FOnFolderChange write FOnFolderChange;
+    { #442. What is selected in the file list changed -- LCL's TOpenDialog.OnSelectionChange.
+      While the dialog is open FileName and Files say what is selected: full paths, files and
+      folders, FileName the one the selection is about ('' when nothing is). A Cancel puts back
+      what they held before. Sender is this component. }
+    property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
+    { #442. The user picked another file type -- LCL's TOpenDialog.OnTypeChange. FilterIndex is
+      already the new one (a Cancel puts the old one back). Sender is this component. }
+    property OnTypeChange: TNotifyEvent read FOnTypeChange write FOnTypeChange;
+    { #442. Asked for each file and folder as the list fills -- VCL's TOpenDialog.OnIncludeItem:
+      set AInclude False to leave it out. Sender is this component. }
+    property OnIncludeItem: TTyFileDialogIncludeItemEvent read FOnIncludeItem write FOnIncludeItem;
+    { #442. The caption of the Open / Save button and of the "File name:" label -- VCL's
+      TFileOpenDialog.OkButtonLabel and FileNameLabel. '' (the default) is the dialog's own,
+      in the application's language. }
+    property OkButtonLabel: TTranslateString read FOkButtonLabel write FOkButtonLabel;
+    property FileNameLabel: TTranslateString read FFileNameLabel write FFileNameLabel;
+    { #442. A control of the program's own -- typically a panel or a frame designed on the form,
+      left invisible there -- that the dialog shows in a row below the file name, as wide as the
+      row and as tall as it is designed. It is lent to the dialog while it is open and given
+      back afterwards, where and as it was. Its controls keep their events, so they can read
+      FileName and Files while the dialog is open. }
+    property ExtraControl: TControl read FExtraControl write SetExtraControl;
   end;
 
   { Open a single/multiple existing file(s). }
@@ -647,6 +776,9 @@ begin
   FViewCombo.ItemIndex := 0;
   FViewCombo.OnSelect := @ViewComboSelect;
 
+  { #442: nothing selected is where the form starts, and is not news. }
+  FSelReported := LineEnding;
+
   UpdateNavButtons;   { Back+Forward start disabled -> no history yet }
 
   { #246: the places, unless and until LeftPane says otherwise. }
@@ -672,6 +804,9 @@ end;
 
 destructor TTyFileDialogForm.Destroy;
 begin
+  { #442: the program's control goes home before the form frees its children -- it is one of
+    them while it is here. }
+  DetachExtraControl;
   FFiles.Free;   { child controls are owned by the form and freed with it }
   FHistBack.Free;
   FHistFwd.Free;
@@ -856,7 +991,12 @@ end;
 
 procedure TTyFileDialogForm.SetFilter(const AValue: string);
 begin
-  FFilter.Filter := AValue;
+  FSettingFilter := True;   { #442: set in code, not picked by the user }
+  try
+    FFilter.Filter := AValue;
+  finally
+    FSettingFilter := False;
+  end;
   FList.Mask := FFilter.Mask;   { reflect the initial filter into the list at once }
 end;
 
@@ -867,7 +1007,14 @@ end;
 
 procedure TTyFileDialogForm.SetFilterIndex(AValue: Integer);
 begin
-  FFilter.FilterIndex := AValue;
+  { #442: the box raises its change for a FilterIndex set in code too; that is not the
+    user picking a type, and OnTypeChange is about the user. }
+  FSettingFilter := True;
+  try
+    FFilter.FilterIndex := AValue;
+  finally
+    FSettingFilter := False;
+  end;
   FList.Mask := FFilter.Mask;
 end;
 
@@ -964,16 +1111,108 @@ begin
     FFolderReported := FList.Directory;
     if Assigned(FOnFolderChange) then FOnFolderChange(Self);
   end;
+  { #442: a folder of its own comes with a selection of its own -- most often none, where the
+    folder left may have had one. After the folder change, as the Windows dialog reports them. }
+  SelectionChanged;
 end;
 
 procedure TTyFileDialogForm.FilterChange(Sender: TObject);
+var
+  from: TObject;
 begin
   FList.Mask := FFilter.Mask;
+  if FSettingFilter then Exit;   { Filter / FilterIndex set in code: not the user's pick }
+  { #442: the file type the user picked is FilterIndex at once -- the component's too, as
+    LCL's IntfFileTypeChanged has it before OnTypeChange. }
+  if FResultTarget <> nil then FResultTarget.FFilterIndex := FFilter.FilterIndex;
+  if Assigned(FOnTypeChange) then
+  begin
+    if FResultTarget <> nil then from := FResultTarget else from := Self;
+    FOnTypeChange(from);
+  end;
+end;
+
+procedure TTyFileDialogForm.ReadSelection(out AFocused: string; AItems: TStrings);
+var
+  i: Integer;
+begin
+  AFocused := '';
+  AItems.Clear;
+  if FList.MultiSelect then
+  begin
+    i := -1;
+    while FList.GetNextSelected(i) do
+      AItems.Add(FList.FileAt(i));
+    if (FList.ItemIndex >= 0) and FList.Selected[FList.ItemIndex] then
+      AFocused := FList.SelectedFile
+    else if AItems.Count > 0 then
+      AFocused := AItems[0];
+  end
+  else if FList.ItemIndex >= 0 then
+  begin
+    { Single selection: the selected item is the focused one (TTyCustomListView). }
+    AFocused := FList.SelectedFile;
+    AItems.Add(AFocused);
+  end;
+end;
+
+procedure TTyFileDialogForm.SelectionChanged;
+var
+  cur, key: string;
+  items: TStringList;
+  from: TObject;
+begin
+  items := TStringList.Create;
+  try
+    ReadSelection(cur, items);
+    { One user action can reach here once per row it changed -- a Shift+click, Select All --
+      and each time the list already holds the whole new selection. Reporting only what
+      differs from the last report makes it one event per change, and in order. }
+    key := cur + LineEnding + items.Text;
+    if key = FSelReported then Exit;
+    FSelReported := key;
+    FResultName := cur;
+    FFiles.Assign(items);
+  finally
+    items.Free;
+  end;
+  if FResultTarget <> nil then
+  begin
+    FResultTarget.FFileName := FResultName;
+    FResultTarget.FFiles.Assign(FFiles);
+  end;
+  if Assigned(FOnSelectionChange) then
+  begin
+    if FResultTarget <> nil then from := FResultTarget else from := Self;
+    FOnSelectionChange(from);
+  end;
+end;
+
+procedure TTyFileDialogForm.ListAddItem(Sender: TObject; const ABasePath: string;
+  const AEntry: TTyFsEntry; var ACanAdd: Boolean);
+var
+  from: TObject;
+begin
+  if not Assigned(FOnIncludeItem) then Exit;
+  if FResultTarget <> nil then from := FResultTarget else from := Self;
+  FOnIncludeItem(from, AEntry.FullPath, AEntry.IsDir, ACanAdd);
+end;
+
+procedure TTyFileDialogForm.SetOnIncludeItem(AValue: TTyFileDialogIncludeItemEvent);
+begin
+  FOnIncludeItem := AValue;
+  { The list asks nobody when nobody listens: the common case pays nothing per entry. }
+  if Assigned(AValue) then FList.OnAddItem := @ListAddItem else FList.OnAddItem := nil;
 end;
 
 procedure TTyFileDialogForm.ListSelectItem(Sender: TObject; AIndex: Integer;
   ASelected: Boolean);
 begin
+  { #442: a row left is a change of the selection too -- unless the list is moving to
+    another folder (it has the new one already, and ListDirectoryChange has not run yet):
+    that is reported after the folder change, the order the Windows dialog keeps. }
+  if FList.Directory = FFolderReported then
+    SelectionChanged;
   { The event now also reports the row the user just LEFT (ASelected = False). Naming a
     file the user is no longer on would overwrite the edit with the wrong name -- and in
     Save mode, with a name they had already typed over. }
@@ -1235,6 +1474,176 @@ begin
   Result := FLookIn;
 end;
 
+function TTyFileDialogForm.OkButton: TTyButton;
+begin
+  Result := FBtnOK;
+end;
+
+function TTyFileDialogForm.FileTypeLabel: TTyLabel;
+begin
+  Result := FLblFilter;
+end;
+
+function TTyFileDialogForm.FilterBox: TTyFilterComboBox;
+begin
+  Result := FFilter;
+end;
+
+{ ---------------------------------------------------------------------------
+  #442: the button and label captions, and the program's own control
+  --------------------------------------------------------------------------- }
+
+procedure TTyFileDialogForm.SetOkButtonLabel(const AValue: string);
+begin
+  FOkButtonLabel := AValue;
+  if FBtnOK = nil then Exit;
+  if AValue <> '' then
+    FBtnOK.Caption := AValue
+  else if FSaveMode then
+    FBtnOK.Caption := rsFdBtnSave
+  else
+    FBtnOK.Caption := rsFdBtnOpen;
+  LayoutButtonBar;   { a longer caption makes a wider button, and the strip re-places them }
+end;
+
+procedure TTyFileDialogForm.SetFileNameLabel(const AValue: string);
+begin
+  FFileNameLabel := AValue;
+  if AValue <> '' then FLblName.Caption := AValue else FLblName.Caption := rsFdFileNameLbl;
+  LayoutContent;   { the label is as wide as its caption, and the name box starts after it }
+end;
+
+procedure TTyFileDialogForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FExtraControl) then
+  begin
+    { Freed while it was here: nothing left to give back. }
+    FExtraControl := nil;
+    FExtraThemed := nil;
+    FExtraControllers := nil;
+  end;
+end;
+
+procedure TTyFileDialogForm.SetExtraControl(AValue: TControl);
+begin
+  if AValue = FExtraControl then Exit;
+  DetachExtraControl;
+  FExtraControl := AValue;
+  AttachExtraControl;
+  ExtraRowChanged;
+end;
+
+procedure TTyFileDialogForm.AttachExtraControl;
+
+  procedure Note(AControl: TControl);
+  var
+    i, n: Integer;
+  begin
+    if (AControl is TTyCustomControl) or (AControl is TTyGraphicControl) then
+    begin
+      n := Length(FExtraThemed);
+      SetLength(FExtraThemed, n + 1);
+      SetLength(FExtraControllers, n + 1);
+      FExtraThemed[n] := AControl;
+      if AControl is TTyCustomControl then
+        FExtraControllers[n] := TTyCustomControl(AControl).Controller
+      else
+        FExtraControllers[n] := TTyGraphicControl(AControl).Controller;
+    end;
+    if AControl is TWinControl then
+      for i := 0 to TWinControl(AControl).ControlCount - 1 do
+        Note(TWinControl(AControl).Controls[i]);
+  end;
+
+begin
+  if FExtraControl = nil then Exit;
+  FExtraParent := FExtraControl.Parent;
+  FExtraBounds := FExtraControl.BoundsRect;
+  FExtraAlign := FExtraControl.Align;
+  FExtraAnchors := FExtraControl.Anchors;
+  FExtraVisible := FExtraControl.Visible;
+  { The dialog themes everything in it when it is shown (TTyDialog.ApplyOwnerController), and a
+    control lent to it must not come back with another controller than it left with. }
+  FExtraThemed := nil;
+  FExtraControllers := nil;
+  Note(FExtraControl);
+  FExtraControl.FreeNotification(Self);
+  FExtraControl.Align := alNone;
+  FExtraControl.Anchors := [akLeft, akTop];
+  FExtraControl.Parent := Self;
+  FExtraControl.Visible := True;
+end;
+
+procedure TTyFileDialogForm.DetachExtraControl;
+
+  procedure Restore(AControl: TControl);
+  var
+    i: Integer;
+  begin
+    for i := 0 to High(FExtraThemed) do
+      if FExtraThemed[i] = AControl then
+      begin
+        if AControl is TTyCustomControl then
+          TTyCustomControl(AControl).Controller := FExtraControllers[i]
+        else if AControl is TTyGraphicControl then
+          TTyGraphicControl(AControl).Controller := FExtraControllers[i];
+        Break;
+      end;
+    if AControl is TWinControl then
+      for i := 0 to TWinControl(AControl).ControlCount - 1 do
+        Restore(TWinControl(AControl).Controls[i]);
+  end;
+
+begin
+  if FExtraControl = nil then Exit;
+  { Walked afresh, not from the list: a control that was freed while it was here is no longer
+    in the tree, and only controls that are get their controller back. }
+  Restore(FExtraControl);
+  FExtraControl.RemoveFreeNotification(Self);
+  FExtraControl.Visible := FExtraVisible;
+  FExtraControl.Parent := FExtraParent;
+  FExtraControl.Align := FExtraAlign;
+  FExtraControl.Anchors := FExtraAnchors;
+  FExtraControl.BoundsRect := FExtraBounds;
+  FExtraControl := nil;
+  FExtraThemed := nil;
+  FExtraControllers := nil;
+end;
+
+function TTyFileDialogForm.ExtraRowHeight: Integer;
+begin
+  if (FExtraControl <> nil) and FExtraControl.Visible then
+    Result := FExtraControl.Height
+  else
+    Result := 0;
+end;
+
+procedure TTyFileDialogForm.LayoutExtraRow(const ARow: TRect; AFieldH: Integer);
+begin
+  if (FExtraControl <> nil) and FExtraControl.Visible then
+    FExtraControl.SetBounds(ARow.Left, ARow.Top, ARow.Right - ARow.Left, ARow.Bottom - ARow.Top);
+end;
+
+procedure TTyFileDialogForm.ExtraRowChanged;
+var
+  want, delta, h: Integer;
+begin
+  want := ExtraRowHeight;
+  if want > 0 then want := want + Px(Gap);   { the row, and the gap above it }
+  delta := want - FExtraRowReserved;
+  if delta <> 0 then
+  begin
+    FExtraRowReserved := want;
+    { The height asked for is taken before the floor moves: a floor raised past the window
+      can lift the window by itself, and the window would then grow twice. }
+    h := ClientHeight + delta;
+    Constraints.MinHeight := Constraints.MinHeight + delta;
+    ClientHeight := h;
+  end;
+  LayoutContent;
+end;
+
 { ---------------------------------------------------------------------------
   Layout
   --------------------------------------------------------------------------- }
@@ -1254,7 +1663,7 @@ var
   cr: TRect;
   pad, x0, w, y, lookInX: Integer;
   yRow, nameX, filterX, filterLblX, nameW, midTop, midH: Integer;
-  fieldH, navX: Integer;
+  fieldH, navX, extraH: Integer;
   viewW2, nameLblW, filterLblW, i: Integer;
 begin
   if (FList = nil) or (FMidPanel = nil) then Exit;   { called during construction, before children exist }
@@ -1289,7 +1698,12 @@ begin
     the file-type combo is a fixed-width field to its RIGHT. Collapsing what used to be two
     stacked rows hands the freed vertical space to the list. The right cluster
     ([File type:][combo]) is anchored to the right edge; the name edit stretches to meet it. }
-  yRow := cr.Bottom - pad - fieldH;
+  { #442: under it, the row for what the program adds -- when there is something to show. }
+  extraH := ExtraRowHeight;
+  if extraH > 0 then
+    yRow := cr.Bottom - pad - extraH - Px(Gap) - fieldH
+  else
+    yRow := cr.Bottom - pad - fieldH;
   filterX := (cr.Right - pad) - Px(FilterW);
   FFilter.SetBounds(filterX, yRow, Px(FilterW), fieldH);
   nameLblW := WidthToShow(FLblName, LblW);
@@ -1309,6 +1723,10 @@ begin
   midH := (yRow - Px(Gap)) - midTop;
   if midH < Px(60) then midH := Px(60);
   FMidPanel.SetBounds(x0, midTop, w, midH);
+
+  if extraH > 0 then
+    LayoutExtraRow(Rect(x0, yRow + fieldH + Px(Gap), cr.Right - pad,
+      yRow + fieldH + Px(Gap) + extraH), fieldH);
 end;
 
 { ---------------------------------------------------------------------------
@@ -1323,7 +1741,10 @@ function BuildFileDialogFor(ASaveMode, APreviewMode: Boolean; const ATitle: stri
 var
   btn: TTyButton;
 begin
-  Result := TTyFileDialogForm.CreateNew(Application);
+  if ADialog <> nil then
+    Result := ADialog.FormClass.CreateNew(Application)   { #443: a descendant's own form }
+  else
+    Result := TTyFileDialogForm.CreateNew(Application);
   Result.SaveMode := ASaveMode;         { OK caption + save-name validation }
   Result.PreviewMode := APreviewMode;   { builds the preview pane }
   if ADialog <> nil then
@@ -1343,10 +1764,16 @@ begin
     Result.Caption := rsFdOpenTitle;
   { OK/Cancel on the bottom button bar (OK caption differs by mode). }
   if ASaveMode then
-    Result.AddButton(rsFdBtnSave, mrOK, True, False)
+    Result.FBtnOK := Result.AddButton(rsFdBtnSave, mrOK, True, False)
   else
-    Result.AddButton(rsFdBtnOpen, mrOK, True, False);
+    Result.FBtnOK := Result.AddButton(rsFdBtnOpen, mrOK, True, False);
   Result.AddButton(rsMsgBtnCancel, mrCancel, False, True);
+  { #442: the program's own captions, before the window is sized to the strip. }
+  if ADialog <> nil then
+  begin
+    if ADialog.FOkButtonLabel <> '' then Result.OkButtonLabel := ADialog.FOkButtonLabel;
+    if ADialog.FFileNameLabel <> '' then Result.FileNameLabel := ADialog.FFileNameLabel;
+  end;
   { New Folder: an mrNone action button (does NOT close the dialog) available in EVERY mode
     now (Open + Save), matching Windows. Added after OK/Cancel so it sits leftmost in the
     right-aligned cluster, clear of the primary buttons. Starts disabled; ListDirectoryChange
@@ -1361,10 +1788,12 @@ begin
     that so the list is not squeezed to share the width with the preview. }
   { #246: 460 rather than 420 high -- the places pane then shows the common folders, a few
     pinned and recent ones and the first drives without scrolling. }
+  { #443: plus the extra row a descendant form keeps from the start (ExtraRowChanged): the
+    window is sized here, after it, and would otherwise lose it to the list. }
   if APreviewMode then
-    Result.AutoSizeToContent(Result.Px(920 + 220 + 8), Result.Px(460))
+    Result.AutoSizeToContent(Result.Px(920 + 220 + 8), Result.Px(460) + Result.FExtraRowReserved)
   else
-    Result.AutoSizeToContent(Result.Px(920), Result.Px(460));
+    Result.AutoSizeToContent(Result.Px(920), Result.Px(460) + Result.FExtraRowReserved);
   Result.LayoutContent;
   Result.RefreshPlaces;
 end;
@@ -1448,13 +1877,30 @@ begin
   FLeftPane := fdpPlaces;
   FPinnedFolders := TStringList.Create;
   FShowRecentFolders := True;
+  FSavedFiles := TStringList.Create;
 end;
 
 destructor TTyCustomFileDialog.Destroy;
 begin
+  FSavedFiles.Free;
   FPinnedFolders.Free;
   FFiles.Free;
   inherited Destroy;
+end;
+
+procedure TTyCustomFileDialog.SetExtraControl(AValue: TControl);
+begin
+  if AValue = FExtraControl then Exit;
+  if FExtraControl <> nil then FExtraControl.RemoveFreeNotification(Self);
+  FExtraControl := AValue;
+  if FExtraControl <> nil then FExtraControl.FreeNotification(Self);
+end;
+
+procedure TTyCustomFileDialog.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FExtraControl) then
+    FExtraControl := nil;
 end;
 
 procedure TTyCustomFileDialog.SetPinnedFolders(AValue: TStrings);
@@ -1486,8 +1932,17 @@ function TTyCustomFileDialog.BuildForm: TTyFileDialogForm;
 var
   btn: TTyButton;
 begin
+  { #442: what a Cancel puts back -- the form writes the live selection and file type here. }
+  FSaved := True;
+  FSavedFileName := FFileName;
+  FSavedFiles.Assign(FFiles);
+  FSavedFilterIndex := FFilterIndex;
   Result := BuildFileDialogFor(SaveMode, PreviewMode, FTitle, Self);
   Result.OnFolderChange := @FormFolderChange;   { #335: before the first folder is shown }
+  { #442: before the first folder is listed, too. }
+  Result.OnSelectionChange := FOnSelectionChange;
+  Result.OnTypeChange := FOnTypeChange;
+  Result.OnIncludeItem := FOnIncludeItem;
   Result.InitialDir := FInitialDir;
   if FFilter <> '' then Result.Filter := FFilter else Result.Filter := DefaultFilter;
   Result.FilterIndex := FFilterIndex;
@@ -1502,7 +1957,20 @@ begin
     btn.OnClick := @FormHelpClick;
   end;
   Result.ResultTarget := Self;   { #179: the form hands the choice over before OnCanClose }
+  { #442: lent to the form, which gives it back when it is freed. }
+  if FExtraControl <> nil then Result.ExtraControl := FExtraControl;
+  FormBuilt(Result);
   TyForwardDialogEvents(Self, Result, FOnShow, FOnClose, FOnCanClose);
+end;
+
+function TTyCustomFileDialog.FormClass: TTyFileDialogFormClass;
+begin
+  Result := TTyFileDialogForm;
+end;
+
+procedure TTyCustomFileDialog.FormBuilt(AForm: TTyFileDialogForm);
+begin
+  { nothing of its own }
 end;
 
 procedure TTyCustomFileDialog.FormHelpClick(Sender: TObject);
@@ -1524,6 +1992,18 @@ begin
   { LCL's TOpenDialog.DoExecute, after the widgetset has run. ofExtensionDifferent is an
     output: cleared first, set again only by this run. }
   Exclude(FOptions, ofExtensionDifferent);
+  { #442: the form wrote the live selection and file type into FileName, Files and
+    FilterIndex while it was open; a Cancel takes back what it wrote. }
+  if FSaved then
+  begin
+    FSaved := False;
+    if not AOK then
+    begin
+      FFileName := FSavedFileName;
+      FFiles.Assign(FSavedFiles);
+      FFilterIndex := FSavedFilterIndex;
+    end;
+  end;
   if not AOK then Exit;
   FFileName := AFileName;
   if AFiles <> nil then FFiles.Assign(AFiles) else FFiles.Clear;

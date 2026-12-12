@@ -28,38 +28,42 @@ uses
   tyControls.CircularProgress, tyControls.ColorBox, tyControls.ColorButton,
   tyControls.ColorComboBox, tyControls.ColorGrid, tyControls.ColorListBox, tyControls.ColorPalette,
   tyControls.ColorToolButton, tyControls.ComboBox, tyControls.ComboBoxEx, tyControls.ComboEdit,
-  tyControls.ControlBar, tyControls.Controller, tyControls.CoolBar, tyControls.CurrencyEdit,
-  tyControls.DB.Choices, tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid,
-  tyControls.DB.Image, tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DateTimePicker,
-  tyControls.Dial, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
-  tyControls.Dialogs.Progress, tyControls.DirectoryEdit, tyControls.Divider,
-  tyControls.DropButtons, tyControls.Edit, tyControls.EditButton, tyControls.Empty,
-  tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox, tyControls.FloatSpinEdit,
-  tyControls.FontComboBox, tyControls.FontListBox, tyControls.FontSizeComboBox, tyControls.Form,
-  tyControls.FormSurface, tyControls.Gauge, tyControls.GearActivityIndicator, tyControls.GearDial,
-  tyControls.GlowLabel, tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid,
-  tyControls.GridPanel, tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl,
-  tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
+  tyControls.ControlBar, tyControls.ControlList, tyControls.Controller, tyControls.CoolBar,
+  tyControls.CurrencyEdit, tyControls.DB.Choices, tyControls.DB.CtrlGrid, tyControls.DB.DateTime,
+  tyControls.DB.Edits, tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.Lists,
+  tyControls.DB.Navigator, tyControls.DB.RichEdit, tyControls.DateTimePicker, tyControls.Dial,
+  tyControls.Dialogs, tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser,
+  tyControls.Dialogs.Progress, tyControls.Dialogs.TaskDialog, tyControls.DirectoryEdit,
+  tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.EditButton,
+  tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox,
+  tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox, tyControls.FontListBox,
+  tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
+  tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
+  tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
+  tyControls.GroupBox, tyControls.HSColorPicker, tyControls.HeaderControl, tyControls.Hint,
+  tyControls.HotKey, tyControls.HtmlLabel, tyControls.IconFont, tyControls.Icons.Lucide,
   tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
   tyControls.LabeledEdit, tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox,
   tyControls.ListGroupPanel, tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MultiTrackBar,
-  tyControls.NativeStyler, tyControls.Notification, tyControls.NumericEdit,
-  tyControls.OfficeComboBox, tyControls.OfficeListBox, tyControls.PageControl,
-  tyControls.Pagination, tyControls.PaintPanel, tyControls.Panel, tyControls.Popover,
-  tyControls.PreviewBox, tyControls.ProgressBar, tyControls.PropertyGrid, tyControls.RadioGroup,
-  tyControls.Rating, tyControls.RelativePanel, tyControls.Ribbon, tyControls.RibbonAppMenu,
+  tyControls.NativeStyler, tyControls.NavigationView, tyControls.Notification,
+  tyControls.NumericEdit, tyControls.OfficeComboBox, tyControls.OfficeListBox,
+  tyControls.PageControl, tyControls.PageScroller, tyControls.Pagination, tyControls.PaintPanel,
+  tyControls.Panel, tyControls.Popover, tyControls.PreviewBox, tyControls.Print.Dialogs,
+  tyControls.ProgressBar, tyControls.PropertyGrid, tyControls.RadioGroup, tyControls.Rating,
+  tyControls.RelativePanel, tyControls.Ribbon, tyControls.RibbonAppMenu,
   tyControls.RibbonBackstage, tyControls.RibbonGallery, tyControls.RibbonQuickAccess,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.ScrollBar, tyControls.ScrollBox,
-  tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.Segmented, tyControls.ShadowLabel,
-  tyControls.Shape, tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView,
-  tyControls.SizeBox, tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter,
-  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
-  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
-  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
-  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
-  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
-  tyControls.ValueListEditor;
+  tyControls.ScrollContent, tyControls.ScrollPanel, tyControls.SearchBox, tyControls.Segmented,
+  tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellChangeNotifier,
+  tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox,
+  tyControls.Sparkline, tyControls.SpinEdit, tyControls.SplitView, tyControls.Splitter,
+  tyControls.StackPanel, tyControls.StarShape, tyControls.StatusBar, tyControls.Steps,
+  tyControls.TabSet, tyControls.TabSheet, tyControls.Tag, tyControls.Terminal,
+  tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel,
+  tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer,
+  tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit,
+  tyControls.UpDown, tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -119,6 +123,7 @@ type
     property Controller;
     property MinBodyHeight;
     property OnLayoutChanged;
+    property Images;
   end;
 
   TGenActivityBar = class(TTyCustomActivityBar)
@@ -211,6 +216,10 @@ type
     property Active;
     property Thickness;
     property Sweep;
+    property IndicatorType;
+    property IndicatorSize;
+    property FrameDelay;
+    property IndicatorColor;
     property Align;
     property Anchors;
   end;
@@ -286,6 +295,10 @@ type
     property Align;
     property Anchors;
     property Images;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenAdvancedListBox = class(TTyCustomAdvancedListBox)
@@ -564,6 +577,10 @@ type
     property Description;
     property Icon;
     property HideInterval;
+    property Delay;
+    property Images;
+    property ImageName;
+    property ImageIndex;
     property Controller;
   end;
 
@@ -727,6 +744,9 @@ type
     property Caption;
     property Align;
     property Anchors;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
   end;
 
   TGenButtonGroup = class(TTyCustomButtonGroup)
@@ -782,9 +802,20 @@ type
     property StyleOverride;
     property Controller;
     property Items;
+    property Buttons;
+    property Images;
+    property ButtonOptions;
+    property ButtonWidth;
+    property ButtonHeight;
     property MultiSelect;
     property ItemIndex;
     property OnSelectionChange;
+    property OnButtonClicked;
+    property OnHotButton;
+    property OnReorderButton;
+    property OnDrawButton;
+    property OnBeforeDrawButton;
+    property OnAfterDrawButton;
     property Align;
     property Anchors;
   end;
@@ -1059,6 +1090,22 @@ type
     property OnViewChange;
     property Align;
     property Anchors;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property SelectionMode;
+    property MaxSelectRange;
+    property OnSelectionChange;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenCard = class(TTyCustomCard)
@@ -1346,6 +1393,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenCheckComboBox = class(TTyCustomCheckComboBox)
@@ -1409,6 +1457,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -1494,6 +1543,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property OnItemChange;
     property OnItemClick;
   end;
@@ -1550,6 +1600,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -1559,11 +1610,17 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property AllowGrayed;
+    property HeaderColor;
+    property HeaderBackgroundColor;
     property OnClickCheck;
   end;
 
@@ -1680,6 +1737,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -1905,6 +1963,10 @@ type
     property Columns;
     property Items;
     property Selected;
+    property ForegroundIndex;
+    property BackgroundIndex;
+    property ForegroundEnabled;
+    property BackgroundEnabled;
     property OnChange;
     property Align;
     property Anchors;
@@ -2136,6 +2198,8 @@ type
     property Palette;
     property OnApplyColor;
     property OnChange;
+    property Marked;
+    property Indeterminate;
   end;
 
   TGenComboBox = class(TTyCustomComboBox)
@@ -2202,6 +2266,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -2277,6 +2345,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -2430,6 +2502,116 @@ type
     property RowSize;
     property GripperWidth;
     property BandSpacing;
+    property AutoDrag;
+    property RowSnap;
+    property BandGrippers;
+    property OnBeginBandMove;
+    property OnBandMove;
+    property OnEndBandMove;
+    property OnBandDrag;
+  end;
+
+  TGenControlList = class(TTyCustomControlList)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ParentFont;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property ItemCount;
+    property ItemIndex;
+    property ItemHeight;
+    property ItemWidth;
+    property ItemMargins;
+    property ColumnLayout;
+    property ItemColor;
+    property ItemSelectionOptions;
+    property MarkDisabledItem;
+    property MultiSelect;
+    property SmoothMouseWheelScrolling;
+    property OnChange;
+    property OnItemClick;
+    property OnItemDblClick;
+    property OnBeforeDrawItem;
+    property OnAfterDrawItem;
+    property OnBeforeDrawItems;
+    property OnAfterDrawItems;
+    property OnEnableItem;
+    property OnEnableControl;
+    property OnShowControl;
+    property OnGetItemHint;
+    property OnClick;
+    property OnDblClick;
+    property OnContextPopup;
+    property OnDragDrop;
+    property OnDragOver;
+    property OnEndDrag;
+    property OnStartDrag;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyPress;
+    property OnKeyUp;
+    property OnUTF8KeyPress;
+    property OnMouseDown;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseMove;
+    property OnMouseUp;
+    property OnMouseWheel;
+    property OnMouseWheelDown;
+    property OnMouseWheelUp;
+    property OnResize;
+    property OnShowHint;
+  end;
+
+  TGenControlListButton = class(TTyCustomControlListButton)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Caption;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ParentFont;
+    property Hint;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property Cursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property Style;
+    property Layout;
+    property Spacing;
+    property OnClick;
+    property OnMouseDown;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseMove;
+    property OnMouseUp;
   end;
 
   TGenCoolBar = class(TTyCustomCoolBar)
@@ -2509,6 +2691,9 @@ type
     property Vertical;
     property OnChange;
     property Bands;
+    property Images;
+    property FixedOrder;
+    property OnChevronClick;
   end;
 
   TGenCurrencyEdit = class(TTyCustomCurrencyEdit)
@@ -2581,6 +2766,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
   TGenDBCalendar = class(TTyCustomDBCalendar)
@@ -2654,6 +2846,19 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
   TGenDBCheckBox = class(TTyCustomDBCheckBox)
@@ -2716,6 +2921,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -2798,6 +3004,56 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
+  end;
+
+  TGenDBCtrlGrid = class(TTyCustomDBCtrlGrid)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property DataSource;
+    property RowCount;
+    property ColCount;
+    property Orientation;
+    property PanelWidth;
+    property PanelHeight;
+    property PanelBorder;
+    property AllowInsert;
+    property AllowDelete;
+    property SelectedColor;
+    property Enabled;
+    property Font;
+    property ParentFont;
+    property ParentShowHint;
+    property ShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property Visible;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property OnClick;
+    property OnDblClick;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnMouseDown;
+    property OnMouseMove;
+    property OnMouseUp;
+    property OnMouseWheel;
+    property OnMouseWheelDown;
+    property OnMouseWheelUp;
+    property OnPaintPanel;
+    property OnResize;
   end;
 
   TGenDBCurrencyEdit = class(TTyCustomDBCurrencyEdit)
@@ -2870,6 +3126,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -2951,6 +3214,11 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDBEdit = class(TTyCustomDBEdit)
@@ -3092,6 +3360,12 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -3186,6 +3460,7 @@ type
     property OnTitleClick;
     property OnUserCheckboxState;
     property ShowRowNumbers;
+    property ShowFocusCell;
   end;
 
   TGenDBImage = class(TTyCustomDBImage)
@@ -3195,6 +3470,8 @@ type
     property Visible;
     property Font;
     property ShowHint;
+    property TabOrder;
+    property TabStop;
     property OnClick;
     property OnDblClick;
     property OnMouseDown;
@@ -3226,6 +3503,12 @@ type
     property ParentShowHint;
     property Action;
     property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
     property StyleClass;
     property StyleOverride;
     property Controller;
@@ -3308,6 +3591,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -3317,8 +3601,12 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property DataField;
@@ -3410,6 +3698,8 @@ type
     property EmptyValue;
     property DisplayEmpty;
     property ScrollListDataset;
+    property DropDownAlign;
+    property ShowColumnHeaders;
   end;
 
   TGenDBLookupListBox = class(TTyCustomDBLookupListBox)
@@ -3487,6 +3777,7 @@ type
     property DisplayEmpty;
     property ReadOnly;
     property ScrollListDataset;
+    property ShowColumnHeaders;
   end;
 
   TGenDBMaskEdit = class(TTyCustomDBMaskEdit)
@@ -3686,6 +3977,9 @@ type
     property ShowButtonHints;
     property VisibleButtons;
     property Images;
+    property RepeatButtons;
+    property RepeatDelay;
+    property RepeatInterval;
   end;
 
   TGenDBNumericEdit = class(TTyCustomDBNumericEdit)
@@ -3756,6 +4050,13 @@ type
     property UseThousands;
     property MinValue;
     property MaxValue;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -3830,6 +4131,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -3899,6 +4201,98 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property DataField;
+    property DataSource;
+  end;
+
+  TGenDBRichEdit = class(TTyCustomDBRichEdit)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property Action;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property WrapMode;
+    property Zoom;
+    property ReadOnly;
+    property DragDropEditing;
+    property AcceptDrops;
+    property WantTabs;
+    property TextEncoding;
+    property TextCodePage;
+    property ScrollBarAutoHide;
+    property CaretWhenReadOnly;
+    property FocusOnClick;
+    property AllowSelection;
+    property ScrollBars;
+    property AutoHeight;
+    property PlainText;
+    property ColorMode;
+    property PaperColor;
+    property OnChange;
+    property OnSelectionChange;
+    property OnModifiedChange;
+    property OnZoomChange;
+    property OnEditRefused;
+    property OnLinkClick;
+    property FollowBookmarkLinks;
+    property OnFollowLink;
+    property OnObjectClick;
+    property OnObjectDblClick;
+    property OnObjectResize;
+    property OnDropFiles;
+    property OnLoadProgress;
+    property OnSaveProgress;
+    property OnFindProgress;
+    property OnFindDone;
+    property OnReplaceDone;
+    property OnFallbackFont;
+    property OnContentSizeChange;
+    property OnClick;
+    property OnDblClick;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property OnShowHint;
+    property OnPaint;
+    property OnEditingDone;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property AutoDisplay;
     property DataField;
     property DataSource;
   end;
@@ -4031,6 +4425,8 @@ type
     property OnValueChange;
     property Align;
     property Anchors;
+    property LargeStep;
+    property Wrap;
     property DataField;
     property DataSource;
   end;
@@ -4084,6 +4480,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
     property DataField;
     property DataSource;
   end;
@@ -4145,6 +4543,9 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -4227,6 +4628,11 @@ type
     property OnCheckBoxChange;
     property Align;
     property Anchors;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TGenDial = class(TTyCustomDial)
@@ -4748,14 +5154,17 @@ type
     property ButtonOnlyWhenFocused;
     property ButtonWidth;
     property DirectInput;
+    property DropDownMenu;
     property Flat;
     property FocusOnButtonClick;
     property Images;
     property ImageName;
     property ImageIndex;
     property Layout;
+    property SecondButton;
     property Spacing;
     property OnButtonClick;
+    property OnSecondButtonClick;
   end;
 
   TGenEmpty = class(TTyCustomEmpty)
@@ -4892,6 +5301,10 @@ type
     property OnExpand;
     property OnCollapse;
     property ActionsVisibility;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property ChevronAlignment;
   end;
 
   TGenExPanelActions = class(TTyCustomExPanelActions)
@@ -5068,6 +5481,7 @@ type
     property ItemHeight;
     property ItemWidth;
     property TextHint;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -5153,6 +5567,77 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
+  end;
+
+  TGenFlowPanel = class(TTyCustomFlowPanel)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Caption;
+    property Alignment;
+    property VerticalAlignment;
+    property WordWrap;
+    property ShowAccelChar;
+    property Align;
+    property Anchors;
+    property ControlList;
+    property FlowStyle;
+    property AutoWrap;
+    property FlowLayout;
+    property Spacing;
   end;
 
   TGenFontComboBox = class(TTyCustomFontComboBox)
@@ -5229,6 +5714,10 @@ type
     property Align;
     property Anchors;
     property FixedPitchOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenFontListBox = class(TTyCustomFontListBox)
@@ -5372,6 +5861,10 @@ type
     property OnGetItems;
     property Align;
     property Anchors;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenFormSurface = class(TTyCustomFormSurface)
@@ -5723,6 +6216,19 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
+    property Kind;
+    property DefaultCaption;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -5802,6 +6308,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -5897,6 +6411,9 @@ type
     property MaxThumbs;
     property OnThumbRemoving;
     property OnEditStopColor;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenGridCell = class(TTyCustomGridCell)
@@ -5953,6 +6470,8 @@ type
     property Controller;
     property Col;
     property Row;
+    property ColSpan;
+    property RowSpan;
     property Padding;
     property Align;
     property Anchors;
@@ -6217,6 +6736,16 @@ type
     property OnSectionClick;
     property OnSectionResize;
     property OnSectionTrack;
+    property Sections;
+    property Images;
+    property ImagesWidth;
+    property CheckBoxes;
+    property DragReorder;
+    property OnSectionCheck;
+    property OnSectionDrag;
+    property OnSectionEndDrag;
+    property OnDrawSection;
+    property OnCustomDrawSection;
     property Align;
     property Anchors;
   end;
@@ -6226,6 +6755,64 @@ type
     property Version;
     property Active;
     property Controller;
+  end;
+
+  TGenHotKey = class(TTyCustomHotKey)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property ReadOnly;
+    property Alignment;
+    property Align;
+    property Anchors;
+    property HotKey;
+    property InvalidKeys;
+    property Modifiers;
+    property OnChange;
   end;
 
   TGenHtmlLabel = class(TTyCustomHtmlLabel)
@@ -6362,7 +6949,11 @@ type
     property ImageName;
     property ImageIndex;
     property ImageWidth;
+    property Animate;
+    property AnimationLoopCount;
+    property AnimationSpeed;
     property OnPictureChanged;
+    property OnAnimationEnd;
     property Align;
     property Anchors;
   end;
@@ -6561,6 +7152,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
   end;
 
   TGenLabeledEdit = class(TTyCustomLabeledEdit)
@@ -6709,6 +7302,14 @@ type
     property OnContextPopup;
     property OnResize;
     property OnChangeBounds;
+    property TabStop;
+    property TabOrder;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
     property AutoSize;
     property DragMode;
     property DragKind;
@@ -6791,6 +7392,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -6800,8 +7402,15 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
+    property OnData;
+    property OnDataObject;
+    property OnDataFind;
     property Align;
     property Anchors;
   end;
@@ -6869,6 +7478,21 @@ type
     property OnGroupToggle;
     property OnItemClick;
     property OnItemDblClick;
+    property ItemWidth;
+    property ShowCaptions;
+    property AllowReorder;
+    property ReadOnly;
+    property ShowScrollBar;
+    property ScrollBarAutoHide;
+    property OnReorderItem;
+    property OnReorderGroup;
+    property OnEditing;
+    property OnEdited;
+    property OnDrawItem;
+    property OnBeforeDrawItem;
+    property OnAfterDrawItem;
+    property OnDrawItemIcon;
+    property OnDrawItemText;
     property Align;
     property Anchors;
   end;
@@ -6963,6 +7587,23 @@ type
     property OnEdited;
     property OnGetItemGroup;
     property OnGroupCollapsed;
+    property OwnerDraw;
+    property OnDrawItem;
+    property OnCustomDraw;
+    property OnCustomDrawItem;
+    property OnCustomDrawSubItem;
+    property OnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem;
+    property StateImages;
+    property OnGetItemStateIndex;
+    property OnGetItemOverlayIndex;
+    property OnGetItemIndent;
+    property HideSelection;
+    property TileSubLineCount;
+    property GroupHeaderImages;
+    property OnInfoTip;
+    property OnColumnRightClick;
     property Align;
     property Anchors;
   end;
@@ -6987,6 +7628,9 @@ type
     property Version;
     property GlyphColor;
     property License;
+    property DisabledGrayscale;
+    property DisabledOpacity;
+    property DisabledSuffix;
   end;
 
   TGenMRUComboBox = class(TTyCustomMRUComboBox)
@@ -7053,6 +7697,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -7261,6 +7909,7 @@ type
     property AutoSizeWidth;
     property Align;
     property Anchors;
+    property AutoHotkeys;
   end;
 
   TGenMenuButton = class(TTyCustomMenuButton)
@@ -7340,6 +7989,7 @@ type
     property Msg;
     property DlgType;
     property Buttons;
+    property DefaultButton;
     property OnShow;
     property OnClose;
     property OnCanClose;
@@ -7481,6 +8131,9 @@ type
     property MinThumbs;
     property MaxThumbs;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenNativeStyler = class(TTyCustomNativeStyler)
@@ -7492,6 +8145,81 @@ type
     property ApplyFontName;
     property ApplyFontSize;
     property OnStyleControl;
+  end;
+
+  TGenNavigationView = class(TTyCustomNavigationView)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property BiDiMode;
+    property ParentBiDiMode;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Items;
+    property Images;
+    property ItemIndex;
+    property Mode;
+    property CollapsedMode;
+    property ExpandedWidth;
+    property CompactWidth;
+    property NarrowWidth;
+    property ItemHeight;
+    property ItemSpacing;
+    property ShowMenuButton;
+    property SelectionStyle;
+    property ItemsDraggable;
+    property FollowPane;
+    property MouseWheelScroll;
+    property OnChange;
+    property OnChanging;
+    property OnMenuButtonClick;
+    property OnReorder;
+    property OnDrawItem;
+    property OnDrawItemContent;
+    property Align;
+    property Anchors;
   end;
 
   TGenNotification = class(TTyCustomNotification)
@@ -7580,6 +8308,13 @@ type
     property UseThousands;
     property MinValue;
     property MaxValue;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
   end;
 
   TGenOfficeComboBox = class(TTyCustomOfficeComboBox)
@@ -7652,6 +8387,10 @@ type
     property OnGetItems;
     property Align;
     property Anchors;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   TGenOfficeListBox = class(TTyCustomOfficeListBox)
@@ -7793,6 +8532,15 @@ type
     property TabPosition;
     property MultiLine;
     property RaggedRight;
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    property OnDrawTab;
+    property OnDrawTabContent;
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     property DockSite;
     property UseDockManager;
     property OnDockDrop;
@@ -7802,6 +8550,77 @@ type
     property OnGetDockCaption;
     property OnStartDock;
     property OnEndDock;
+  end;
+
+  TGenPageScroller = class(TTyCustomPageScroller)
+  published
+    property Version;
+    property Align;
+    property Anchors;
+    property BorderSpacing;
+    property Constraints;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property ParentShowHint;
+    property PopupMenu;
+    property TabOrder;
+    property TabStop;
+    property DragCursor;
+    property DragKind;
+    property DragMode;
+    property OnClick;
+    property OnDblClick;
+    property OnContextPopup;
+    property OnDragDrop;
+    property OnDragOver;
+    property OnEndDrag;
+    property OnStartDrag;
+    property OnEnter;
+    property OnExit;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnResize;
+    property OnPaint;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Control;
+    property Orientation;
+    property AutoScroll;
+    property DragScroll;
+    property ButtonSize;
+    property Margin;
+    property Position;
+    property OnScroll;
+  end;
+
+  TGenPageSetupDialog = class(TTyCustomPageSetupDialog)
+  published
+    property Version;
+    property Title;
+    property MarginLeft;
+    property MarginTop;
+    property MarginRight;
+    property MarginBottom;
+    property MinMarginLeft;
+    property MinMarginTop;
+    property MinMarginRight;
+    property MinMarginBottom;
+    property Options;
+    property PageWidth;
+    property PageHeight;
+    property Units;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
+    property OnHelpClicked;
+    property OnDrawPage;
   end;
 
   TGenPagination = class(TTyCustomPagination)
@@ -8097,6 +8916,35 @@ type
     property Anchors;
   end;
 
+  TGenPrintDialog = class(TTyCustomPrintDialog)
+  published
+    property Version;
+    property Title;
+    property Collate;
+    property Copies;
+    property FromPage;
+    property MinPage;
+    property MaxPage;
+    property Options;
+    property PrintToFile;
+    property PrintRange;
+    property ToPage;
+    property FileName;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
+    property OnHelpClicked;
+  end;
+
+  TGenPrinterSetupDialog = class(TTyCustomPrinterSetupDialog)
+  published
+    property Version;
+    property Title;
+    property OnShow;
+    property OnClose;
+    property OnCanClose;
+  end;
+
   TGenProgressBar = class(TTyCustomProgressBar)
   published
     property Version;
@@ -8146,6 +8994,9 @@ type
     property BarShowText;
     property BarTextFormat;
     property AnimationsEnabled;
+    property Style;
+    property MarqueeInterval;
+    property State;
     property OnChange;
     property Align;
     property Anchors;
@@ -8304,6 +9155,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenRadioGroup = class(TTyCustomRadioGroup)
@@ -8376,6 +9228,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -8463,6 +9316,9 @@ type
     property DraggableRanges;
     property NewRangeWidth;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenRating = class(TTyCustomRating)
@@ -8550,7 +9406,6 @@ type
     property OnChangeBounds;
     property AutoSize;
     property BorderWidth;
-    property ChildSizing;
     property DragMode;
     property DragKind;
     property DragCursor;
@@ -8595,6 +9450,7 @@ type
     property Align;
     property Anchors;
     property Spacing;
+    property ControlCollection;
   end;
 
   TGenRibbon = class(TTyCustomRibbon)
@@ -9246,6 +10102,7 @@ type
 
   TGenScrollBox = class(TTyCustomScrollBox)
   published
+    property AutoScroll;
     property HorzScrollBar;
     property VertScrollBar;
     property Version;
@@ -9449,6 +10306,83 @@ type
     property MaxSpeed;
   end;
 
+  TGenSearchBox = class(TTyCustomSearchBox)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Text;
+    property ReadOnly;
+    property MaxLength;
+    property HideSelection;
+    property AutoSelect;
+    property TextHint;
+    property Alignment;
+    property CharCase;
+    property Align;
+    property Anchors;
+    property OnChange;
+    property ButtonCursor;
+    property ButtonHint;
+    property ButtonWidth;
+    property Flat;
+    property Images;
+    property ImageName;
+    property ImageIndex;
+    property Layout;
+    property Spacing;
+    property SearchDelay;
+    property SearchIndicator;
+    property ShowClearButton;
+    property OnInvokeSearch;
+  end;
+
   TGenSegmented = class(TTyCustomSegmented)
   published
     property Version;
@@ -9613,10 +10547,23 @@ type
     property StyleOverride;
     property Controller;
     property Shape;
+    property PenStyle;
+    property BrushStyle;
     property OnShapeClick;
     property OnShapePoints;
     property Align;
     property Anchors;
+  end;
+
+  TGenShellChangeNotifier = class(TTyCustomShellChangeNotifier)
+  published
+    property Version;
+    property Root;
+    property WatchSubTree;
+    property NotifyFilters;
+    property Active;
+    property Latency;
+    property OnChange;
   end;
 
   TGenShellComboBox = class(TTyCustomShellComboBox)
@@ -9691,6 +10638,8 @@ type
     property Anchors;
     property Directory;
     property OnSelectPath;
+    property ShowVolumeLabels;
+    property UseSystemIcons;
   end;
 
   TGenShellListView = class(TTyCustomShellListView)
@@ -9792,6 +10741,28 @@ type
     property OnDirectoryChange;
     property OnAddItem;
     property ShellTreeView;
+    property FileType;
+    property OnGetColumnText;
+    property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
+    property OwnerDraw;
+    property OnDrawItem;
+    property OnCustomDraw;
+    property OnCustomDrawItem;
+    property OnCustomDrawSubItem;
+    property OnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem;
+    property StateImages;
+    property OnGetItemStateIndex;
+    property OnGetItemOverlayIndex;
+    property OnGetItemIndent;
+    property HideSelection;
+    property TileSubLineCount;
+    property GroupHeaderImages;
+    property OnInfoTip;
+    property OnColumnRightClick;
   end;
 
   TGenShellTreeView = class(TTyCustomShellTreeView)
@@ -9909,6 +10880,10 @@ type
     property OnAddItem;
     property OnSortCompare;
     property ShellListView;
+    property OnRenaming;
+    property UseSystemIcons;
+    property AutoRefresh;
+    property AutoContextMenus;
   end;
 
   TGenSizeBox = class(TTyCustomSizeBox)
@@ -10080,6 +11055,14 @@ type
     property Images;
     property ImageName;
     property ImageIndex;
+    property HotImageName;
+    property HotImageIndex;
+    property PressedImageName;
+    property PressedImageIndex;
+    property DisabledImageName;
+    property DisabledImageIndex;
+    property SelectedImageName;
+    property SelectedImageIndex;
     property GlyphLayout;
     property Spacing;
     property ShowCaption;
@@ -10151,10 +11134,75 @@ type
     property MaxLength;
     property ValueEmpty;
     property TextHint;
+    property LargeStep;
+    property Wrap;
     property OnChange;
     property OnValueChange;
     property Align;
     property Anchors;
+  end;
+
+  TGenSplitView = class(TTyCustomSplitView)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property BorderWidth;
+    property ChildSizing;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Opened;
+    property DisplayMode;
+    property CloseStyle;
+    property Placement;
+    property OpenedWidth;
+    property CompactWidth;
+    property UseAnimation;
+    property AnimationDuration;
+    property OnOpening;
+    property OnOpened;
+    property OnClosing;
+    property OnClosed;
   end;
 
   TGenSplitter = class(TTyCustomSplitter)
@@ -10216,6 +11264,71 @@ type
     property OnMoved;
     property Align;
     property Anchors;
+  end;
+
+  TGenStackPanel = class(TTyCustomStackPanel)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Caption;
+    property Alignment;
+    property VerticalAlignment;
+    property WordWrap;
+    property ShowAccelChar;
+    property Align;
+    property Anchors;
+    property ControlCollection;
+    property Orientation;
+    property HorizontalPositioning;
+    property VerticalPositioning;
+    property Spacing;
   end;
 
   TGenStarShape = class(TTyCustomStarShape)
@@ -10678,11 +11791,24 @@ type
     property OnReorder;
     property Align;
     property Anchors;
+    property TabItems;
     property Tabs;
     property TabIndex;
     property TabPosition;
     property MultiLine;
     property RaggedRight;
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    property OnDrawTab;
+    property OnDrawTabContent;
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
+    property MultiSelect;
+    property OnSelectionChange;
+    property BackgroundHitTestTransparent;
   end;
 
   TGenTabSheet = class(TTyCustomTabSheet)
@@ -10742,6 +11868,7 @@ type
     property ImageName;
     property ImageIndex;
     property TabVisible;
+    property TabWidth;
     property OnShow;
     property OnHide;
   end;
@@ -10792,6 +11919,41 @@ type
     property OnClose;
     property Align;
     property Anchors;
+  end;
+
+  TGenTaskDialog = class(TTyCustomTaskDialog)
+  published
+    property Version;
+    property Buttons;
+    property Caption;
+    property CollapseButtonCaption;
+    property CommonButtons;
+    property DefaultButton;
+    property ExpandButtonCaption;
+    property ExpandedText;
+    property Flags;
+    property FooterIcon;
+    property FooterText;
+    property MainIcon;
+    property ProgressBar;
+    property RadioButtons;
+    property Text;
+    property Title;
+    property VerificationText;
+    property Images;
+    property CustomMainIconName;
+    property CustomMainIconIndex;
+    property CustomFooterIconName;
+    property CustomFooterIconIndex;
+    property OnButtonClicked;
+    property OnDialogConstructed;
+    property OnDialogCreated;
+    property OnDialogDestroyed;
+    property OnExpanded;
+    property OnHyperlinkClicked;
+    property OnRadioButtonClicked;
+    property OnTimer;
+    property OnVerificationClicked;
   end;
 
   TGenTerminalView = class(TTyCustomTerminalView)
@@ -10951,6 +12113,7 @@ type
     property StyleOverride;
     property Controller;
     property Caption;
+    property ParentCaption;
     property TitleAlignment;
     property Align;
     property Anchors;
@@ -11022,6 +12185,10 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
+    property ReadOnly;
   end;
 
   TGenToolBar = class(TTyCustomToolBar)
@@ -11252,6 +12419,8 @@ type
     property ShowColorBar;
     property ColorBarColor;
     property DropdownPopover;
+    property Marked;
+    property Indeterminate;
   end;
 
   TGenToolGroupPanel = class(TTyCustomToolGroupPanel)
@@ -11634,6 +12803,9 @@ type
     property TickLabels;
     property OnFormatTickLabel;
     property OnDrawThumb;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenTrackEdit = class(TTyCustomTrackEdit)
@@ -11894,6 +13066,7 @@ type
     property RootNodeCount;
     property Indent;
     property Images;
+    property StateImages;
     property EmptyListMessage;
     property ShowButtons;
     property ShowTreeLines;
@@ -11906,6 +13079,8 @@ type
     property RightClickSelect;
     property HideSelection;
     property ShowSeparators;
+    property SortType;
+    property MultiSelectStyle;
     property SearchTimeout;
     property Align;
     property Anchors;
@@ -11921,6 +13096,7 @@ type
     property OnFocusChanged;
     property OnChecking;
     property OnChecked;
+    property OnStateIconClick;
     property OnSelectionChanged;
     property OnNodeClick;
     property OnNodeDblClick;
@@ -11930,6 +13106,8 @@ type
     property OnPaintText;
     property OnDrawNode;
     property OnAfterCellPaint;
+    property OnBeforeCellPaint;
+    property OnGetHint;
     property OnMeasureItem;
     property OnIncrementalSearch;
     property OnColumnResized;
@@ -12063,6 +13241,11 @@ type
     property AlignButton;
     property ArrowKeys;
     property Thousands;
+    property Images;
+    property UpImageName;
+    property UpImageIndex;
+    property DownImageName;
+    property DownImageIndex;
     property OnChange;
     property OnArrowClick;
     property OnChanging;
@@ -12147,6 +13330,10 @@ type
     property OnValueChanging;
     property OnFilterRow;
     property OnGetRowColors;
+    property OnGetPickList;
+    property ItemProps;
+    property TitleCaptions;
+    property DisplayOptions;
   end;
 
   TGenVirtualImageList = class(TTyCustomVirtualImageList)
@@ -12160,11 +13347,14 @@ type
     property Version;
     property GlyphColor;
     property TintImages;
+    property DisabledGrayscale;
+    property DisabledOpacity;
+    property DisabledSuffix;
   end;
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..193, 0..1] of TClass = (
+  CGenMimics: array[0..209, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12204,11 +13394,14 @@ const
     (TGenComboBoxEx, TTyComboBoxEx),
     (TGenComboEdit, TTyComboEdit),
     (TGenControlBar, TTyControlBar),
+    (TGenControlList, TTyControlList),
+    (TGenControlListButton, TTyControlListButton),
     (TGenCoolBar, TTyCoolBar),
     (TGenCurrencyEdit, TTyCurrencyEdit),
     (TGenDBCalendar, TTyDBCalendar),
     (TGenDBCheckBox, TTyDBCheckBox),
     (TGenDBComboBox, TTyDBComboBox),
+    (TGenDBCtrlGrid, TTyDBCtrlGrid),
     (TGenDBCurrencyEdit, TTyDBCurrencyEdit),
     (TGenDBDateTimePicker, TTyDBDateTimePicker),
     (TGenDBEdit, TTyDBEdit),
@@ -12224,6 +13417,7 @@ const
     (TGenDBNumericEdit, TTyDBNumericEdit),
     (TGenDBRadioGroup, TTyDBRadioGroup),
     (TGenDBRating, TTyDBRating),
+    (TGenDBRichEdit, TTyDBRichEdit),
     (TGenDBSegmented, TTyDBSegmented),
     (TGenDBSpinEdit, TTyDBSpinEdit),
     (TGenDBText, TTyDBText),
@@ -12242,6 +13436,7 @@ const
     (TGenFileNameEdit, TTyFileNameEdit),
     (TGenFilterComboBox, TTyFilterComboBox),
     (TGenFloatSpinEdit, TTyFloatSpinEdit),
+    (TGenFlowPanel, TTyFlowPanel),
     (TGenFontComboBox, TTyFontComboBox),
     (TGenFontListBox, TTyFontListBox),
     (TGenFontSizeComboBox, TTyFontSizeComboBox),
@@ -12260,6 +13455,7 @@ const
     (TGenHSColorPicker, TTyHSColorPicker),
     (TGenHeaderControl, TTyHeaderControl),
     (TGenHint, TTyHint),
+    (TGenHotKey, TTyHotKey),
     (TGenHtmlLabel, TTyHtmlLabel),
     (TGenIconBrowserDialog, TTyIconBrowserDialog),
     (TGenIconFont, TTyIconFont),
@@ -12286,17 +13482,22 @@ const
     (TGenMeter, TTyMeter),
     (TGenMultiTrackBar, TTyMultiTrackBar),
     (TGenNativeStyler, TTyNativeStyler),
+    (TGenNavigationView, TTyNavigationView),
     (TGenNotification, TTyNotification),
     (TGenNumericEdit, TTyNumericEdit),
     (TGenOfficeComboBox, TTyOfficeComboBox),
     (TGenOfficeListBox, TTyOfficeListBox),
     (TGenPageControl, TTyPageControl),
+    (TGenPageScroller, TTyPageScroller),
+    (TGenPageSetupDialog, TTyPageSetupDialog),
     (TGenPagination, TTyPagination),
     (TGenPaintPanel, TTyPaintPanel),
     (TGenPanel, TTyPanel),
     (TGenPasswordDialog, TTyPasswordDialog),
     (TGenPopover, TTyPopover),
     (TGenPreviewBox, TTyPreviewBox),
+    (TGenPrintDialog, TTyPrintDialog),
+    (TGenPrinterSetupDialog, TTyPrinterSetupDialog),
     (TGenProgressBar, TTyProgressBar),
     (TGenProgressDialog, TTyProgressDialog),
     (TGenPropertyGrid, TTyPropertyGrid),
@@ -12318,10 +13519,12 @@ const
     (TGenScrollBox, TTyScrollBox),
     (TGenScrollContent, TTyScrollContent),
     (TGenScrollPanel, TTyScrollPanel),
+    (TGenSearchBox, TTySearchBox),
     (TGenSegmented, TTySegmented),
     (TGenSelectValueDialog, TTySelectValueDialog),
     (TGenShadowLabel, TTyShadowLabel),
     (TGenShape, TTyShape),
+    (TGenShellChangeNotifier, TTyShellChangeNotifier),
     (TGenShellComboBox, TTyShellComboBox),
     (TGenShellListView, TTyShellListView),
     (TGenShellTreeView, TTyShellTreeView),
@@ -12329,7 +13532,9 @@ const
     (TGenSparkline, TTySparkline),
     (TGenSpeedButton, TTySpeedButton),
     (TGenSpinEdit, TTySpinEdit),
+    (TGenSplitView, TTySplitView),
     (TGenSplitter, TTySplitter),
+    (TGenStackPanel, TTyStackPanel),
     (TGenStarShape, TTyStarShape),
     (TGenStatusBar, TTyStatusBar),
     (TGenSteps, TTySteps),
@@ -12338,6 +13543,7 @@ const
     (TGenTabSet, TTyTabSet),
     (TGenTabSheet, TTyTabSheet),
     (TGenTag, TTyTag),
+    (TGenTaskDialog, TTyTaskDialog),
     (TGenTerminalView, TTyTerminalView),
     (TGenTextDialog, TTyTextDialog),
     (TGenTitleBar, TTyTitleBar),

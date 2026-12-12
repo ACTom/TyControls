@@ -432,6 +432,8 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure SetName(const AValue: TComponentName); override;
     procedure Loaded; override;
+    { False: see ShowAccelChar below. }
+    class function DefaultShowAccelChar: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -441,6 +443,11 @@ type
     property DataField: string read GetDataField write SetDataField;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Caption stored False;
+    { OFF here, as VCL's TDBText sets it (LCL's TDBText keeps the label's True): the text is the
+      field's, so an '&' in it is a character to show, not an accelerator -- with it on, 'AT&T'
+      came out as 'ATT' with an underline. A migrated VCL form never stores the property, so the
+      default has to be VCL's. Turn it on for a field that really holds a mnemonic. }
+    property ShowAccelChar default False;
   end;
 
   { TTyDBText publishes TTyCustomDBText's properties; everything lives in TTyCustomDBText. }
@@ -493,6 +500,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
     property DataField;
     property DataSource;
   end;
@@ -541,6 +550,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -555,6 +566,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -627,6 +641,13 @@ type
     property UseThousands;
     property MinValue;
     property MaxValue;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -673,6 +694,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure EditingDone; override;
+    { #437: a step (arrows, Page Up / Down, the wheel) asks the dataset first, as typing does. }
+    procedure StepValue(ADelta: Double); override;
     function ExecuteAction(AAction: TBasicAction): Boolean; override;
     function UpdateAction(AAction: TBasicAction): Boolean; override;
     property Field: TField read GetField;
@@ -687,6 +710,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -761,6 +787,13 @@ type
     property MaxValue;
     property CurrencySymbol;
     property SymbolBefore;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property SmallStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -823,6 +856,9 @@ type
     { The same for a Decimals set after binding: the display is rounded again, the field is
       not edited. An untouched control shows the field again at the new precision. }
     property Decimals: Integer read GetDecimals write SetDecimals default 2;
+    { #437: an empty field is "no value", written to the field as NULL -- the constructor's
+      value, so a form writes only a change. }
+    property EmptyAllowed default True;
     property Text stored False;
   end;
 
@@ -897,6 +933,12 @@ type
     property MaxValue;
     property Increment;
     property EditorEnabled;
+    property AcceptExpressions;
+    property DisplayFormat;
+    property EmptyAllowed;
+    property LargeStep;
+    property Wrap;
+    property OnInvalidExpression;
     property DataField;
     property DataSource;
   end;
@@ -1022,6 +1064,8 @@ type
     property OnValueChange;
     property Align;
     property Anchors;
+    property LargeStep;
+    property Wrap;
     property DataField;
     property DataSource;
   end;
@@ -1765,6 +1809,11 @@ begin
   inherited Destroy;
 end;
 
+class function TTyCustomDBText.DefaultShowAccelChar: Boolean;
+begin
+  Result := False;   // field text is shown as it is (VCL's TDBText)
+end;
+
 function TTyCustomDBText.GetStyleTypeKey: string;
 begin
   Result := 'TyDBText';
@@ -2055,7 +2104,8 @@ begin
   { Only for what this control would insert: any other character the base filter drops
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.'])
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' '])))
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2084,6 +2134,12 @@ begin
   if (FDataLink <> nil) and FDataLink.Editing then
     FDataLink.UpdateRecord;
   inherited EditingDone;
+end;
+
+procedure TTyCustomDBNumericEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
 end;
 
 function TTyCustomDBNumericEdit.ExecuteAction(AAction: TBasicAction): Boolean;
@@ -2312,7 +2368,8 @@ begin
   { Only for what this control would insert: any other character the base filter drops
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.'])
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' '])))
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2341,6 +2398,12 @@ begin
   if (FDataLink <> nil) and FDataLink.Editing then
     FDataLink.UpdateRecord;
   inherited EditingDone;
+end;
+
+procedure TTyCustomDBCurrencyEdit.StepValue(ADelta: Double);
+begin
+  if not TyDBEditAllowed(FDataLink, FInUserEdit) then Exit;
+  inherited StepValue(ADelta);
 end;
 
 function TTyCustomDBCurrencyEdit.ExecuteAction(AAction: TBasicAction): Boolean;
@@ -2572,7 +2635,8 @@ begin
     without the dataset being asked. Not the field's IsValidChar -- a float field's takes the
     locale's DecimalSeparator, this control always types a '.'. Nor while EditorEnabled is off:
     the base control drops every character then. }
-  if (Length(UTF8Key) = 1) and (UTF8Key[1] in ['0'..'9', '-', '.']) and EditorEnabled
+  if (Length(UTF8Key) = 1) and ((UTF8Key[1] in ['0'..'9', '-', '.'])
+      or (AcceptExpressions and (UTF8Key[1] in ['+', '*', '/', '(', ')', ' ']))) and EditorEnabled
     and not TyDBEditAllowed(FDataLink, FInUserEdit) then
   begin
     UTF8Key := '';
@@ -2803,7 +2867,7 @@ begin
         Key := 0;
         Exit;
       end;
-    VK_UP, VK_DOWN:
+    VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT:
       if not TyDBEditAllowed(FDataLink, FInUserEdit) then
       begin
         Key := 0;

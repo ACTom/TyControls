@@ -7,9 +7,10 @@ unit tyControls.DB.DateTime;
 
   THE PICKER loads the field with AsDateTime and shows NULL as its empty value (TyNullDate);
   with NullInputAllowed, N or Delete empties it and writes NULL. It hears every change through
-  the base control's Change -- keys, wheel, spin buttons and the dropdown calendar, which never
-  passes through the picker's own key and mouse code -- and takes one that leaves the loaded
-  value for the user's edit. A refused edit (AutoEdit off and nobody editing) puts the field's
+  the base control's Change -- keys, wheel, spin buttons, the dropdown calendar and the time
+  drop-down (which never pass through the picker's own key and mouse code), and text typed with
+  ParseInput -- and takes one that leaves the loaded value for the user's edit. A refused
+  edit (AutoEdit off and nobody editing) puts the field's
   value back and does not reach OnChange. The base control is read-only while this ReadOnly is
   or while the field cannot be changed (LCL's CheckField), so keys, wheel and spin buttons do
   nothing then, and the dropdown neither opens nor gives a day. Enter, EditingDone and leaving
@@ -153,6 +154,11 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property TimeDropDown;
+    property MinuteIncrement;
+    property CalAlignment;
+    property ParseInput;
+    property OnUserInput;
   end;
 
   TTyCustomDBCalendar = class(TTyCustomCalendar)
@@ -268,6 +274,21 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    { #457 / #459: the calendar's look and layout. The selection modes stay unpublished here: a
+      field holds one date. }
+    property NumberOfWeeksInView;
+    property MonthColumns;
+    property MonthRows;
+    property OnDrawDayItem;
+    property OnDrawMonthItem;
+    property OnDrawYearItem;
+    property OnDrawDecadeItem;
+    property OnCustomDrawDayItem;
+    property OnCustomDrawMonthItem;
+    property OnCustomDrawYearItem;
+    property OnCustomDrawDecadeItem;
+    property MarkedDates;
+    property OnGetMonthInfo;
   end;
 
 implementation
@@ -423,7 +444,8 @@ begin
   { An open dropdown takes Escape to close; otherwise, while the record is being edited,
     Escape shows the field again. The reload confirms the field's value as the one the
     base control's own undo returns to. }
-  if (Key = VK_ESCAPE) and not ((Popup <> nil) and Popup.IsOpen) and FDataLink.Editing then
+  { #460 / #461: an open drop-down (either one) and text being typed take Escape first }
+  if (Key = VK_ESCAPE) and not DroppedDown and not TextEntry and FDataLink.Editing then
   begin
     FDataLink.Reset;
     Key := 0;

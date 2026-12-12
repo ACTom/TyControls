@@ -1186,7 +1186,7 @@ type
     Count: Integer;
   end;
 const
-  CAllowed: array[0..6] of TAllowed = (
+  CAllowed: array[0..7] of TAllowed = (
     { TyConfigureMeasureFont itself: a pixel Height, the only measuring font there is.
       And two copies of BGRA's own scratch-canvas steps on the surfaces the painter keeps
       (measuring, and turned text): each sets the kept canvas's font Height to the Height
@@ -1204,6 +1204,9 @@ const
       will be drawn at, and the size the host leaves on it is read back. Nothing is measured
       with that font. }
     (Name: 'tyControls.TreeView.pas'; Count: 1),
+    { ListView.SeedCanvas supplies the current point size to the custom draw handler.
+      ReadTweak reads back the size chosen by that handler. The painter measures the text. }
+    (Name: 'tyControls.ListView.pas'; Count: 1),
     { The rich edit's DefAttributes.Size: the application's value for the control's
       own Font, as Delphi's DefAttributes writes it - the base the text is shown in, which the
       theme's resolve reads; nothing is measured with it there. }

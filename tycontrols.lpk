@@ -134,6 +134,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.EditButton"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.SearchBox.pas"/>
+        <UnitName Value="tyControls.SearchBox"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.HotKey.pas"/>
+        <UnitName Value="tyControls.HotKey"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.FileNameEdit.pas"/>
         <UnitName Value="tyControls.FileNameEdit"/>
       </Item>
@@ -204,6 +212,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
       <Item>
         <Filename Value="source/tyControls.ColorPalette.pas"/>
         <UnitName Value="tyControls.ColorPalette"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.ControlList.pas"/>
+        <UnitName Value="tyControls.ControlList"/>
       </Item>
       <Item>
         <Filename Value="source/tyControls.ColorToolButton.pas"/>
@@ -570,6 +582,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.DateTimePicker"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.TimeWheel.pas"/>
+        <UnitName Value="tyControls.TimeWheel"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.TreeView.pas"/>
         <UnitName Value="tyControls.TreeView"/>
       </Item>
@@ -694,6 +710,10 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.Accordion"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.PageScroller.pas"/>
+        <UnitName Value="tyControls.PageScroller"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.GridPanel.pas"/>
         <UnitName Value="tyControls.GridPanel"/>
       </Item>
@@ -704,6 +724,18 @@ Homepage: https://github.com/ACTom/TyControls"/>
       <Item>
         <Filename Value="source/tyControls.RelativePanel.pas"/>
         <UnitName Value="tyControls.RelativePanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.LayoutPanel.pas"/>
+        <UnitName Value="tyControls.LayoutPanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.FlowPanel.pas"/>
+        <UnitName Value="tyControls.FlowPanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.StackPanel.pas"/>
+        <UnitName Value="tyControls.StackPanel"/>
       </Item>
       <Item>
         <Filename Value="source/tyControls.ToolBarEx.pas"/>
@@ -724,6 +756,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
       <Item>
         <Filename Value="source/tyControls.ListGroupPanel.pas"/>
         <UnitName Value="tyControls.ListGroupPanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.SplitView.pas"/>
+        <UnitName Value="tyControls.SplitView"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.NavigationView.pas"/>
+        <UnitName Value="tyControls.NavigationView"/>
       </Item>
       <Item>
         <Filename Value="source/tyControls.ToolWindows.pas"/>
@@ -820,6 +860,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
       <Item>
         <Filename Value="source/tyControls.Dialogs.FileDialog.pas"/>
         <UnitName Value="tyControls.Dialogs.FileDialog"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.Dialogs.TextFile.pas"/>
+        <UnitName Value="tyControls.Dialogs.TextFile"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.Dialogs.TaskDialog.pas"/>
+        <UnitName Value="tyControls.Dialogs.TaskDialog"/>
       </Item>
       <Item>
         <Filename Value="source/tyControls.Card.pas"/>
@@ -1016,6 +1064,14 @@ Homepage: https://github.com/ACTom/TyControls"/>
       <Item>
         <Filename Value="source/tyControls.RichEdit.Builder.pas"/>
         <UnitName Value="tyControls.RichEdit.Builder"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.ShellSystem.pas"/>
+        <UnitName Value="tyControls.ShellSystem"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.ShellChangeNotifier.pas"/>
+        <UnitName Value="tyControls.ShellChangeNotifier"/>
       </Item>
     </Files>
     <i18n>

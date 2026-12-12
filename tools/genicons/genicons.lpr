@@ -98,6 +98,23 @@ begin
 end;
 { TTyComboEdit: an edit box with an accent caret + a drop chevron on the right }
 procedure GComboEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,9.5,6,14.5,Acc,1.6); PolyL(b,[PointF(14,10.8),PointF(16.5,13.4),PointF(19,10.8)],Ink,1.4); end;
+{ TTySearchBox: an edit box with an accent caret + a magnifier on the right }
+procedure GSearchBox(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  Line(b,6,9.5,6,14.5,Acc,1.6);
+  Circ(b,15.4,11.4,2.4,Ink,1.3);
+  Line(b,17.2,13.2,19.2,15.2,Ink,1.4);
+end;
+{ TTyHotKey: an edit box holding two key caps joined by a plus, the second in the accent }
+procedure GHotKey(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  RRect(b,5.5,9.5,10.5,14.5,1,Ink,1.1);
+  Line(b,11.8,12,14.2,12,Faint,1.1);
+  Line(b,13,10.8,13,13.2,Faint,1.1);
+  RRect(b,15.5,9.5,18.5,14.5,1,Acc,1.1);
+end;
 { TTyTrackEdit: an edit box with a mini slider (faint track + accent thumb) }
 procedure GTrackEdit(b: TBGRABitmap); begin RRect(b,3,7,21,17,2,Ink); Line(b,6,12,18,12,Faint,1.4); FillCirc(b,13,12,2,Acc); end;
 { TTyColorBox: a combo box with an accent colour swatch + a drop chevron }
@@ -298,6 +315,19 @@ begin
 end;
 { TTyRibbonBackstage: a window with an accent left sidebar (rows) + a content area (the File view) }
 procedure GRibbonBackstage(b: TBGRABitmap); begin FillRRect(b,3,4,9,20,1,Acc); RRect(b,3,4,21,20,2,Ink); Line(b,5,8,7,8,Faint); Line(b,5,12,7,12,Faint); Line(b,5,16,7,16,Faint); Line(b,12,8,19,8,Ink); Line(b,12,12,17,12,Faint); Line(b,12,16,18,16,Faint); end;
+procedure GControlList(b: TBGRABitmap);
+begin
+  RRect(b,3,3,21,21,2,Ink);
+  FillRRect(b,6,6,10,10,1,Acc); Line(b,13,8,18,8,Ink);
+  Line(b,3,12,21,12,Ink,1);
+  FillRRect(b,6,14,10,18,1,Acc); Line(b,13,16,18,16,Ink);
+end;
+procedure GControlListButton(b: TBGRABitmap);
+begin
+  RRect(b,2,4,22,20,2,Ink);
+  Line(b,5,9,10,9,Ink); Line(b,5,15,10,15,Ink);
+  FillRRect(b,12,7,19,11,1,Acc); RRect(b,12,13,19,17,1,Ink,1);
+end;
 procedure GListBox(b: TBGRABitmap); begin RRect(b,3,4,21,20,2,Ink); Line(b,6,9,18,9,Acc,2); Line(b,6,13,18,13,Ink); Line(b,6,17,15,17,Ink); end;
 procedure GTabControl(b: TBGRABitmap); begin FillRRect(b,3.5,5,11.5,10.5,1.5,Acc); RRect(b,12.5,6.2,20,10.5,1.5,Ink); RRect(b,3,10,21,20,2,Ink); end;
 procedure GTabSheet(b: TBGRABitmap); begin RRect(b,3,4,21,20,2,Ink); Line(b,3,9,21,9,Acc,2); end;
@@ -515,6 +545,16 @@ begin
   Line(b,9.2,18.2,16.5,18.2,Faint,1.2);
 end;
 
+{ TTyPageScroller: a strip of three items cut at both ends by accent arrows -- a filled triangle
+  at each end, the strip running on under them }
+procedure GPageScroller(b: TBGRABitmap);
+begin
+  RRect(b,3,7,21,17,2,Ink);
+  Line(b,8,10,8,14,Faint,1.2); Line(b,12,10,12,14,Ink,1.2); Line(b,16,10,16,14,Faint,1.2);
+  FillPolyG(b,[PointF(6,9.5),PointF(6,14.5),PointF(3.6,12)],Acc);
+  FillPolyG(b,[PointF(18,9.5),PointF(18,14.5),PointF(20.4,12)],Acc);
+end;
+
 { TTyGridPanel: a rounded frame carved into a 3x2 cell grid, top-left cell accent-filled }
 procedure GGridPanel(b: TBGRABitmap);
 begin
@@ -528,6 +568,25 @@ begin
   RRect(b,3,4,21,20,2,Ink); FillRRect(b,5.5,6.5,10.5,11.5,1,Acc); RRect(b,13,6.5,18.5,11.5,1,Faint);
   Line(b,10.5,9,13,9,Ink,1.2); PolyL(b,[PointF(12,7.8),PointF(13,9),PointF(12,10.2)],Ink,1.1);
   Line(b,5.5,14.5,18.5,14.5,Faint,1.2); Line(b,5.5,17.2,15,17.2,Faint,1.2);
+end;
+
+{ TTyFlowPanel: a frame whose tiles flow along a line and wrap to the next -- three across the
+  first line (the first accent), two starting the second }
+procedure GFlowPanel(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,5,6.5,9,10.5,0.8,Acc); RRect(b,10.5,6.5,14.5,10.5,0.8,Ink); RRect(b,16,6.5,19,10.5,0.8,Ink);
+  RRect(b,5,13,10.5,17,0.8,Ink); RRect(b,12,13,15.5,17,0.8,Faint);
+end;
+
+{ TTyStackPanel: a frame with three bars stacked from the top -- one stretched across (accent),
+  two of their own widths against the left }
+procedure GStackPanel(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,5.5,6.5,18.5,9.3,0.8,Acc);
+  RRect(b,5.5,11,14,13.8,0.8,Ink);
+  RRect(b,5.5,15.5,11.5,18.3,0.8,Faint);
 end;
 
 { TTyToolBarEx: a toolbar strip (2 command dots) with a "»" overflow chevron at the right }
@@ -747,6 +806,45 @@ begin
   RRect(b,13,16.8,18,18.6,1,Ink);
 end;
 
+{ --- Print dialogs (tycontrols_print) ------------------------------------------ }
+
+{ A printer: the paper going in at the top, the body, a sheet coming out at the front. Shared by
+  the three print dialogs, which add their own mark. }
+procedure PrinterBody(b: TBGRABitmap);
+begin
+  RRect(b,7,3,17,8,0.8,Ink,1.4);           // the paper in the feeder
+  RRect(b,3,8,21,16,2,Ink);                // the body
+  FillCirc(b,17.5,11,0.9,Acc);             // the power light
+  FillRRect(b,7,14,17,21,0.6,BGRA($FF,$FF,$FF,255));
+  RRect(b,7,14,17,21,0.6,Ink,1.4);         // the printed sheet
+end;
+
+{ TTyPrintDialog: the printer, lines printed on its sheet }
+procedure GTyPrintDialog(b: TBGRABitmap);
+begin
+  PrinterBody(b);
+  Line(b,9,17,15,17,Acc,1.3);
+  Line(b,9,19,13.5,19,Acc,1.3);
+end;
+
+{ TTyPrinterSetupDialog: the printer with a small gear (settings) on its sheet }
+procedure GTyPrinterSetupDialog(b: TBGRABitmap);
+begin
+  PrinterBody(b);
+  Circ(b,12,17.6,1.9,Acc,1.4);
+  FillCirc(b,12,17.6,0.6,Acc);
+end;
+
+{ TTyPageSetupDialog: a sheet with its margins drawn in, and a corner ruler }
+procedure GTyPageSetupDialog(b: TBGRABitmap);
+begin
+  RRect(b,5,3,19,21,1,Ink);
+  RRect(b,8,6.5,16,17.5,0.3,Acc,1.1);
+  Line(b,9.5,9,14.5,9,Faint,1.1);
+  Line(b,9.5,11.5,14.5,11.5,Faint,1.1);
+  Line(b,9.5,14,13,14,Faint,1.1);
+end;
+
 { TTyTabSet: a pure tab strip — one selected tab + two unselected + baseline }
 procedure GTabSet(b: TBGRABitmap); begin FillRRect(b,3,5,9,11,1.5,Acc); RRect(b,9.5,5,15.5,11,1.5,Ink); RRect(b,16,5,21,11,1.5,Ink); Line(b,3,11,21,11,Ink,1.4); end;
 
@@ -829,6 +927,17 @@ begin
   FillRRect(b,10,17.4,13.5,18.4,0.3,Faint);
   FillRRect(b,10,18,20,20.6,0.7,Faint);
   RRect(b,10,18,20,20.6,0.7,Ink);
+end;
+
+{ TTyShellChangeNotifier: a folder watched by an eye -- the non-visual folder watcher }
+procedure GShellChangeNotifier(b: TBGRABitmap);
+begin
+  FillRRect(b,3,10,8,11.6,0.4,Acc);               // folder tab
+  FillRRect(b,3,11,14,20,1.2,Acc);                // folder body
+  b.EllipseAntialias(16.5*GScale,7*GScale,5*GScale,3.2*GScale,Ink,1.3*GScale);   // the eye
+  FillCirc(b,16.5,7,1.6,Ink);                     // its pupil
+  Line(b,16,13,16,15.5,Faint,1.2);                // a change rippling down to the folder
+  Line(b,18.5,12,18.5,16.5,Faint,1.2);
 end;
 
 { The two grids share one skeleton on purpose — a frame, a tinted fixed ROW along the top and
@@ -959,6 +1068,39 @@ begin
   Line(b,18.7,12.2,21,14.5,Ink,1.6);                   // handle
 end;
 
+{ TTyOpenTextFileDialog: an open folder holding a text page (lines) }
+procedure GOpenTextFileDialog(b: TBGRABitmap);
+begin
+  FillRRect(b,3,6,9,8,0.4,Acc);                        // tab
+  RRect(b,3,7,21,19,1.5,Ink);                          // folder box
+  Line(b,7,11,17,11,Ink,1.2);                          // text lines
+  Line(b,7,13.8,17,13.8,Faint,1.2);
+  Line(b,7,16.4,13,16.4,Acc,1.4);
+end;
+
+{ TTySaveTextFileDialog: a text page with a down arrow (save a text file) }
+procedure GSaveTextFileDialog(b: TBGRABitmap);
+begin
+  RRect(b,3,4,15,20,1.5,Ink);                          // page
+  Line(b,6,8,12,8,Ink,1.2);                            // text lines
+  Line(b,6,11,12,11,Faint,1.2);
+  Line(b,6,14,10,14,Acc,1.4);
+  Line(b,19,8,19,17,Ink,1.4);                          // down arrow shaft
+  PolyL(b,[PointF(16.5,14.5),PointF(19,17.2),PointF(21.5,14.5)],Ink,1.4);
+end;
+
+{ TTyTaskDialog: a dialog with a big accent instruction line and two command links }
+procedure GTaskDialog(b: TBGRABitmap);
+begin
+  RRect(b,3,3,21,21,2,Ink);                            // dialog
+  FillCirc(b,7,7.5,1.8,Acc);                           // icon
+  Line(b,10.5,7.5,18,7.5,Acc,1.6);                     // main instruction
+  PolyL(b,[PointF(6,12),PointF(7.5,13.3),PointF(6,14.6)],Ink,1.1);   // command link 1
+  Line(b,9.5,13.3,18,13.3,Ink,1.2);
+  PolyL(b,[PointF(6,16.4),PointF(7.5,17.7),PointF(6,19)],Ink,1.1);   // command link 2
+  Line(b,9.5,17.7,15,17.7,Faint,1.2);
+end;
+
 { TTyImageView: a framed picture (sun + mountain) with a magnifier -- view/zoom }
 procedure GImageView(b: TBGRABitmap);
 begin
@@ -1069,6 +1211,12 @@ procedure GDBImage(b: TBGRABitmap); begin GImage(b); DbBadge(b); end;
 procedure GDBDateTimePicker(b: TBGRABitmap); begin GDateTimePicker(b); DbBadge(b); end;
 procedure GDBCalendar(b: TBGRABitmap); begin GCalendar(b); DbBadge(b); end;
 procedure GDBGrid(b: TBGRABitmap); begin GStringGrid(b); DbBadge(b); end;
+procedure GDBRichEdit(b: TBGRABitmap); begin GRichEdit(b); DbBadge(b); end;
+procedure GDBCtrlGrid(b: TBGRABitmap);
+begin
+  GListBox(b);
+  DbBadge(b);
+end;
 
 { TTyToolWindowBar: a window frame with an icon strip down its left edge (three small squares,
   the top one in the accent colour = the current page) and the content area to its right }
@@ -1094,8 +1242,30 @@ begin
   PolyL(b,[PointF(13,10),PointF(14.8,12),PointF(13,14)],Acc,1.8);
 end;
 
+{ TTySplitView: a window frame whose left pane (shaded, cut off by a divider) folds away --
+  an accent chevron pointing at the edge it closes to }
+procedure GSplitView(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,3.8,4.8,10,19.2,1.2,Faint);
+  Line(b,10,4,10,20,Ink);
+  PolyL(b,[PointF(7.6,9.4),PointF(5.6,12),PointF(7.6,14.6)],Acc,1.7);
+  Line(b,13,9,18,9,Ink,1.2);
+  Line(b,13,12,17,12,Ink,1.2);
+end;
+
+{ TTyNavigationView: a menu (hamburger) button over three pages, the middle one selected --
+  an accent bar at its start and a soft fill }
+procedure GNavigationView(b: TBGRABitmap);
+begin
+  Line(b,4,4.5,9,4.5,Ink,1.3); Line(b,4,6.8,9,6.8,Ink,1.3); Line(b,4,9.1,9,9.1,Ink,1.3);
+  FillRRect(b,4.5,11.2,7,13.8,0.6,Ink); Line(b,9,12.5,18,12.5,Ink,1.2);
+  FillRRect(b,3.4,15,21,19.4,1.2,Faint); Line(b,3.4,15.6,3.4,18.8,Acc,1.8);
+  FillRRect(b,5,15.9,7.5,18.5,0.6,Acc); Line(b,9.5,17.2,18,17.2,Ink,1.2);
+end;
+
 const
-  Glyphs: array[0..203] of TGlyph = (
+  Glyphs: array[0..221] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1108,6 +1278,8 @@ const
     (Name:'TTyFileNameEdit';    Draw:@GFileNameEdit),
     (Name:'TTyDirectoryEdit';   Draw:@GDirectoryEdit),
     (Name:'TTyComboEdit';       Draw:@GComboEdit),
+    (Name:'TTySearchBox';       Draw:@GSearchBox),
+    (Name:'TTyHotKey';          Draw:@GHotKey),
     (Name:'TTyTrackEdit';       Draw:@GTrackEdit),
     (Name:'TTyColorBox';        Draw:@GColorBox),
     (Name:'TTyColorComboBox';   Draw:@GColorComboBox),
@@ -1181,6 +1353,8 @@ const
     (Name:'TTyRibbonQuickAccess'; Draw:@GRibbonQuickAccess),
     (Name:'TTyRibbonGallery';     Draw:@GRibbonGallery),
     (Name:'TTyRibbonBackstage';   Draw:@GRibbonBackstage),
+    (Name:'TTyControlList';     Draw:@GControlList),
+    (Name:'TTyControlListButton'; Draw:@GControlListButton),
     (Name:'TTyListBox';         Draw:@GListBox),
     (Name:'TTyPageControl';     Draw:@GTabControl),
     (Name:'TTyTabSheet';        Draw:@GTabSheet),
@@ -1222,6 +1396,9 @@ const
     (Name:'TTyProgressDialog';    Draw:@GTyProgressDialog),
     (Name:'TTyAboutDialog';       Draw:@GTyAboutDialog),
     (Name:'TTyIconBrowserDialog'; Draw:@GTyIconBrowserDialog),
+    (Name:'TTyPrintDialog';        Draw:@GTyPrintDialog),
+    (Name:'TTyPrinterSetupDialog'; Draw:@GTyPrinterSetupDialog),
+    (Name:'TTyPageSetupDialog';    Draw:@GTyPageSetupDialog),
     (Name:'TTyTabSet';            Draw:@GTabSet),
     (Name:'TTyBevel';             Draw:@GBevel),
     (Name:'TTyDivider';           Draw:@GDivider),
@@ -1235,8 +1412,11 @@ const
     (Name:'TTyExPanel';           Draw:@GExPanel),
     (Name:'TTyExPanelActions';    Draw:@GExPanelActions),
     (Name:'TTyAccordion';         Draw:@GAccordion),
+    (Name:'TTyPageScroller';      Draw:@GPageScroller),
     (Name:'TTyGridPanel';         Draw:@GGridPanel),
     (Name:'TTyRelativePanel';     Draw:@GRelativePanel),
+    (Name:'TTyFlowPanel';         Draw:@GFlowPanel),
+    (Name:'TTyStackPanel';        Draw:@GStackPanel),
     (Name:'TTyToolBarEx';         Draw:@GToolBarEx),
     (Name:'TTyControlBar';        Draw:@GControlBar),
     (Name:'TTyCoolBar';           Draw:@GCoolBar),
@@ -1248,6 +1428,7 @@ const
     (Name:'TTyListView';          Draw:@GListView),
     (Name:'TTyShellListView';     Draw:@GShellListView),
     (Name:'TTyShellTreeView';     Draw:@GShellTreeView),
+    (Name:'TTyShellChangeNotifier'; Draw:@GShellChangeNotifier),
     (Name:'TTyDrawGrid';          Draw:@GDrawGrid),
     (Name:'TTyStringGrid';        Draw:@GStringGrid),
     (Name:'TTyFilterComboBox';    Draw:@GFilterComboBox),
@@ -1259,6 +1440,9 @@ const
     (Name:'TTyPreviewBox';        Draw:@GPreviewBox),
     (Name:'TTyOpenPreviewDialog'; Draw:@GOpenPreviewDialog),
     (Name:'TTySavePreviewDialog'; Draw:@GSavePreviewDialog),
+    (Name:'TTyOpenTextFileDialog'; Draw:@GOpenTextFileDialog),
+    (Name:'TTySaveTextFileDialog'; Draw:@GSaveTextFileDialog),
+    (Name:'TTyTaskDialog';        Draw:@GTaskDialog),
     (Name:'TTyImageView';         Draw:@GImageView),
     (Name:'TTyChart';             Draw:@GChart),
     (Name:'TTyHtmlLabel';         Draw:@GHtmlLabel),
@@ -1278,6 +1462,8 @@ const
     (Name:'TTyPopover';           Draw:@GPopover),
     (Name:'TTyToolWindowBar';     Draw:@GToolWindowBar),
     (Name:'TTyToolWindowManager'; Draw:@GToolWindowManager),
+    (Name:'TTySplitView';         Draw:@GSplitView),
+    (Name:'TTyNavigationView';    Draw:@GNavigationView),
     (Name:'TTyDBNavigator'; Draw:@GDBNavigator),
     (Name:'TTyDBText'; Draw:@GDBText),
     (Name:'TTyDBEdit'; Draw:@GDBEdit),
@@ -1299,7 +1485,9 @@ const
     (Name:'TTyDBImage'; Draw:@GDBImage),
     (Name:'TTyDBDateTimePicker'; Draw:@GDBDateTimePicker),
     (Name:'TTyDBCalendar'; Draw:@GDBCalendar),
-    (Name:'TTyDBGrid'; Draw:@GDBGrid)
+    (Name:'TTyDBGrid'; Draw:@GDBGrid),
+    (Name:'TTyDBRichEdit'; Draw:@GDBRichEdit),
+    (Name:'TTyDBCtrlGrid'; Draw:@GDBCtrlGrid)
   );
 
 const

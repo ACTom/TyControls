@@ -18,6 +18,7 @@ uses
   tyControls.Accel,
   tyControls.Accessible,
   tyControls.Accordion,
+  tyControls.PageScroller,
   tyControls.ActivityBar,
   tyControls.ActivityIndicator,
   tyControls.AdvancedComboBox,
@@ -62,6 +63,8 @@ uses
   tyControls.FileNameEdit,
   tyControls.DirectoryEdit,
   tyControls.ComboEdit,
+  tyControls.SearchBox,
+  tyControls.HotKey,
   tyControls.Component,
   tyControls.ControlBar,
   tyControls.Controller,
@@ -100,6 +103,7 @@ uses
   tyControls.FileSystem,
   tyControls.FilterComboBox,
   tyControls.FloatSpinEdit,
+  tyControls.FlowPanel,
   tyControls.FontComboBox,
   tyControls.FontFamilies,
   tyControls.FontListBox,
@@ -133,10 +137,14 @@ uses
   tyControls.KeyTips,
   tyControls.LColorPicker,
   tyControls.LabeledEdit,
+  tyControls.LayoutPanel,
   tyControls.LevelMeter,
   tyControls.LinkLabel,
+  tyControls.ControlList,
   tyControls.ListBox,
   tyControls.ListGroupPanel,
+  tyControls.NavigationView,
+  tyControls.SplitView,
   tyControls.ListView,
   tyControls.ListView.Layout,
   tyControls.MRUComboBox,
@@ -200,6 +208,7 @@ uses
   tyControls.Sparkline,
   tyControls.SpinEdit,
   tyControls.Splitter,
+  tyControls.StackPanel,
   tyControls.StarShape,
   tyControls.StatusBar,
   tyControls.Steps,
@@ -260,6 +269,8 @@ procedure PrRegisterClasses;
 begin
   Reg(TTyCustomAccordion);
   Reg(TTyAccordion);
+  Reg(TTyCustomPageScroller);
+  Reg(TTyPageScroller);
   Reg(TTyCustomActivityBar);
   Reg(TTyActivityBar);
   Reg(TTyCustomActivityIndicator);
@@ -361,6 +372,11 @@ begin
   Reg(TTyDirectoryEdit);
   Reg(TTyCustomComboEdit);
   Reg(TTyComboEdit);
+  Reg(TTyEditSecondButton);
+  Reg(TTyCustomSearchBox);
+  Reg(TTySearchBox);
+  Reg(TTyCustomHotKey);
+  Reg(TTyHotKey);
   Reg(TTyComponent);
   Reg(TTyCustomControlBar);
   Reg(TTyControlBar);
@@ -441,6 +457,10 @@ begin
   Reg(TTyFilterComboBox);
   Reg(TTyCustomFloatSpinEdit);
   Reg(TTyFloatSpinEdit);
+  Reg(TTyFlowPanelControl);
+  Reg(TTyFlowPanelControlList);
+  Reg(TTyCustomFlowPanel);
+  Reg(TTyFlowPanel);
   Reg(TTyFontPopupList);
   Reg(TTyCustomFontComboBox);
   Reg(TTyFontComboBox);
@@ -524,16 +544,33 @@ begin
   Reg(TTyBoundLabel);
   Reg(TTyCustomLabeledEdit);
   Reg(TTyLabeledEdit);
+  Reg(TTyLayoutPanelItem);
+  Reg(TTyLayoutPanelItems);
+  Reg(TTyCustomLayoutPanel);
   Reg(TTyCustomLevelMeter);
   Reg(TTyLevelMeter);
   Reg(TTyCustomLinkLabel);
   Reg(TTyLinkLabel);
+  Reg(TTyControlListItemMargins);
+  Reg(TTyControlListSelectionOptions);
+  Reg(TTyControlListTemplate);
+  Reg(TTyCustomControlList);
+  Reg(TTyControlList);
+  Reg(TTyCustomControlListButton);
+  Reg(TTyControlListButton);
   Reg(TTyCustomListBox);
   Reg(TTyListBox);
   Reg(TTyListGroupItem);
   Reg(TTyListGroupItems);
   Reg(TTyCustomListGroupPanel);
   Reg(TTyListGroupPanel);
+  Reg(TTyNavigationViewItem);
+  Reg(TTyNavigationViewItems);
+  Reg(TTyCustomNavigationView);
+  Reg(TTyNavigationView);
+  Reg(TTySplitViewSlot);
+  Reg(TTyCustomSplitView);
+  Reg(TTySplitView);
   Reg(TTyListItem);
   Reg(TTyListItems);
   Reg(TTyCustomListView);
@@ -603,6 +640,8 @@ begin
   Reg(TTyRadioGroup);
   Reg(TTyCustomRating);
   Reg(TTyRating);
+  Reg(TTyRelativePanelControlItem);
+  Reg(TTyRelativePanelControlCollection);
   Reg(TTyCustomRelativePanel);
   Reg(TTyRelativePanel);
   Reg(TTyCustomRibbon);
@@ -716,6 +755,10 @@ begin
   Reg(TTySplitterBand);
   Reg(TTyCustomSplitter);
   Reg(TTySplitter);
+  Reg(TTyStackPanelControlItem);
+  Reg(TTyStackPanelControlCollection);
+  Reg(TTyCustomStackPanel);
+  Reg(TTyStackPanel);
   Reg(TTyCustomStarShape);
   Reg(TTyStarShape);
   Reg(TTyStatusPanel);

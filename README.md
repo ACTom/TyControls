@@ -1,6 +1,6 @@
 # TyControls
 
-Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
+Lazarus 自绘控件库。222 个控件全部由 BGRABitmap 绘制,外观由 `.tycss` 文本主题统一控制,在 Windows、Linux、macOS 上显示效果完全一致。
 
 > **English:** [README.en.md](README.en.md) · **更新日志:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -45,8 +45,9 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **204 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、20 个自绘对话框、22 个数据感知控件,一套配齐
-- **数据感知控件**:单独的 `tycontrols_db` 包,22 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
+- **222 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、26 个自绘对话框、24 个数据感知控件,一套配齐
+- **数据感知控件**:单独的 `tycontrols_db` 包,24 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
+- **打印对话框**:单独的 `tycontrols_print` 包,打印、打印机设置、页面设置三个对话框跟着主题走,读写 Lazarus 的 `Printer`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
 - **能派生**:大多数控件分成 `TTyCustomXxx`(实现,不发布属性)和 `TTyXxx`(面板上那个)两层,包装自己的控件时只露想露的属性;派生类自动沿用父类的主题样式,也能登记自己的主题键单独换肤,见 [subclassing.md](docs/subclassing.md)
@@ -75,7 +76,7 @@ Lazarus 自绘控件库。204 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 **1. 安装包**
 
-Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译并重启。运行期包 `tycontrols.lpk` 和数据感知控件包 `tycontrols_db.lpk` 作为依赖自动安装。
+Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译并重启。运行期包 `tycontrols.lpk`、数据感知控件包 `tycontrols_db.lpk` 和打印对话框包 `tycontrols_print.lpk` 作为依赖自动安装。
 
 **2. 新建工程**
 
@@ -93,7 +94,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 
 ## 控件清单
 
-204 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
+222 个控件,分 17 个组件面板分页。每个控件的属性、事件、主题键说明见 **[docs/controls/](docs/controls/)**。
 
 ### 核心 · `TyControls`(2)
 
@@ -127,7 +128,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyTag` | 可关闭的标签胶囊 |
 | `TTyBadge` | 数字 / 圆点角标,可吸附到任意控件 |
 
-### 文本与数值输入 · `TyControls Edits`(21)
+### 文本与数值输入 · `TyControls Edits`(23)
 
 | 控件 | 说明 |
 |---|---|
@@ -143,10 +144,12 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyCurrencyEdit` | 货币输入框 |
 | `TTyMaskEdit` | 掩码输入框(电话、身份证、日期等) |
 | `TTyURLEdit` | 网址输入框,尾部带打开按钮 |
-| `TTyEditButton` | 输入框里带一个按钮,常见的「…」选择框,按钮可在左侧或右侧 |
+| `TTyEditButton` | 输入框里带按钮,常见的「…」选择框,按钮可在左侧或右侧,还可以再加一个 |
 | `TTyFileNameEdit` | 选择文件的输入框,按钮弹出主题化的打开 / 保存对话框 |
 | `TTyDirectoryEdit` | 选择文件夹的输入框,按钮弹出主题化的文件夹选择器 |
 | `TTyComboEdit` | 文本框 + 下拉箭头,下拉内容自定义 |
+| [`TTySearchBox`](docs/controls/searchbox.md) | 搜索框:回车或点放大镜搜索,可停顿后自动搜索,有文字时显示清除按钮 |
+| [`TTyHotKey`](docs/controls/hotkey.md) | 快捷键输入框:按下组合键即设为快捷键,显示随界面语言翻译 |
 | `TTyTrackEdit` | 内嵌滑块的数值输入框 |
 | `TTyCalcEdit` | 内嵌计算器的输入框 |
 | `TTyCalcCurrencyEdit` | 货币版计算器输入框 |
@@ -164,11 +167,13 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyCheckGroup` | 带标题框的复选组 |
 | `TTySegmented` | 分段控制器 |
 
-### 列表与下拉 · `TyControls Lists`(15)
+### 列表与下拉 · `TyControls Lists`(17)
 
 | 控件 | 说明 |
 |---|---|
 | `TTyComboBox` | 下拉框,可编辑,支持前缀补全 |
+| `TTyControlList` | 用一个条目模板绘制可滚动的虚拟列表 |
+| `TTyControlListButton` | 虚拟列表条目内的按钮 |
 | `TTyListBox` | 列表框 |
 | `TTyCheckListBox` | 每行带复选框的列表 |
 | `TTyMRUComboBox` | 记住最近输入的下拉框 |
@@ -242,7 +247,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyBreadcrumb` | 面包屑导航 |
 | `TTyHeaderControl` | 独立列头条 |
 
-### 容器与布局 · `TyControls Containers`(24)
+### 容器与布局 · `TyControls Containers`(29)
 
 | 控件 | 说明 |
 |---|---|
@@ -251,11 +256,14 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyCard` | 卡片:标题 / 内容 / 操作 |
 | `TTyExPanel` | 可折叠面板 |
 | `TTyExPanelActions` | 可折叠面板标题栏里的操作区,放这一节自己的按钮 |
+| `TTyPageScroller` | 给一个子控件加两端滚动箭头，内容放不下时才出现 |
 | `TTyAccordion` | 把可折叠面板上下堆叠成侧栏的各节,按权重分高度,边界可拖动,布局可保存 |
 | `TTyScrollBox` | 滚动容器 |
 | `TTyScrollPanel` | 拖到边缘自动滚动的容器 |
-| `TTyGridPanel` | 设计器网格容器,格子可直接拖入控件 |
-| `TTyRelativePanel` | 按相对关系布局的容器 |
+| [`TTyGridPanel`](docs/controls/gridpanel.md) | 设计器网格容器,格子可直接拖入控件,可跨列跨行,行列可按内容定长 |
+| [`TTyRelativePanel`](docs/controls/relativepanel.md) | 按相对关系布局的容器,规则在对象检查器里设,可参照多个兄弟、两边拉伸 |
+| [`TTyFlowPanel`](docs/controls/flowpanel.md) | 流式面板:控件依次排开,放不下自动换行,对应 `TFlowPanel` |
+| [`TTyStackPanel`](docs/controls/stackpanel.md) | 堆叠面板:控件一个挨一个排,每个可单独靠左、居中、靠右或拉满,对应 VCL 的 `TStackPanel` |
 | `TTyPageControl` | 多页容器,页面可直接拖入控件 |
 | `TTyTabSheet` | `TTyPageControl` 的页 |
 | `TTyTabSet` | 纯页签条,不承载页面 |
@@ -266,12 +274,14 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTySizeBox` | 右下角尺寸手柄 |
 | `TTyToolGroupPanel` | 工具分组容器 |
 | `TTyListGroupPanel` | 带分组标题的列表容器 |
+| `TTySplitView` | 可收起的侧栏:靠边停靠挤开内容,或浮在内容上;收起后整个隐藏或留一条窄边,开合有动画 |
+| `TTyNavigationView` | 竖向导航栏:图标加文字、只留图标、图标下加短字三种样式,汉堡按钮收展,放进可收起侧栏时跟着侧栏收展 |
 | `TTyTitleBar` | 自绘标题栏,配合 `TTyForm` |
 | `TTyEmpty` | 空状态:插画 + 文案 + 操作按钮 |
 | `TTyToolWindowBar` | IDE 式侧栏 / 底栏,工具窗口可拖到另一侧、布局可保存 |
 | `TTyToolWindowManager` | 工具窗口的跨侧拖动和布局保存 |
 
-### 数据视图 · `TyControls Data Views`(10)
+### 数据视图 · `TyControls Data Views`(11)
 
 | 控件 | 说明 |
 |---|---|
@@ -279,6 +289,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyDrawGrid` | 内容自绘的网格 |
 | `TTyTreeView` | 虚拟树,可承载百万节点;多列、三态复选、内联编辑、拖放 |
 | `TTyListView` | 列表视图:报表 / 图标 / 平铺等五种视图 + 分组 + 虚拟模式 |
+| [`TTyShellChangeNotifier`](docs/controls/shellchangenotifier.md) | 监视目录内的文件更改并通知应用 |
 | `TTyShellTreeView` | 文件系统目录树 |
 | `TTyShellListView` | 文件系统文件列表 |
 | `TTyCalendar` | 日历:日 / 月 / 年下钻 |
@@ -286,7 +297,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyImageView` | 图片查看器:平移、缩放、滤镜 |
 | `TTyPreviewBox` | 文件预览框 |
 
-### 数据感知 · `TyControls Data Controls`(22)
+### 数据感知 · `TyControls Data Controls`(24)
 
 单独的包 `tycontrols_db`,绑 `TDataSource` 的字段即用,外观跟随主题。说明见 [docs/controls/dbcontrols.md](docs/controls/dbcontrols.md),数据表格见 [docs/controls/dbgrid.md](docs/controls/dbgrid.md)。
 
@@ -313,6 +324,8 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyDBImage` | 绑 blob 字段的图片,与 LCL `TDBImage` 的存储格式互通 |
 | `TTyDBDateTimePicker` | 日期时间选择器,支持空值 |
 | `TTyDBCalendar` | 日历,选中的日期能写回字段 |
+| [`TTyDBRichEdit`](docs/controls/dbcontrols.md) | 编辑字段中的富文本或纯文本 |
+| [`TTyDBCtrlGrid`](docs/controls/dbctrlgrid.md) | 为每条记录重复显示一组数据感知控件 |
 | `TTyDBGrid` | 数据表格:一行一条记录,就地编辑、插入、删除、多选,行为照 LCL `TDBGrid` |
 
 ### 菜单 · `TyControls Menus`(4)
@@ -372,7 +385,7 @@ CharImage1.GlyphName := 'house';
 
 高级图表在独立项目 [TyAdvanceChart](https://github.com/ACTom/TyAdvanceChart) 里。
 
-### 对话框 · `TyControls Dialogs`(20)
+### 对话框 · `TyControls Dialogs`(26)
 
 | 控件 | 说明 |
 |---|---|
@@ -394,8 +407,14 @@ CharImage1.GlyphName := 'house';
 | `TTySavePictureDialog` | 保存图片对话框 |
 | `TTyOpenPreviewDialog` | 打开对话框 + 自定义预览 |
 | `TTySavePreviewDialog` | 保存对话框 + 自定义预览 |
+| [`TTyOpenTextFileDialog`](docs/controls/filedialog.md) | 打开文本文件并选择编码 |
+| [`TTySaveTextFileDialog`](docs/controls/filedialog.md) | 保存文本文件并选择编码 |
+| [`TTyTaskDialog`](docs/controls/taskdialog.md) | 显示命令链接、单选项、详细信息和进度 |
 | `TTyNotification` | 角落通知,自动消失 |
 | `TTyIconBrowserDialog` | 图标浏览器 |
+| `TTyPrintDialog` | 打印对话框(`tycontrols_print` 包),见 [printdialog.md](docs/controls/printdialog.md) |
+| `TTyPrinterSetupDialog` | 打印机设置对话框(`tycontrols_print` 包),见 [printersetupdialog.md](docs/controls/printersetupdialog.md) |
+| `TTyPageSetupDialog` | 页面设置对话框,带页面预览(`tycontrols_print` 包),见 [pagesetupdialog.md](docs/controls/pagesetupdialog.md) |
 
 几个大控件的完整能力见各自文档:[grid.md](docs/controls/grid.md)(`TTyStringGrid`)· [treeview.md](docs/controls/treeview.md)(`TTyTreeView`)· [ttyform.md](docs/controls/ttyform.md)(`TTyForm`)· [dbgrid.md](docs/controls/dbgrid.md)(`TTyDBGrid`)· [propertygrid.md](docs/controls/propertygrid.md)(`TTyPropertyGrid`)· [terminal.md](docs/controls/terminal.md)(`TTyTerminalView`)· [multitrackbar.md](docs/controls/multitrackbar.md)(多滑块)。
 
@@ -445,7 +464,7 @@ CharImage1.GlyphName := 'house';
 
 | 示例 | 内容 |
 |---|---|
-| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:21 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
+| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:222 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
 | [dbgrid](examples/classic/dbgrid/) | 数据表格:一千条订单,设计期列(勾选、查找、备注、金额格式),标题点击排序,多选删除,只读开关 |
 | [demo](examples/classic/demo/) | 综合演示:五十多种常用控件放在一个窗口里,工具栏切主题、亮暗、强调色、密度,可监视主题文件改动 |
 | [dialogs](examples/classic/dialogs/) | 全部自绘对话框:消息、输入、取色、字体、查找替换、进度、关于、图标浏览器等 |
@@ -540,6 +559,7 @@ TranslateUnitResourceStringsEx('', LangDir, 'tycontrols', 'tyControls.StrConsts'
 - 部署文件名是 `tycontrols.<语言>.po`,由源码里的 `tycontrols.strconsts.<语言>.po` 改名而来。第三个参数必须传 `'tycontrols'`(不能带点,LCL 会把点号后面当扩展名剥掉),第四个参数传真实单元名 `tyControls.StrConsts`。
 - 英文部署也要带 `tycontrols.en.po`,它是日历和日期框的月份、星期名跟随应用语言的开关。
 - 用了数据感知控件(`tycontrols_db`)的,再加一行 `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrConsts')`,部署 `tycontrols.db.strconsts.<语言>.po` 改名后的 `tycontrols_db.<语言>.po`。
+- 用了打印对话框(`tycontrols_print`)的,同样再加一行 `TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_print', 'tyControls.Print.StrConsts')`,部署 `tycontrols.print.strconsts.<语言>.po` 改名后的 `tycontrols_print.<语言>.po`。
 
 完整示例见 [examples/classic/demo](examples/classic/demo/)。
 

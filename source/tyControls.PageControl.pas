@@ -35,6 +35,10 @@ type
       then has the last word over. Reading it off the PAGE rather than off a parallel array
       is what makes a reorder carry the icon with its tab. }
     function  GetTabImageIndex(AIndex: Integer): Integer; override;
+    { #430: the page's TabWidth, as the tab's own width -- OnGetTabState has the last word. }
+    procedure GetTabStateAt(AIndex: Integer; var AState: TTyTabState); override;
+    { #431: the new-tab button adds a page (AddTabSheet); OnInitTab fills it. }
+    function  AddTabData: Integer; override;
     { The page's TabVisible -- except at design time, where every tab shows (the
       Delphi rule: you cannot click what is not there). }
     function  GetTabVisibleAt(AIndex: Integer): Boolean; override;
@@ -107,6 +111,14 @@ type
       TTyTabSheet and still return one. }
     property Pages[AIndex: Integer]: TTyCustomTabSheet read GetPage;
     property ActivePageIndex: Integer read FTabIndex write SetTabIndex default -1;
+    { #430. Raised from the header engine, where it is protected because TTyRibbon's one-row
+      chrome cannot follow a band that grows. }
+    property TabWordWrap;
+    { #431. Raised from the header engine (protected there: the ribbon's chevron holds the
+      band's end). }
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     { Published by TTyPageControl, as TPageControl does. It was public-only, so the designer
       and the .lfm could pick the shown page only by INDEX -- and an index silently points at
       a different page the moment someone reorders the tabs, while a page reference does
@@ -199,6 +211,19 @@ type
       is skipped by TWriter and reported unreadable by the Object Inspector. }
     property MultiLine;
     property RaggedRight;
+    { #430: tab widths (views of --tab-width / --tab-min-width / --tab-max-width in
+      StyleOverride) and wrapped captions. A page's own width is TTyTabSheet.TabWidth. }
+    property TabWidth;
+    property TabMinWidth;
+    property TabMaxWidth;
+    property TabWordWrap;
+    { #429: owner-drawn tabs. }
+    property OnDrawTab;
+    property OnDrawTabContent;
+    { #431: the new-tab (adds a page; OnInitTab fills it) and all-tabs buttons. }
+    property ShowAddTabButton;
+    property ShowTabsMenuButton;
+    property OnInitTab;
     { Docking, republished exactly as TPageControl does. Same story as TTyPanel and
       TTyGroupBox: every member is TWinControl's or TControl's own, the dock manager is
       LCL code we do not touch, and a real drag docks a control into a ty page control with
@@ -310,6 +335,18 @@ begin
     Result := FPages[AIndex].ImageIndex
   else
     Result := -1;
+end;
+
+procedure TTyCustomPageControl.GetTabStateAt(AIndex: Integer; var AState: TTyTabState);
+begin
+  inherited GetTabStateAt(AIndex, AState);
+  if (AIndex >= 0) and (AIndex < Length(FPages)) and (FPages[AIndex] <> nil) then
+    AState.Width := FPages[AIndex].TabWidth;
+end;
+
+function TTyCustomPageControl.AddTabData: Integer;
+begin
+  Result := AddTabSheet.PageIndex;
 end;
 
 function TTyCustomPageControl.GetTabVisibleAt(AIndex: Integer): Boolean;

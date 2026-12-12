@@ -12,11 +12,12 @@ uses
   tyControls.GlyphButtons, tyControls.ButtonGroup, tyControls.ColorGrid, tyControls.ColorPalette,
   tyControls.Calculator, tyControls.Grid, tyControls.HeaderControl, tyControls.HSColorPicker,
   tyControls.LColorPicker, tyControls.ImageView, tyControls.Edit, tyControls.Columns,
-  tyControls.ListBox, tyControls.CheckBox, tyControls.Segmented,
+  tyControls.ListBox, tyControls.ControlList, tyControls.CheckBox, tyControls.Segmented,
   tyControls.TreeView, tyControls.ListView, tyControls.ToggleSwitch,
   tyControls.Menu, tyControls.RibbonBackstage,
   { focusable side, added when the tables were extended from 47 classes to all 105 }
   tyControls.LabeledEdit, tyControls.MaskEdit, tyControls.URLEdit, tyControls.EditButton, tyControls.FileNameEdit, tyControls.DirectoryEdit,
+  tyControls.SearchBox, tyControls.HotKey,
   tyControls.ComboEdit, tyControls.NumericEdit,
   tyControls.CurrencyEdit, tyControls.CalcEdit, tyControls.CalcCurrencyEdit,
   tyControls.TrackEdit, tyControls.FloatSpinEdit, tyControls.SpinEdit,
@@ -33,21 +34,24 @@ uses
   tyControls.Rating, tyControls.TrackBar, tyControls.MultiTrackBar, tyControls.Pagination,
   tyControls.Memo, tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.Terminal,
   tyControls.TreeSelect, tyControls.Cascader, tyControls.RibbonGallery,
-  tyControls.ListGroupPanel, tyControls.RibbonAppMenu,
+  tyControls.ListGroupPanel, tyControls.RibbonAppMenu, tyControls.NavigationView,
+  tyControls.SplitView,
   { non-focusable side }
   tyControls.Panel, tyControls.Card, tyControls.GroupBox, tyControls.TabSheet,
   tyControls.FormSurface, tyControls.ToolBar, tyControls.ColorToolButton, tyControls.StatusBar,
   tyControls.Ribbon, tyControls.RibbonQuickAccess, tyControls.Empty,
-  tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.CheckGroup,
+  tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.PageScroller,
+  tyControls.CheckGroup,
   tyControls.RadioGroup, tyControls.ToolGroupPanel, tyControls.ScrollBox,
-  tyControls.RelativePanel, tyControls.PaintPanel, tyControls.ControlBar,
+  tyControls.RelativePanel, tyControls.FlowPanel, tyControls.StackPanel, tyControls.PaintPanel, tyControls.ControlBar,
   tyControls.Transfer, tyControls.Steps,
   { non-focusable side, same extension }
   tyControls.GridPanel, tyControls.ScrollPanel, tyControls.CoolBar, tyControls.ToolBarEx,
-  tyControls.HtmlLabel, tyControls.PreviewBox, tyControls.Form,
+  tyControls.HtmlLabel, tyControls.LinkLabel, tyControls.PreviewBox, tyControls.Form,
   { the data-aware controls (tycontrols_db), both sides }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.DateTime,
-  tyControls.DB.Navigator, tyControls.DB.Grid;
+  tyControls.DB.Navigator, tyControls.DB.Grid, tyControls.DB.Image, tyControls.DB.RichEdit,
+  tyControls.DB.CtrlGrid;
 
 type
   { Any windowed TyControl, as a class reference — TabStop is published on
@@ -244,7 +248,7 @@ begin
     TTyColorPalette,
     { already focusable before this pass — listed so a regression shows up as a failure,
       and because several of them only got their DECLARED default fixed in it }
-    TTyEdit, TTyListBox, TTyCheckBox, TTySegmented, TTyTreeView, TTyListView,
+    TTyControlList, TTyEdit, TTyListBox, TTyCheckBox, TTySegmented, TTyTreeView, TTyListView,
     TTyCalculator, TTyToggleSwitch, TTyRibbonBackstage,
 
     { ===== the extension: the 47 focusable families the tables used to miss ==========
@@ -271,7 +275,7 @@ begin
       and inherit its `default True` — listed individually because a DESCENDANT can re-set
       TabStop in its own constructor and the declared default lives on the ancestor, so the
       pair only stays consistent if each concrete class is checked. }
-    TTyLabeledEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTyComboEdit, TTyNumericEdit, TTyCurrencyEdit,
+    TTyLabeledEdit, TTyMaskEdit, TTyURLEdit, TTyEditButton, TTyFileNameEdit, TTyDirectoryEdit, TTySearchBox, TTyHotKey, TTyComboEdit, TTyNumericEdit, TTyCurrencyEdit,
     TTyCalcEdit, TTyCalcCurrencyEdit, TTyTrackEdit, TTyFloatSpinEdit, TTySpinEdit,
     { the drop-down family: the FIELD takes the tab stop and owns the keyboard (typing,
       Alt+Down, arrows through the list). Their popup lists are separately forced to
@@ -314,6 +318,9 @@ begin
       both say True. Named here explicitly so nobody "corrects" it onto the container table
       on the strength of the word Panel. }
     TTyListGroupPanel,
+    { TTyNavigationView is a list of pages: its arrow keys move the keyboard's item and Enter
+      selects it, as Delphi's does. }
+    TTyNavigationView,
     { TTyRibbonGallery holds focus itself; its internal TTyGalleryGrid is forced to
       TabStop=False (tyControls.RibbonGallery.pas:224) for the same one-stop-per-widget
       reason the combos have. }
@@ -327,9 +334,9 @@ begin
     TTyDBEdit, TTyDBMaskEdit, TTyDBNumericEdit, TTyDBCurrencyEdit, TTyDBSpinEdit,
     TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch, TTyDBSegmented,
     TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox, TTyDBListBox, TTyDBLookupListBox,
-    TTyDBDateTimePicker, TTyDBCalendar,
-    { The data-aware grid is a grid: it takes the keys, as the string grid does. }
-    TTyDBGrid);
+    TTyDBDateTimePicker, TTyDBCalendar, TTyDBImage, TTyDBRichEdit,
+    { Both data-aware grids handle record-navigation keys on the grid itself. }
+    TTyDBGrid, TTyDBCtrlGrid);
 end;
 
 { Containers and chrome. Every one of these either holds the real controls as children
@@ -346,8 +353,10 @@ begin
     {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     TTyPanel, TTyCard, TTyGroupBox, TTyTabSheet, TTyFormSurface, TTyScrollBox,
     {$POP}
-    TTyRelativePanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
+    TTyRelativePanel, TTyFlowPanel, TTyStackPanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
     TTyRadioGroup, TTyToolGroupPanel, TTyEmpty,
+    { the collapsible side pane: its controls are its children }
+    TTySplitView,
     { bars / chrome }
     TTyToolBar, TTyStatusBar, TTyRibbonGroup, TTyRibbonQuickAccess, TTySplitter,
     { #143: a menu bar takes no focus, as a native one takes none. It used to, on every click,
@@ -364,6 +373,8 @@ begin
 
     { containers — same rule as the ones above: the real controls are their children }
     TTyGridPanel, TTyScrollPanel, TTyCoolBar, TTyToolBarEx,
+    { #479: the page scroller -- its child takes the focus, its arrows never do }
+    TTyPageScroller,
     { TTyGridCell is the designer cell INSIDE a TTyGridPanel (RegisterNoIcon, so it is
       streamed and selectable but never dragged from the palette). It is a drop target for
       other controls and has no keyboard of its own. }
@@ -386,11 +397,15 @@ begin
     { The colour tool button is a tool button (#298): the same reason. }
     TTyColorToolButton,
     { TTyHtmlLabel renders markup; it is a LABEL, so it stays out of the focus order like
-      every other label (TTyLinkLabel and friends are graphic controls and cannot be here at
+      every other label (TTyShadowLabel and friends are graphic controls and cannot be here at
       all — this table only holds windowed classes). Its constructor says so explicitly,
       tyControls.HtmlLabel.pas:366, because it descends from TTyCustomControl rather than
       from a label base and would otherwise just inherit LCL's False by accident. }
     TTyHtmlLabel,
+    { #426: TTyLinkLabel is windowed now so that its link CAN take the keyboard, but it stays
+      out of the Tab order until the author puts it there, as VCL's TLinkLabel (TabStop
+      False): a form built before keeps its Tab order. }
+    TTyLinkLabel,
     { TTyPreviewBox displays a rendering; there is nothing to type into it and nothing its
       arrow keys would move. }
     TTyPreviewBox,
@@ -917,9 +932,9 @@ begin
     TTyDBEdit, TTyDBMaskEdit, TTyDBNumericEdit, TTyDBCurrencyEdit, TTyDBSpinEdit,
     TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch, TTyDBSegmented,
     TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox, TTyDBListBox, TTyDBLookupListBox,
-    TTyDBDateTimePicker, TTyDBCalendar,
-    { The data-aware grid is a grid: it takes the keys, as the string grid does. }
-    TTyDBGrid,
+    TTyDBDateTimePicker, TTyDBCalendar, TTyDBImage,
+    { Both data-aware grids handle record-navigation keys on the grid itself. }
+    TTyDBGrid, TTyDBCtrlGrid,
     { The property grid: a value list editor with an inline editor of its own (#65). }
     TTyPropertyGrid);
 end;

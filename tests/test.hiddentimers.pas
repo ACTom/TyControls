@@ -12,7 +12,7 @@ interface
 uses
   Classes, SysUtils, Controls, Forms, ExtCtrls, fpcunit, testregistry,
   tyControls.ActivityIndicator, tyControls.GearActivityIndicator, tyControls.AnalogClock,
-  tyControls.ActivityBar;
+  tyControls.ActivityBar, ComCtrls, tyControls.ProgressBar;
 
 type
   THiddenTimersTest = class(TTestCase)
@@ -32,6 +32,7 @@ type
     procedure TestGearActivityIndicator;
     procedure TestAnalogClock;
     procedure TestActivityBar;
+    procedure TestProgressBarMarquee;
     procedure TestARunningClockSavesNoTime;
   end;
 
@@ -144,6 +145,16 @@ end;
 procedure THiddenTimersTest.TestActivityBar;
 begin
   CheckStopsAndStarts(TTyActivityBar.Create(FForm));
+end;
+
+{ #492: a progress bar's marquee. }
+procedure THiddenTimersTest.TestProgressBarMarquee;
+var
+  b: TTyProgressBar;
+begin
+  b := TTyProgressBar.Create(FForm);
+  b.Style := pbstMarquee;
+  CheckStopsAndStarts(b);
 end;
 
 function THiddenTimersTest.FormText: string;

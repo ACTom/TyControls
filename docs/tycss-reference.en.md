@@ -200,8 +200,8 @@ and text controls to reference. They are ordinary `--` variables and theme autho
 | `--input-border` | `var(--border)` | The frame of the same field controls; separate from `--border`, so a skin can frame its fields without also recolouring dividers, grid lines and panel frames |
 | `--grid-bg` | `var(--surface)` | The data grid's body |
 | `--richedit-colors` | `document` | The rich edit's look: `document` (white paper, does not follow the theme) or `theme` (ground and text follow the theme); read by `TTyRichEdit`, written in the control's own StyleOverride as `ColorMode`; any other word is ignored and the layer above decides |
-| `--paper` | `#FFFFFF` | The paper of the rich edit's document look; the theme look reads only the one in the control's own StyleOverride (= `PaperColor`) |
-| `--paper-ink` | `#000000` | "Automatic" text in the document look, and automatic table borders; the control's own font colour (`Font.Color`) wins when set; an ink with poor contrast against the paper is drawn in its opposite (text stays readable on dark paper); the caret and the column-drag line take the colour automatic text gets on the paper |
+| `--paper` | `#FFFFFF` | The paper of the rich edit's document look; the theme look reads only the one in the control's own StyleOverride (= `PaperColor`). The page setup dialog's preview (`tycontrols_print`) draws its sheet in it too |
+| `--paper-ink` | `#000000` | "Automatic" text in the document look, and automatic table borders; the control's own font colour (`Font.Color`) wins when set; an ink with poor contrast against the paper is drawn in its opposite (text stays readable on dark paper); the caret and the column-drag line take the colour automatic text gets on the paper. The page setup dialog's preview draws its lines of text and the sheet's shadow in it, faded (the sheet's edge in `--border`, the margins in `--accent`) |
 | `--paper-selection` | `alpha(var(--accent), 0.30)` | The document look's selection ground |
 | `--paper-link` | `#0563C1` | "Automatic" links in the document look; change it too for dark paper |
 
@@ -258,7 +258,7 @@ length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; 
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyPopover`, for its six `--popover-*` tokens (it is not a
 control, but its `StyleOverride` follows the same rule); `TTyTabSet` and `TTyPageControl`, for the
-close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7). Other controls take the theme's values only,
+close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyButton` and `TTyGlyphButton`, for the five `--commandlink-*` tokens; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`, `--toolbar-marked-background` and `--toolbar-indeterminate-opacity`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; `TTyFlowPanel`, for `--flowpanel-spacing`, and `TTyStackPanel`, for `--stackpanel-spacing` (the panels' `Spacing` property reads and writes it); the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7); `TTyHeaderControl`, for `--headercontrol-icon-size`, `--headercontrol-icon-gap`, and the `--checkbox-size` / `--checkbox-gap` it sizes its section check boxes by; `TTyNavigationView`, for its `--navview-*` size tokens and `--navview-selection-style`; `TTySplitView`, for `--splitview-animation-duration`. Other controls take the theme's values only,
 for now -- except for `--over-parent-chrome` (§3.6), which every control reads.
 Versions before 3.0.4 ignore `--`
 declarations in a control's `StyleOverride`, so a form saved with them still loads there.
@@ -404,6 +404,7 @@ These hold for the grid, the list view and the tree alike.
 | `--grid-selected-bg`, `--grid-selected-color` | a colour | `--accent`, `--on-accent` | The selection. |
 | `--grid-selected-hover-bg` | a colour | `--grid-selected-bg` | The selection under the pointer. |
 | `--grid-selected-inactive-bg`, `--grid-selected-inactive-color` | a colour | a pale accent, `--on-surface` | The selection while the grid has no focus. |
+| `--dbctrlgrid-selected-bg` | a colour | a pale accent | The current record background for `TyDBCtrlGridPanel:selected`. Set `SelectedColor` to override it on one grid. |
 | `--grid-active-cell-bg`, `--grid-active-cell-color` | a colour | `--surface-active`, `--on-surface` | The cursor's cell. |
 | `--grid-focus-ring-width` | a length | `0` | A ring round the cursor's cell. |
 | `--grid-focus-ring-color`, `--grid-focus-ring-style` | a colour, as the lines' style | the grid's border colour, `solid` | Its colour and dash. |
@@ -601,6 +602,7 @@ or in the `StyleOverride` of one track bar.
 | `--track-thumb-length` | length | `12px` | The size of the thumb along the track. |
 | `--track-thumb-thickness` | length | fills the track's band | The size of the thumb across the track. More than the band is the band. |
 | `--track-thumb-radius` | length | the `border-radius` of the `TyTrackThumb` rule | The corner radius of the thumb. |
+| `--track-tip-gap` | length | `4px` | How far the value tip shown while a thumb is dragged (`PositionToolTip`, #425) stands from the thumb. The tip itself is the themed hint, styled by `TyHint`. The multi-thumb sliders read it too. |
 
 A circle: as long as it is thick, with the default radius.
 
@@ -684,6 +686,148 @@ the footer are `--muted`. The version pill is `--accent` text on a faint mix of 
 page's ground.
 
 New in 3.0.5. Earlier versions read none of these tokens.
+
+### 3.13 The check list's header rows
+
+The header rows of `TTyCheckListBox` (`Header[]`, a group caption over the items below it) are drawn by
+the `TyCheckListHeader` rule, which reads the two tokens below. As with the tokens of §3.4, set them in
+a theme's `:root` for every check list, or in one list's `StyleOverride` for that list alone -- a
+list's `HeaderColor` and `HeaderBackgroundColor` properties read and write these two tokens in its own
+`StyleOverride`.
+
+| Token | Value | Default | Meaning |
+|---|---|---|---|
+| `--checklist-header-color` | a colour | `--on-surface` | The header's text colour. |
+| `--checklist-header-background` | a colour | `--on-surface` at 8% | The header's band. A light wash over the list's ground, so it reads as a band on a light list and on a dark one. |
+
+```css
+/* every check list's headers: accent band, white text */
+:root { --checklist-header-background: var(--accent); --checklist-header-color: var(--on-accent); }
+```
+
+The rest of the look -- weight, padding -- is in the `TyCheckListHeader` rule (the base layer has bold
+and `--pad-control`; `:disabled` uses `--muted`). The whole rule is in the base layer, so every
+built-in skin draws it in its own colours.
+
+New in 4.0.
+
+### 3.14 The width of a tab and the buttons at the strip's end
+
+How wide the tabs of `TTyTabSet` and `TTyPageControl` (and of `TTyRibbon`) are, and how large the two
+buttons at the strip's end are, comes from the tokens below. They go in the theme, or in one
+control's `StyleOverride`; the `TabWidth`, `TabMinWidth` and `TabMaxWidth` properties of a strip read
+and write the first three in its own `StyleOverride`. Lengths are logical pixels and scale with the DPI.
+
+| Token | Default | Meaning |
+|---|---|---|
+| `--tab-width` | `0px` | Every tab this wide, close slot and icon included. `0`: as wide as its caption. |
+| `--tab-min-width` | `48px` | The narrowest a tab sized by its caption gets (a tab with a close slot adds the slot). `0`: no floor. |
+| `--tab-max-width` | `0px` | The widest a tab sized by its caption gets; a longer caption ends in an ellipsis. `0`: no cap. A floor above the cap wins. |
+| `--tab-button-width` | `28px` | How much of the strip each of the new-tab and all-tabs buttons takes. |
+| `--tab-button-size` | `22px` | The side of a button's chip. |
+| `--glyph-tab-add` | the built-in + | The new-tab button's mark, written as in §9 item 16. |
+| `--glyph-tab-menu` | the drop-down V (`--glyph-dropdown`) | The all-tabs button's mark. |
+
+The two buttons' colours and chips are the `TyTabButton` rule: at rest only the mark shows (`color`),
+`:hover` is the chip under the pointer and `:active` the chip while pressed. In a `TTyTabSet` with
+`MultiSelect`, a selected tab other than the current one wears a `TyTabSelection` layer (by default
+`background: var(--selection)`). Both are typeKeys of their own in the built-in theme, so every skin
+has them; a skin changes them by writing its own rule.
+
+```css
+/* The whole application: no tab wider than 200px */
+:root { --tab-max-width: 200px; }
+/* Buttons with a chip at rest too */
+TyTabButton       { background: var(--surface-tab-rest); color: var(--on-surface); border-radius: 999px; }
+TyTabButton:hover { background: var(--surface-tab-hover); }
+```
+
+New in 4.0.
+
+### 3.15 A shape's dashes and fill patterns
+
+A `TTyShape`'s outline can be dashed and its inside filled with hatching (`Pen.Style` and
+`Brush.Style` of VCL's `TShape`). As with the tokens of §3.4, they go in the theme for every shape, or
+in one shape's `StyleOverride` for that shape alone.
+
+| Token | Values | Default | Meaning |
+|---|---|---|---|
+| `--shape-pen-style` | `solid` / `dashed` / `dotted` / `dash-dot` / `dash-dot-dot` / a list of lengths | `solid` | How the outline is dashed. |
+| `--shape-brush-style` | `solid` / `none` / `horizontal` / `vertical` / `fdiagonal` / `bdiagonal` / `cross` / `diagcross` | `solid` | How the inside is filled. |
+| `--shape-hatch-size` | length | `8px` | The distance between two hatch lines. |
+| `--shape-hatch-width` | length | `1px` | How thick a hatch line is. |
+
+The dash words are measured in border widths, so a thicker border has longer dashes, as a CSS dashed
+border does: `dotted` is 1 on, 1 off, `dashed` 3 on, 3 off, `dash-dot` 3, 2, 1, 2 and `dash-dot-dot`
+3, 2, 1, 2, 1, 2. A 1 px `dotted` or `dashed` outline therefore looks like the tree view's lines of the
+same name (§3.5). Lengths work as in SVG's `stroke-dasharray`: dash first, then gap, in logical pixels
+scaled with the DPI; an odd count is repeated once, so `6px 2px 2px 2px` is a dash-dot line. A value
+it cannot read draws a solid line.
+
+The hatches are VCL's six: `horizontal` lines, `vertical` lines, `fdiagonal` lines from top left to
+bottom right (`\`), `bdiagonal` lines from bottom left to top right (`/`), `cross` a square grid and
+`diagcross` a diagonal one. The lines are drawn in the fill colour (`background`) and nothing is drawn
+between them, so what lies behind the shape shows through, as with a VCL hatch brush in transparent
+mode. The lines start from the control's top left corner, so shapes side by side hatch in step. `none`
+fills nothing and draws the outline only (VCL's `bsClear`).
+
+```css
+/* Every shape of the application gets a dashed outline */
+:root { --shape-pen-style: dashed; }
+```
+
+For one shape:
+
+```text
+background: var(--accent); --shape-brush-style: diagcross; --shape-pen-style: dotted;
+```
+
+Neither changes where a click lands: the gaps of a dashed outline, the space between hatch lines and
+the inside of a `none` shape all count as the shape.
+
+New in 4.0. `TTyShape`'s `PenStyle` and `BrushStyle` properties set the first two tokens in the
+shape's own `StyleOverride`; see [controls/shape.md](controls/shape.md) section 3.
+
+### 3.16 The busy indicator's colour
+
+The lit parts of a `TTyActivityIndicator` (the turning arc, the dots, the lit sectors and spokes, the
+refresh arrow) are drawn in the `background` of the `TyActivityIndicatorFill` rule, unless
+`--activity-indicator-color` is something other than `transparent`.
+
+| Token | Values | Default | Meaning |
+|---|---|---|---|
+| `--activity-indicator-color` | colour | `transparent` | The lit parts' colour. `transparent` means none of its own. |
+
+In the theme it reaches every indicator, in one indicator's `StyleOverride` that one alone. Its
+`IndicatorColor` property sets this token; see
+[controls/activityindicator.md](controls/activityindicator.md) section 3. The dim parts (the track
+ring, the unlit sectors and spokes) stay the `background` of the `TyActivityIndicator` rule.
+
+New in 4.0.
+
+### 3.17 The button group and the list group panel
+
+`TTyButtonGroup` reads these when its buttons carry icons, stand apart or are dragged, and
+`TTyListGroupPanel` when an item or a group is dragged. As with the tokens of §3.4, put them in
+the theme's `:root`, or in one control's `StyleOverride`. All are logical pixels and scale with
+the DPI.
+
+| Token | Default | Meaning |
+|---|---|---|
+| `--buttongroup-icon-size` | `16px` | The side of a button's icon. |
+| `--buttongroup-icon-gap` | `6px` | The space between the icon and the caption. |
+| `--buttongroup-gap` | `2px` | The space between buttons that stand apart (`ButtonWidth` or `ButtonHeight` set). The segments of the default bar touch, and do not read it. |
+| `--buttongroup-insert-width` | `2px` | The thickness of the mark that shows where a dragged button will land. |
+| `--listgroup-insert-width` | `2px` | The thickness of the mark that shows where a dragged item or group will land. |
+
+Both marks are drawn in `--accent`. The list group panel's other size tokens are in
+[controls/listgrouppanel.md](controls/listgrouppanel.md).
+
+```text
+--buttongroup-icon-size: 20px; --buttongroup-gap: 4px;
+```
+
+New in 4.0.
 
 ---
 
@@ -1382,7 +1526,7 @@ The following six keys **share one rule block** with byte-identical values, each
 
 | typeKey | What it paints | Resolved by |
 |---|---|---|
-| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`). A button inside a field's frame (`TTyEditButton` and its descendants, the arrow of `TTyComboEdit`, the spin buttons) takes its `background` / `color`: at rest (a `TTyEditButton` that is not `Flat`), `:hover`, `:active`, `:disabled`; a `:disabled` that only gives `opacity` fades the fill and the ink together; with `render-style: bevel3d` / `inset3d` a `TTyEditButton` that is not `Flat` is drawn as that 3D button |
+| `TyButton` | Regular button frame + text | `TTyButton` (and the family members that do not override the key: `TTyGlyphButton`, `TTyColorButton`, `TTyDropDownButton`, `TTyMenuButton`, `TTyTransferArrowButton`). A button inside a field's frame (`TTyEditButton`'s two buttons and its descendants, the arrow of `TTyComboEdit`, the spin buttons) takes its `background` / `color`: at rest (a `TTyEditButton` that is not `Flat`), `:hover`, `:active`, `:disabled`; a `:disabled` that only gives `opacity` fades the fill and the ink together; with `render-style: bevel3d` / `inset3d` a `TTyEditButton` that is not `Flat` is drawn as that 3D button |
 | `TySpeedButton` | Toolbar speed buttons | `TTySpeedButton` |
 | `TyGlyphContainerButton` | Buttons with a glyph container | `TTyGlyphContainerButton` |
 | `TyRibbonAppMenu` | The application menu button at the ribbon's top-left | `TTyRibbonAppMenu` |
@@ -1406,8 +1550,8 @@ The following seven keys share one rule block (transparent background + `--on-su
 | typeKey | What it paints | Resolved by |
 |---|---|---|
 | `TyLabel` | Static caption text | `TTyLabel`, `TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands) | `TTyHtmlLabel` |
-| `TyLinkLabel` | The link label's **box** (font/content, not the link ink) | `TTyLinkLabel` |
+| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands); the `:focus` `outline` is drawn round the link that has the keyboard (#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | The link label's **box** (font/content, not the link ink); the `:focus` `outline` is drawn round the link's text (#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | Text with a drop shadow | `TTyShadowLabel` |
 | `TyGlowLabel` | Text with a glow | `TTyGlowLabel` |
 | `TyDivider` | Divider line and its embedded caption | `TTyDivider` |
@@ -1427,7 +1571,7 @@ States: `:disabled` only (`opacity`).
 
 | typeKey | What it paints | Resolved by | States / variants |
 |---|---|---|---|
-| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyLabeledEdit`/`TTyEditButton`/`TTyFileNameEdit`/`TTyDirectoryEdit`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`). The display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
+| `TyEdit` | Single-line input | `TTyEdit` and the family members that do not override the key (`TTyLabeledEdit`/`TTyEditButton`/`TTyFileNameEdit`/`TTyDirectoryEdit`/`TTySearchBox`/`TTyHotKey`/`TTyMaskEdit`/`TTyCurrencyEdit`/`TTyURLEdit`/`TTyNumericEdit`/`TTyCalcEdit`/`TTyValueEdit`/`TTyComboEdit`/`TTyTrackEdit`). The display strip of `TTyCalculator` also resolves it explicitly | `:hover` `:focus` `:disabled` |
 | `TySpinEdit` | Numeric spinner input | `TTySpinEdit` | `:hover` `:focus` `:disabled` |
 | `TyMemo` | Multi-line text box | `TTyMemo` | `:hover` `:focus` `:disabled` |
 | `TyComboBox` | Dropdown field (the dropdown arrow uses `color`) | `TTyComboBox` and the 11 other members of its family; `TTyTreeSelect` shares it deliberately (§8.5) | `:hover` `:focus` `:disabled` |
@@ -1452,13 +1596,14 @@ States: `:disabled` only (`opacity`).
 | `TyRadioButton` | The radio circle | `TTyRadioButton` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleSwitch` | The switch track (`:active` is added while `Checked=True`) | `TTyToggleSwitch` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleKnob` | The switch knob (a tier-a colored surface) | `TTyToggleSwitch` | none |
+| `TyToggleSwitchState` | The state text beside a switch (`ShowStateCaption`, #424); `:active` is added while it is on. Whatever the rule leaves out (the ink, the font) is the switch's own, so a switch with `.on-titlebar` needs no rule of its own; the default theme sets only `font-weight` | `TTyToggleSwitch` | `:active` `:disabled` |
 | `TyTrackBar` | Slider track | `TTyTrackBar` | `:focus` `:disabled` |
 | `TyRangeTrackBar` / `TyMultiTrackBar` / `TyGradientTrackBar` | The multi-thumb sliders themselves; parent key `TyTrackBar`, so without rules of their own they look like `TTyTrackBar` | `TTyRangeTrackBar` / `TTyMultiTrackBar` / `TTyGradientTrackBar` | `:focus` `:disabled` |
 | `TyTrackThumb` | Slider thumb (tier-a). The `:focus` `outline` is drawn **inside** the thumb (`outline-offset` moves it in); the default theme draws a ring in `--on-accent`. The multi-thumb sliders add two variants after a thumb's own class: `.removing` (a thumb dragged off the track that goes on release; the control multiplies its `opacity` into that thumb's colours, `--disabled-opacity` in the default theme) and `.stop` (a stop of `TTyGradientTrackBar`, filled with its own colour; the default theme gives it a 1px `--on-surface` edge). A theme that writes its own `TyTrackThumb` rules has to write these two as well (§8.1) | `TTyTrackBar`, `TTyRangeTrackBar`, `TTyMultiTrackBar`, `TTyGradientTrackBar`, `TTyTrackEdit` | `:hover` `:active` `:focus` (the thumb the arrow keys move, while the control has the focus) |
 | `TyTrackSelection` | Slider selection range (`SelStart..SelEnd`) and the ranges of `TTyRangeTrackBar`, reads `background` and `border-radius` | `TTyTrackBar`, `TTyRangeTrackBar` | none |
 | `TyTrackSegment` | A stretch of `TTyMultiTrackBar` between two thumbs, resolved with the `StyleClass` of its `Segments` item; reads `background` and `border-radius`. Without a class it is not drawn; the default theme has `.success`, `.warning` and `.danger` variants | `TTyMultiTrackBar` | none |
 | `TyProgressBar` | Progress bar track | `TTyProgressBar` | `:disabled` |
-| `TyProgressFill` | Progress fill segment (tier-a); only the leading corners are rounded while partially filled | `TTyProgressBar` | none |
+| `TyProgressFill` | Progress fill segment (tier-a); only the leading corners are rounded while partially filled. With `Style = pbstMarquee` it is the block that runs along the track. With `State = pbsError` / `pbsPaused` its background gives way to the tokens `--progress-error` / `--progress-paused` (a theme without them gets `--danger` / `--warning`; the control's own `StyleOverride` comes first), 4.0 | `TTyProgressBar` | none |
 
 #### 8.2.6 Containers and panels
 
@@ -1478,7 +1623,9 @@ in the application:
 | `TySizeBox` | The resize grip in the bottom-right corner | `TTySizeBox` |
 | `TyControlBar` | Dockable toolbar container and its decorative grippers | `TTyControlBar` |
 | `TyCoolBar` | Draggable banded toolbar (grippers are interactive) | `TTyCoolBar` |
-| `TyColorGrid` | Color swatch matrix and selection ring | `TTyColorGrid` |
+| `TyColorGrid` | Color swatch matrix and selection ring. The keyboard focus cell's outer ring is `--focus-ring` (`--accent` without one); the foreground / background marks (#439) and the focus cell's inner line take whichever of the text colour and `--surface` lies further from the swatch | `TTyColorGrid` |
+| `TyFlowPanel` | The flow panel's frame, background and padding; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The children sit inside the padding, `--flowpanel-spacing` (§9 item 15) apart | `TTyFlowPanel` |
+| `TyStackPanel` | The stack panel's frame, background and padding; under `TyPanel` the same way, its children `--stackpanel-spacing` apart | `TTyStackPanel` |
 | `TyColorPalette` | The colour card's frame, background and text; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The selection ring is `--accent`, a hovered text row `--surface-hover`, the keyboard focus `--focus-ring`; sizes are the `--colorpalette-*` tokens in §9 item 15 | `TTyColorPalette` |
 | `TyShape` | Vector primitives (ellipse/rectangle/triangle/line) | `TTyShape` |
 | `TyStarShape` | Star primitive | `TTyStarShape` |
@@ -1497,6 +1644,7 @@ This block has **no state rules**. To fade a disabled image you must write
 | `TyExPanelActions` | The action area at the trailing end of a collapsible panel's header. No built-in `background`: it then carries on the band's fill, top line and focus ring; with one it paints its own. Its row of children reads `--expander-actions-pad` / `--expander-actions-gap` | `TTyExPanelActions` | — |
 | `TyAccordion` | The stacking container's frame (built in: the surface colour, no border) | `TTyAccordion` | — |
 | `TyAccordionSplitter` | The drag strip between two neighbouring expanded sections of a stack (built in at rest: `background: none`); its thickness is `--accordion-splitter-size` | `TTyAccordion` | `:hover` (pointer on the strip), `:active` (while dragged) |
+| `TyPageScroller` | The surface under a page scroller's (`TTyPageScroller`) child: its margins, and the room left when the child is shorter than the scroller (built in: the surface colour, no border). The arrows at the ends are glyph buttons with the `ghost` class (they resolve `TyButton.ghost`); their thickness is `--pagescroller-button-size` and one step scrolls `--pagescroller-step` | `TTyPageScroller` | — |
 | `TyGroupBox` | Group box (**must declare `background`**, used to mask the border line behind the caption) | `TTyGroupBox`, `TTyRadioGroup`, `TTyCheckGroup`; the group caption bands of `TTyOfficeListBox`/`TTyOfficeComboBox` also resolve it | — |
 | `TyToolGroupPanel` | Ribbon-style command cluster (shares a block with `TyGroupBox`) | `TTyToolGroupPanel` | — |
 | `TyGridPanel` | **Deliberately undefined** (§8.4) | `TTyGridPanel` | — |
@@ -1516,12 +1664,16 @@ This block has **no state rules**. To fade a disabled image you must write
 
 | typeKey | What it paints | Resolved by | States |
 |---|---|---|---|
+| `TyControlList` | Virtual list frame, inherits `TyListBox` | [`TTyControlList`](controls/controllist.md) | `:hover` `:focus` `:disabled` |
+| `TyControlListItem` | Template row, inherits `TyListItem` | [`TTyControlList`](controls/controllist.md) | `:hover` `:active` `:focus` `:disabled` |
+| `TyControlListButton` | Row button, inherits `TyButton` | [`TTyControlListButton`](controls/controllist.md) | `:hover` `:active` `:disabled` |
 | `TyListBox` | List frame | `TTyListBox` and 14 family members that do not override the key; the dropdown bodies of `TTyComboBox`/`TTyValueListEditor`, `TTyPopupSurface`, and `TTyGalleryGrid` (the gallery popup grid) also resolve it | `:hover` `:focus` `:disabled` |
 | `TyValueListEditor` | Property grid frame (shares a block with `TyListBox`) | `TTyValueListEditor` | `:hover` `:focus` `:disabled` |
 | `TyRibbonGallery` | The ribbon gallery's in-ribbon row frame (shares a block with `TyListBox`) | `TTyRibbonGallery` | `:hover` `:focus` `:disabled` |
 | `TyListItem` | A single row: `background` sets the row fill, `color` the text | `TTyListBox`; the tiles of `TTyRibbonGallery` still resolve it too | `:hover` `:active` (= the selected row) |
 | `TyValueListEditorRow` | One property grid row (shares a block with `TyListItem`) | `TTyValueListEditor` | `:hover` `:active` |
 | `TyValueListEditorGroup` | A heading row of the property grid (`TTyValueRow.Heading`, the property grid's categories) at rest: its band, ink and weight; hung on `TyValueListEditorRow` | `TTyValueListEditor` | — (hovered or selected it is drawn as `TyValueListEditorRow`) |
+| `TyCheckListHeader` | A header row of the check list (`Header[]`): band, ink, weight, padding. Its colours come from `--checklist-header-color` / `--checklist-header-background` (§3.13) | `TTyCheckListBox` | `:disabled` (a header is never selected and takes no hover) |
 
 `TyValueListEditorKey` / `-Value` / `-Divider` / `-Expander` are resolved by code but **deliberately undefined** in the base layer; see §8.4.
 
@@ -1536,13 +1688,13 @@ This block has **no state rules**. To fade a disabled image you must write
 | `TyTreeHeader` | The tree's column header **band** (drawn inside its own frame, no border) | `TTyTreeView` | — |
 | `TyListViewHeader` | The list view's column header band | `TTyListView` | — |
 | `TyListViewGroupHeader` | The list view's **group** band (previously shared the header band's key and could not be styled apart) | `TTyListView` | — |
-| `TyHeaderControl` | Standalone header strip: it **is** the frame, so `border-radius`/`shadow` are meaningful here (shares a block with the three above) | `TTyHeaderControl` | — |
+| `TyHeaderControl` | Standalone header strip: it **is** the frame, so `border-radius`/`shadow` are meaningful here (shares a block with the three above). The section check boxes have no key of their own: they use `TyCheckBox` (`:active` when checked), as `TTyCheckListBox` does; the drag-to-reorder marks take `--accent`, or this key's `border-color` without it | `TTyHeaderControl` | — |
 | `TyTreeHeaderSection` | One column header cell | `TTyTreeView`; `TTyHeaderControl` **still shares it** (its own section key is deferred) | `:hover` `:selected` |
 | `TyListViewHeaderSection` | The list view's column header cell (shares a block with the above) | `TTyListView` | `:hover` `:selected` |
 | `TyTreeCheckBox` | Tree node check box | `TTyTreeView` | `:active` `:selected` `:disabled` |
 | `TyListViewCheckBox` | List view check box (shares a block with the above) | `TTyListView` | `:active` `:selected` `:disabled` |
 
-`TyListViewLine` / `TyListViewMarquee` are resolved by code but **deliberately undefined** in the base layer; see §8.4.
+`TyListViewLine` / `TyListViewMarquee` / `TyListViewGroupFooter` (a group's footer, 4.0) are resolved by code but **deliberately undefined** in the base layer; see §8.4.
 
 #### 8.2.10 The data grid `TTyGrid`
 
@@ -1624,10 +1776,11 @@ ListView / ValueListEditor do not do this.
 
 | typeKey | What it paints | Resolved by | States |
 |---|---|---|---|
-| `TyCalendar` | Calendar frame | `TTyCalendar`, the dropdown calendar of `TTyDateTimePicker` | — |
+| `TyCalendar` | Calendar frame | `TTyCalendar`, the dropdown calendar and the time drop-down of `TTyDateTimePicker` | — |
 | `TyCalendarTitle` | The month/year title at the top (bold) | `TTyCalendar` | `:hover` |
 | `TyCalendarWeekday` | The weekday header row (muted ink) | `TTyCalendar` | — |
-| `TyCalendarCell` | One date cell | `TTyCalendar` | `:hover` `:selected` `:disabled` |
+| `TyCalendarCell` | One date cell; one row of the time drop-down | `TTyCalendar`, the time drop-down of `TTyDateTimePicker` | `:hover` `:selected` `:disabled` |
+| `TyCalendarMark` | A marked day: `background` is the dot under the day (`none`: no dot), `font-weight` / `color` style its number | `TTyCalendar` (`MarkedDates`, `OnGetMonthInfo`) | — |
 | `TyDateTimePicker` | See §8.2.4 | `TTyDateTimePicker` | `:hover` `:focus` `:disabled` |
 
 #### 8.2.14 The ribbon family
@@ -1747,6 +1900,11 @@ key; they share one rule block.
 | `TyListGroupHeader` | Group header. Left padding sets the icon or text position. Built-in themes use `--pad-group-header` for the `padding` of both levels. `:selected` marks an open group. | `TTyListGroupPanel` | `:hover` `:selected` |
 | `TyListGroupItem` | Child item. `--listgroup-item-inset` (6px) insets both sides. `--listgroup-item-indent` (16px) adds to the left padding. Separators align with the child content. Both tokens work in a panel's `StyleOverride`. `:active` marks the selected item. | `TTyListGroupPanel` | `:hover` `:active` `:disabled` |
 | `TyListGroupSeparator` | Separator within a group. `border-color` defaults to the `TyToolSeparator` line color. The line is one device pixel thick unless `border-width` is set. Explicit widths scale with DPI up to `--listgroup-separator-height`. | `TTyListGroupPanel` | `:disabled` |
+| `TySplitView` | The collapsible pane's surface. Its border is one line on the content side (`border-color` is the line, `border-width` its thickness); the other three sides have none. `shadow` is drawn only while an overlay pane is out of its slot, on a strip beside the pane; the strip takes the ground of the content control under it (its theme's solid background, or its `Color`), not the text or children on it. `--splitview-animation-duration` (ms, 200) is the open/close time; the colours are `--splitview-bg`, `--splitview-edge-color` and `--splitview-shadow-color` | `TTySplitView` | `:disabled`; variant `.overlay` (overlay mode) |
+| `TyNavigationView` | The navigation view's frame. The built-in theme paints no background: in a pane it shows the pane's. `padding` is the room around the items | `TTyNavigationView` | `:disabled` |
+| `TyNavigationViewItem` | One item. Left and right `padding` place the icon and caption; `:selected` is the selected item, `:active` pressed, `:focus` the keyboard's item (draws `outline`). The selection style is a class: `.pill` (rounded fill and a short bar), `.bar` (square fill and a full-height bar), `.fill` (the whole item in the accent); the narrow mode adds `.narrow`. Size tokens: `--navview-item-height`, `--navview-item-spacing`, `--navview-icon-size`, `--navview-icon-gap`, `--navview-scroll-button-height`; `--navview-selection-style` is the style when `SelectionStyle` is `nvssDefault` (`pill` / `bar` / `fill`) | `TTyNavigationView` | `:hover` `:selected` `:active` `:focus` `:disabled`; variants `.pill` `.bar` `.fill` `.narrow` |
+| `TyNavigationViewIndicator` | The bar at the reading start of the selected item (`.pill` and `.bar` styles). Reads `background` and `border-radius` only; its size is `--navview-indicator-width` and `--navview-indicator-height` (`.bar` takes the item's height) | `TTyNavigationView` | variants `.pill` `.bar` |
+| `TyNavigationViewButton` | The menu (hamburger) button and the scroll buttons shown when the items do not fit; `color` inks the glyphs | `TTyNavigationView` | `:hover` `:active` `:disabled` |
 
 > `TTyTreeSelect` has **no key of its own**, and should not: it resolves `TyComboBox` (it is a combo box with a dropdown
 > tree), and its popup body is a real `TTyTreeView` colored by `TyTreeView`. Writing `TyTreeSelect { … }` is **dead CSS
@@ -1780,6 +1938,7 @@ stays silent so the fallbacks keep working.
 | `TyFormSurface` | `TTyFormSurface` | Only in forms written for 3.x (deprecated, removed in 5.0). **It has no CSS of its own.** The surface renders the host form's `form` background (see its `Paint`) and hosts children that resolve their own styles. The point of the neutral key: keep `TyForm`'s padding / border from accidentally applying to the surface's own layout |
 | `TyListViewLine` | `TTyListView` | `background` → otherwise the list view frame's `border-color` |
 | `TyListViewMarquee` | `TTyListView` | `background` → otherwise the `TyListViewItem:selected` background (hue follows the theme, alpha is a constant) |
+| `TyListViewGroupFooter` | `TTyListView` | A group's footer (4.0). `color` and the font → otherwise those of `TyListViewGroupHeader`, then the frame's; `background` → otherwise none (a footer is a line under the group's items, not a second group band) |
 | `TyValueListEditorKey` | `TTyValueListEditor` | `color` → otherwise the row color **for the row's current state** |
 | `TyValueListEditorValue` | `TTyValueListEditor` | Same as above |
 | `TyValueListEditorExpander` | `TTyValueListEditor` | Same as above |
@@ -1906,9 +2065,15 @@ Engine-level limitations (each expanded in the sections above):
     - `--checkbox-size` / `--checkbox-gap` — check box indicator side length / gap to the caption (defaults 16 / 6);
     - `--radio-size` / `--radio-gap` — the same for radio buttons (the dot scales proportionally with the box);
     - `--groupbox-caption-height` — the GroupBox top caption band height (default 16).
+    - `--calendar-month-gap` / `--calendar-mark-size` — the gap between the months of a calendar showing several / the diameter of a marked day's dot (defaults 12 / 4).
     - `--track-remove-distance` — how far past the control's edge, across the track, a thumb of a multi-thumb slider has to be dragged to go on release (default 24).
     - `--listview-text-margin` / `--listview-icon-gap` — where a list view's report row starts its
       content / the gap between its icon and its caption (defaults 4 / 2);
+    - `--listview-state-icon-size` — the side of a list view's state images (`StateImages`) (default
+      that of `--listview-small-icon-size`, 16);
+    - `--listview-group-footer-height` — the height of a list view group's footer (default that of
+      `--listview-group-header-height`, 22); `--listview-group-image-size` — the side of a group's
+      header image (`GroupHeaderImages`) (default 16, never taller than the group band);
     - `--treeview-margin` / `--treeview-icon-gap` — a tree's main-column inset / the gap in front of
       the caption (defaults 4 / 2). These two pairs can also be set for one control alone (§3.4).
     - `--memo-tab-size` — the distance between a memo's tab stops, as CSS reads `tab-size`: a number is
@@ -1920,6 +2085,10 @@ Engine-level limitations (each expanded in the sections above):
       between sections, the padding all round, and the height of the Automatic / No Color / More
       Colors rows and of the section captions (defaults 16 / 4 / 8 / 8 / 26). Also settable on one
       card, see §3.4.
+    - `--flowpanel-spacing` / `--stackpanel-spacing` — the gap between neighbouring controls (and
+      between lines) of a flow panel (`TTyFlowPanel`), and between neighbouring controls of a stack
+      panel (`TTyStackPanel`) (defaults 0 / 2, as LCL's and VCL's panels of those names). Also settable
+      on one panel, see §3.4; the panels' `Spacing` property is this token in their own `StyleOverride`.
     - `--colorpalette-caption-weight` — the weight of the colour card's section captions
       (`100`–`900`). **No built-in value**: unset, the captions take the card's own weight; `700`
       makes them bold and leaves the other text as it is.
@@ -1927,11 +2096,33 @@ Engine-level limitations (each expanded in the sections above):
       speed button (and of `TTyColorToolButton`): its height and its distance from the glyph
       (defaults 3 / 1; the distance may be negative, which tucks the bar into the icon's empty bottom
       rows). Also settable on one button, see §3.4.
+    - `--commandlink-caption-grow` / `--commandlink-note-gap` / `--commandlink-glyph-size` /
+      `--commandlink-glyph-gap` — a command-link button (`TTyButton` or `TTyGlyphButton` with
+      `Style = bsCommandLink`): how much larger the caption is than the button's own font, the
+      distance between the caption and the note under it (`CommandLinkHint`), the edge of the arrow
+      on the left, and the distance between the arrow and the text (defaults 3 / `var(--pad-tight)` /
+      `var(--icon-size)` / `var(--glyph-button-gap)`; the last three follow the density). A
+      `TTyGlyphButton` with a `GlyphSize` draws its own picture in the arrow's place, at that size.
+      Also settable on one button, see §3.4.
+    - `--commandlink-note-color` — the colour of a command link's note (default `var(--muted)`).
+      While the button is disabled the note takes the disabled text colour, as the caption does.
+      Also settable on one button, see §3.4.
     - `--toolbar-drop-arrow-width` — the arrow part of a tool button with an arrow (`tbsDropDown`,
       `tbsButtonDrop`, and `TTyColorToolButton`), measured from the button's edge with the trailing
       padding inside it (default 14). The tool bar's `DropDownWidth`, when above 0, wins. Also
       settable on one button, see §3.4. Menu buttons, drop-down buttons and combo boxes keep
       `--drop-arrow-width`.
+    - `--toolbar-marked-background` — the fill of a tool button whose `Marked` is on; a **colour**
+      token (default `var(--selection)`). It lies inside the border, under the glyph and the
+      caption, and the hover and pressed looks still show through it.
+    - `--toolbar-indeterminate-opacity` — the opacity of the glyph, caption and arrow of a tool
+      button whose `Indeterminate` is on: a fraction from `0` to `1`, or a percentage (default
+      `var(--disabled-opacity)`, 0.5 in the built-in themes). The button's own background and
+      border are not faded. Both can also be set on one button, see §3.4.
+    - `--headercontrol-icon-size` / `--headercontrol-icon-gap` — the section icon of a header control
+      (`TTyHeaderControl`): its edge, and its gap to the caption (defaults 16 / 4). The control's
+      `ImagesWidth`, when above 0, wins. Also settable on one header, see §3.4. The section check
+      boxes are sized by `--checkbox-size` / `--checkbox-gap` above.
     - `--popover-move-distance` / `--popover-show-duration` / `--popover-hide-duration` — how far a
       popover moves in (default 8), and its show and fade-out times in milliseconds (defaults 150 /
       100, **unitless**). They can also be set for one popover alone (§3.4).

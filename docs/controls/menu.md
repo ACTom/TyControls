@@ -39,6 +39,7 @@ uses tyControls.Menu;
 | `AutoSizeWidth` | `Boolean` | `False` | 为 `True` 时把 `Width` 收缩至 `FitWidth`（顶层单元格宽度之和 + 菜单栏左右 padding）。这是一个**独立标志**，不走 LCL 的 `AutoSize`/`CanAutoSize` 机制。仅当 `Align` **不是** `alTop`/`alBottom` 时生效——那两种对齐下 LCL 会把菜单栏强制拉伸到父宽度，内容自适应会被覆盖。在 `Menu` 被（重新）赋值、此标志被置 `True`、以及 resize/relayout 时重算。 |
 | `Align` | `TAlign` | — | 停靠对齐方式（继承自 `TControl`）。示例中用 `alTop` 贴在标题栏下方随窗体拉伸。 |
 | `Anchors` | `TAnchors` | — | 锚点布局（继承自 `TControl`）。 |
+| `AutoHotkeys` | `TTyMenuAutoFlag` | `maManual` | VCL 的 `TMainMenu.AutoHotkeys`。`maAutomatic` 时，顶层项和每个下拉里没有访问键的项自动配上一个，不重复；`maManual` 按标题原样显示。见 [§3.5](#35-ttymenuitem分栏break与自动访问键autohotkeys)。放在菜单栏上，是因为 LCL 的 `TMainMenu` 没有这个属性。 |
 
 > **构造默认值：** `TTyMenuBar.Create` 中设 `Height := 28`，并调用 `TyAccelRegister(Self)` 注册共享 Alt 状态（Alt 键按下/松开时重绘菜单栏以显示助记符下划线）。`TabStop` 默认 `False`：和原生菜单栏一样，点击菜单栏不拿走焦点，焦点留在用户正在编辑的控件上，"编辑"菜单里的命令作用于它。
 
@@ -48,6 +49,7 @@ uses tyControls.Menu;
 |------|------|--------|------|
 | `Version` | `string`（只读） | `TyVersion` | 只读库版本号；设计期编辑器打开 About 对话框。 |
 | `Controller` | `TTyCustomStyleController` | `nil` | 主题化弹出解析令牌所用的样式控制器。 |
+| `AutoHotkeys` | `TTyMenuAutoFlag` | `maManual` | VCL 的 `TMenu.AutoHotkeys`：`maAutomatic` 时每一级里没有访问键的项自动配上一个。`TTyImagesMenu`、`TTyMenuEx` 同样有。见 [§3.5](#35-ttymenuitem分栏break与自动访问键autohotkeys)。 |
 
 > `TTyPopupMenu` 的菜单项模型直接用**继承自 `TPopupMenu` 的 `Items`**（标准 `TMenuItem` 树），无需另设属性——把 `TMenuItem` 加到 `Items` 即可。它同时继承 `TPopupMenu` 的全部标准成员（`Items`、`Alignment`、`PopupPoint`、`Close`、`OnPopup`、`OnClose` 等），并且这些成员**真的在跑**：
 >
@@ -89,6 +91,70 @@ uses tyControls.Menu;
 | `FOpenIndex` | `Integer` | 当前已打开下拉的顶层单元格索引，无则 `-1`；对应该单元格进入 `:active` |
 
 > 菜单栏本身的 `TyMenuBar` 选择器**不使用**伪类；`:hover` / `:active` 作用在**单元格**（`TyMenuItem` 选择器）上，由上面两个字段驱动（见 §5）。
+
+### 3.5 `TTyMenuItem`：分栏（`Break`）与自动访问键（`AutoHotkeys`）
+
+VCL 的 `TMenuItem` 有两样 LCL 的 `TMenuItem` 没有的东西：`Break`（菜单分栏）和 `AutoHotkeys`（自动分配访问键）。
+本库用 `TTyMenuItem` 补上。它就是一个 `TMenuItem`，只多这两个 published 属性，任何 LCL 菜单都装得下它。
+本库的主题化菜单（`TTyPopupMenu`、`TTyImagesMenu`、`TTyMenuEx`、`TTyMenuBar` 的下拉）都认这两个属性；原生 LCL 菜单不认。
+
+**怎么用上它：** 菜单设计器新加的项都是 `TMenuItem`。要给某一项分栏，把它的类换成 `TTyMenuItem`：
+
+- 在 `.lfm` 里把 `object N5: TMenuItem` 改成 `object N5: TTyMenuItem`（从 Delphi 搬过来的窗体，`Break = mbBarBreak` 这一行原样能读）；
+- 或者在 IDE 里选中这一项，用右键菜单的「更改类」（Change Class）换成 `TTyMenuItem`。
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `Break` | `TTyMenuBreak` | `mbNone` | 和 VCL 的取值一样。`mbBreak`：从这一项起另起一栏；`mbBarBreak`：另起一栏，两栏之间画一条竖线。放在菜单栏的**顶层项**上不起作用（VCL 在那里是让菜单栏换行）。 |
+| `AutoHotkeys` | `TTyMenuItemAutoFlag` | `maParent` | 这一项的**子菜单**要不要自动配访问键：`maAutomatic` 要，`maManual` 不要，`maParent` 看上一级，一直问到菜单本身的 `AutoHotkeys`。 |
+| `Version` | `string`（只读） | `TyVersion` | 和本库其他组件一样的只读库版本号，不写进 `.lfm`。 |
+
+标题栏窗口菜单用的 `TTyGlyphMenuItem`（代码里创建的、带矢量字形的菜单项）也是 `TTyMenuItem` 的后代，这两个属性它也有。
+
+**分栏是什么样子：**
+
+- 每一栏和它自己最宽的那一项一样宽（不是全菜单最宽的那一项），各栏都从顶上排起，菜单的高度是最高那一栏的高度。
+- 两栏之间空出一个分隔线的槽宽（令牌 `--menu-separator-height`，横着的分隔线占多高，竖着的间隔就有多宽）；`mbBarBreak` 在这条间隔正中画一条竖线，颜色和横分隔线一样（`TyMenuItem` 的 `border-color`），从弹出体的上内边距画到下内边距。
+- 菜单比它量出来的宽（比如挂在一个很宽的菜单栏格子下面）时，多出来的宽度给最后一栏。
+- 一栏开头或结尾的分隔线不画，和整个菜单开头、结尾的分隔线一样；一条带分栏的分隔线不画时，它的分栏交给下一个要画的项。
+- 右到左时各栏从右往左排。
+- 鼠标先按 x 找到栏、再按 y 找到行。
+- 键盘：上下键按项的顺序走，走到一栏底下就到下一栏的顶上（和 Windows 一样）。→ 在子菜单行上先展开子菜单，不然跳到下一栏的第一个可选项；← 跳到上一栏的第一个可选项。在最后一栏按 →、在第一栏按 ←，才和一栏的菜单一样去相邻的顶层菜单或回到上级菜单。镜像时两个键对调。
+- 前面几栏里的子菜单，从这一项所在那一栏的右边缘弹出来，盖在后面的栏上。
+
+**自动访问键（`AutoHotkeys = maAutomatic`）怎么配：** 规则照 VCL：
+
+- 一级菜单里的项一起算，每一级各算各的。
+- 已经写了访问键的项保留它；两项写了同一个键，前面那项保留，后面那项另配。
+- 没有访问键的项，按顺序在自己的标题里找第一个还没被用掉的字母或数字（`0`–`9`、`A`–`Z`，不分大小写）。有项一个都找不到时，换个顺序（先算没找到的那些）再算一遍，取配上最多的那一遍。
+- 标题里有中日韩文字的项，访问键按中文菜单的写法加在末尾，比如「打开 File」变成「打开 File(F)」，在结尾的「...」或「…」前面。
+- 标题里一个可用的字母都没有的中文项，从可用键的末尾拿一个，顺序和 VCL 在中文系统上一样：这样的项里**最下面**那一项拿 `Z`，往上一项拿 `Y`，依此类推（「文件」「编辑」「Open」三项依次是「文件(Y)」「编辑(Z)」「Open」）。
+- `&&`（标题里的一个 `&` 字符）不当访问键。
+- 分隔线和 `TTyMenuEx` 的分节标题不参与。
+
+**访问键只是显示出来的，不写回 `Caption`。** 菜单项的 `Caption` 一个字都不改，窗体保存出去还是读进来的样子。
+这一点和 VCL 不同：VCL 是真的改写 `Caption`。
+
+> **和 VCL 的差异：默认值。** VCL 的 `TMenu.AutoHotkeys` 默认是 `maAutomatic`；这里 `TTyPopupMenu.AutoHotkeys`、`TTyMenuBar.AutoHotkeys` 默认都是 `maManual`，
+> 有了这个属性之前做的窗体，显示和按键都和原来一样。要 VCL 的行为，就把它设成 `maAutomatic`。
+> 这个属性名来自 VCL（LCL 没有对应的东西）。在 Lazarus 4 上，`TTyMenuAutoFlag` / `TTyMenuItemAutoFlag` 就是 LCL `Menus` 单元里的
+> `TMenuAutoFlag` / `TMenuItemAutoFlag`（LCL 拿它们做 `AutoLineReduction`），两个单元一起用也只有一个 `maManual`；Lazarus 3.0 没有，由本库声明。
+
+```pascal
+// 两栏的菜单，中间一条竖线；每一项自动配上访问键
+var
+  it: TTyMenuItem;
+begin
+  PopupMenu1.AutoHotkeys := maAutomatic;
+  it := TTyMenuItem.Create(PopupMenu1);
+  it.Caption := 'Red';
+  PopupMenu1.Items.Add(it);
+  it := TTyMenuItem.Create(PopupMenu1);
+  it.Caption := 'Green';
+  it.Break := mbBarBreak;      // 第二栏从这里开始
+  PopupMenu1.Items.Add(it);
+end;
+```
 
 ---
 
@@ -268,7 +334,7 @@ end;
 - **`AutoSizeWidth` 受 `Align` 制约：** 仅当 `Align` **不是** `alTop`/`alBottom` 时才收缩到内容宽度——那两种对齐下 LCL 强制拉伸到父宽度，自适应会被覆盖。默认 `False`（声明了 `default False`，值为 `False` 时不写入 `.lfm`/`.dfm`）。
 - **Alt+助记符打开顶层菜单：** `DialogChar` 仅在**恰好按下 Alt**（无 Ctrl/Shift）时匹配顶层项助记符打开其下拉；纯字母键经窗体级 DialogChar 广播不会误开菜单。助记符下划线仅在按住 Alt 时显示。
 - **F10 打开第一个菜单：** 焦点在菜单栏所在窗体的任一控件上时，按 `F10` 打开第一个能打开的顶层菜单（跳过禁用项和没有子项的顶层命令），之后同弹出层键盘导航。`F10` 是最后才问的：焦点控件、窗体快捷键和 `KeyPreview` 先处理，程序自己给 `F10` 安排了用途时不受影响。`Shift+F10` 不打开菜单。
-- **弹出层键盘导航：** 下拉/子菜单打开后，方向键上下移动高亮（跳过分隔线与禁用项、两端回绕）、`Home`/`End` 跳首末可选项、`Enter`/`Space` 激活、`→` 在子菜单行上展开子菜单（否则在根下拉上切到相邻顶层）、`←` 折叠子菜单回父级（根下拉上则切到上一顶层）、`Esc` 关闭当前层。裸字母/数字键跳转到匹配助记符的行并激活。
+- **弹出层键盘导航：** 下拉/子菜单打开后，方向键上下移动高亮（跳过分隔线与禁用项、两端回绕）、`Home`/`End` 跳首末可选项、`Enter`/`Space` 激活、`→` 在子菜单行上展开子菜单（否则在根下拉上切到相邻顶层）、`←` 折叠子菜单回父级（根下拉上则切到上一顶层）、`Esc` 关闭当前层；分栏的菜单里 `←` / `→` 先在栏之间移动（见 [§3.5](#35-ttymenuitem分栏break与自动访问键autohotkeys)）。裸字母/数字键跳转到匹配助记符的行并激活。
 - **子菜单悬停自动展开：** 高亮停在子菜单行上超过 `TyMenuHoverOpenDelay`（350ms）自动展开该子菜单；移到非子菜单行会折叠已展开的同级子菜单。
 - **自绘（`OwnerDraw`）的边界：**
   - 它是**开关**：`OwnerDraw = False`（默认）时，即使某项挂了 `OnDrawItem` / `OnMeasureItem` 也**不会**触发，行仍按主题绘制。
@@ -283,6 +349,6 @@ end;
 - **弹出圆角的平台差异：** 圆角窗口遮罩在 win32/gtk2/qt(X11) 上生效；Wayland 无法遮罩窗口，退化为方角绘制以避免"圆角绘制叠在方角窗口"的边缘瑕疵。
 - **右到左镜像：方向从哪里来。** 菜单栏由 `TTyMenuBar.BiDiMode` 决定；上下文菜单由**弹出它的那个控件**决定（LCL 在弹出前把该控件写进 `TPopupMenu.PopupComponent`，没有时回落到 `Owner`）——`TPopupMenu` 是组件不是控件，自己没有 `BiDiMode`，而弹出体那个窗体是本库用 `TForm.CreateNew` 造的，不会从应用主窗口继承任何东西。方向沿着级联一路往下传：一个菜单从头到尾只按一个方向读。
 - **右到左镜像：菜单栏。** 顶级格子从右往左铺，`RightJustify` 那一组改为贴住左边缘。`TopLeft` 是唯一做镜像的地方，绘制、命中（`TopAtX`）与下拉锚点全都读它，因此不可能"画在右边、点在左边"。`FitWidth`（`AutoSizeWidth` 用的内容宽度）刻意读**未镜像**的那一份：反射是绕 `Width` 做的，而 `Width` 正是它要算出来的东西。
-- **右到左镜像：弹出体。** 勾选 / 图标槽移到行的右端，快捷键文字与子菜单箭头移到左端，**箭头本身也转向**（左槽里放右向箭头是典型的半镜像，它指着子菜单不会出现的方向）。装饰性侧边色带换到另一端，行内容跟着让开。行内没有任何 x 方向的命中判定（`RowAtY` 只看 y），这正是"移动这些槽位是安全改动"的原因。
+- **右到左镜像：弹出体。** 勾选 / 图标槽移到行的右端，快捷键文字与子菜单箭头移到左端，**箭头本身也转向**（左槽里放右向箭头是典型的半镜像，它指着子菜单不会出现的方向）。装饰性侧边色带换到另一端，行内容跟着让开。一行**里面**没有任何 x 方向的命中判定，这正是"移动这些槽位是安全改动"的原因；x 只用来找分栏菜单里的那一栏，栏的位置和绘制读同一份，一起镜像。
 - **右到左镜像：弹出方向。** 下拉菜单改为把**右**边缘对齐锚点右侧；子菜单朝**左**级联，贴到屏幕左缘时才翻回右侧。`TTyPopupMenu.Alignment` 按阅读序解释（`paLeft` = 对齐阅读起点），锚点位移由纯函数 `TyPopupAnchorShift` 给出——那是个只有符号的一行式，而符号错了截图仍然完全正确。
 - **右到左镜像：方向键对调。** 镜像后 **← 是进入子菜单、→ 是返回父级**（`plans/2026-08-04-rtl-mirroring-scope.md` §6.3 第 4 条：列表 / 网格 / 标签页 / 菜单里的方向键是**布局**方向，要翻；文本编辑里的不翻）。漏掉这一条不是外观问题——右到左用户将完全无法用键盘打开子菜单，而任何截图都看不出来。上下键与 Home/End 不受影响。见 [rtl.md](../rtl.md)。

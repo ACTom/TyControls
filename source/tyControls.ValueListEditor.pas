@@ -5,7 +5,7 @@ uses
   Classes, SysUtils, ImgList, Types, Controls, Graphics, LCLType,
   tyControls.Types, tyControls.Painter, tyControls.StyleModel, tyControls.Base,
   tyControls.Controller, tyControls.ListBox, tyControls.Edit, tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.Popup;
+  tyControls.Popup, tyControls.MaskEdit;
 
 type
   { How a row's VALUE cell is edited -- every kind is wired (see BeginEdit):
@@ -32,6 +32,10 @@ type
     FFilterSeen: Boolean;
     FFilterOpened: Boolean;
     FPreFilterExpanded: Boolean;
+    { #464: the line the row came from had no '=' (Strings, a form file's Items): it is
+      written back the same way while the value stays empty, so a list read and written again
+      is the list it was. }
+    FNoSeparator: Boolean;
     function GetChild(AIndex: Integer): TTyValueRow;
   public
     Key: string;
@@ -41,6 +45,17 @@ type
     EditorKind: TTyValueEditorKind;
     EnumValues: string;      // vekEnum: options, one per line
     ReadOnly: Boolean;
+    { #464 (VCL's TItemProp.EditMask / MaxLength): the value of a text or number row is typed
+      through this mask -- TTyMaskEdit's language; a value that leaves a required slot empty
+      is not written -- and takes at most MaxLength characters (0: no limit). }
+    EditMask: string;
+    MaxLength: Integer;
+    { #464: the text of a pick-list row (vekEnum) or a dialog row (vekDialog) can be typed too
+      -- VCL's ItemProps with ReadOnly False. A pick-list row then opens as text with a drop
+      button (Alt+Down / F4 drop the list, a pick writes the item); a dialog row's text is
+      typed beside its '…'. False (the default): the value is only picked, or only set by the
+      dialog. }
+    TextEditable: Boolean;
     Bold: Boolean;           // draw the value bold
     TextColor: TColor;       // value colour; clDefault => theme
     ImageIndex: Integer;     // value cell image (via the editor's Images); -1 => none
@@ -100,6 +115,12 @@ type
     "More…". }
   TTyRowColorsEvent = procedure(Sender: TObject; ARow: TTyValueRow; AColors: TStrings) of object;
 
+  { #464 (LCL's and VCL's OnGetPickList): the items a pick-list row (vekEnum) offers, asked
+    each time its list is about to drop. AValues arrives holding the row's EnumValues; the
+    handler fills it, changes it or leaves it. }
+  TTyValueGetPickListEvent = procedure(Sender: TObject; ARow: TTyValueRow; AValues: TStrings)
+    of object;
+
   { Input restriction for the inline editor: vnmInteger allows only digits + a leading '-';
     vnmFloat additionally allows a single '.'. }
   TTyValueNumericMode = (vnmNone, vnmInteger, vnmFloat);
@@ -133,6 +154,90 @@ type
   TTyKeyOption = (keyEdit, keyAdd, keyDelete, keyUnique);
   TTyKeyOptions = set of TTyKeyOption;
 
+  TTyValueListDisplayOption = (doColumnTitles);
+  TTyValueListDisplayOptions = set of TTyValueListDisplayOption;
+
+  TTyCustomValueListEditor = class;
+
+  { #464: how the root rows with one key are edited, set at design time (VCL's ItemProps, which
+    VCL keeps to run time). Whenever a root row gets that key -- the form is read, a row is
+    added or inserted, renamed, or written through Strings -- or the item changes, its values
+    are copied onto the row (TTyValueRow's fields of the same names; PickList is EnumValues).
+    The row is what the editor reads: code may change it afterwards, and a row renamed to a
+    key no item names keeps what it had. }
+  TTyValueItemProp = class(TCollectionItem)
+  private
+    FKeyName: string;
+    FEditorKind: TTyValueEditorKind;
+    FPickList: TStrings;
+    FEditMask: string;
+    FMaxLength: Integer;
+    FReadOnly: Boolean;
+    FTextEditable: Boolean;
+    procedure SetKeyName(const AValue: string);
+    procedure SetEditorKind(AValue: TTyValueEditorKind);
+    procedure SetPickList(AValue: TStrings);
+    procedure SetEditMask(const AValue: string);
+    procedure SetMaxLength(AValue: Integer);
+    procedure SetReadOnly(AValue: Boolean);
+    procedure SetTextEditable(AValue: Boolean);
+    procedure PickListChanged(Sender: TObject);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+    procedure Assign(ASource: TPersistent); override;
+    { Copy the item's values onto ARow. }
+    procedure ApplyTo(ARow: TTyValueRow);
+  published
+    { The key of the rows it describes, ignoring case (as Values[] finds a key). }
+    property KeyName: string read FKeyName write SetKeyName;
+    property EditorKind: TTyValueEditorKind read FEditorKind write SetEditorKind default vekText;
+    { The items of a vekEnum row (its EnumValues). }
+    property PickList: TStrings read FPickList write SetPickList;
+    property EditMask: string read FEditMask write SetEditMask;
+    property MaxLength: Integer read FMaxLength write SetMaxLength default 0;
+    property ReadOnly: Boolean read FReadOnly write SetReadOnly default False;
+    property TextEditable: Boolean read FTextEditable write SetTextEditable default False;
+  end;
+
+  TTyValueItemProps = class(TOwnedCollection)
+  private
+    function GetItem(AIndex: Integer): TTyValueItemProp;
+    procedure SetItem(AIndex: Integer; AValue: TTyValueItemProp);
+  protected
+    procedure Update(Item: TCollectionItem); override;
+  public
+    function Add: TTyValueItemProp;
+    { The item for AKeyName, ignoring case; nil when none names it. }
+    function Find(const AKeyName: string): TTyValueItemProp;
+    property Items[AIndex: Integer]: TTyValueItemProp read GetItem write SetItem; default;
+  end;
+
+  { #464: the root rows as 'Key=Value' lines (VCL's and LCL's Strings): Strings[i] is root row
+    i, Objects[i] its Data. Reading and writing go to the rows themselves, so the whole list
+    can be read, written, saved and loaded as text; a line without '=' is a key with no value
+    and is written back without one, so text read and written again is the same text. It is
+    the list as data: a write replaces or adds rows and fires no row event (no
+    OnValueChanging / OnValueChanged / OnKeyChanged), as AddRow and the form file do. }
+  TTyValueListStrings = class(TStrings)
+  private
+    FEditor: TTyCustomValueListEditor;
+  protected
+    function Get(Index: Integer): string; override;
+    function GetCount: Integer; override;
+    function GetObject(Index: Integer): TObject; override;
+    procedure Put(Index: Integer; const S: string); override;
+    procedure PutObject(Index: Integer; AObject: TObject); override;
+    procedure SetUpdateState(Updating: Boolean); override;
+  public
+    constructor Create(AEditor: TTyCustomValueListEditor);
+    procedure Clear; override;
+    procedure Delete(Index: Integer); override;
+    procedure Insert(Index: Integer; const S: string); override;
+  end;
+
   { The inline VALUE editor: a TTyEdit that can (a) restrict typing to a number and (b) show a
     trailing "…" button. The text stays freely clickable / selectable / copyable — only the "…"
     fires OnEllipsis (which opens the dialog). Reused for every editable value kind. }
@@ -141,6 +246,8 @@ type
     FNumericMode: TTyValueNumericMode;
     FShowEllipsis: Boolean;
     FOnEllipsis: TNotifyEvent;
+    FShowDropButton: Boolean;
+    FOnDropDown: TNotifyEvent;
   protected
     function RightReserve(APPI: Integer): Integer; override;
     procedure PaintTrailing(APainter: TTyPainter; const AZone: TRect; const AStyle: TTyStyleSet); override;
@@ -150,6 +257,10 @@ type
     property NumericMode: TTyValueNumericMode read FNumericMode write FNumericMode;
     property ShowEllipsis: Boolean read FShowEllipsis write FShowEllipsis;
     property OnEllipsis: TNotifyEvent read FOnEllipsis write FOnEllipsis;
+    { #464: a trailing drop chevron (a pick-list row whose text is typed too); its click fires
+      OnDropDown. }
+    property ShowDropButton: Boolean read FShowDropButton write FShowDropButton;
+    property OnDropDown: TNotifyEvent read FOnDropDown write FOnDropDown;
   end;
 
   { A property-inspector-class two-column editor: a KEY column (labels, with expand/collapse
@@ -194,6 +305,21 @@ type
     FOnValueChanging: TTyValueChangingEvent;
     FOnFilterRow: TTyFilterRowEvent;
     FOnGetRowColors: TTyRowColorsEvent;
+    { #464 }
+    FOnGetPickList: TTyValueGetPickListEvent;
+    FItemProps: TTyValueItemProps;
+    FTitleCaptions: TStrings;
+    FDisplayOptions: TTyValueListDisplayOptions;
+    FStrings: TTyValueListStrings;
+    { The editor a row with an EditMask is typed in (a TTyMaskEdit that does not raise on its
+      own exit: the commit decides). }
+    FMaskEditor: TTyMaskEdit;
+    { What the open editor showed when it opened: a value left as it was is not written back
+      (a mask shows an empty value as its skeleton). }
+    FEditOpenText: string;
+    { The list of a pick-list row whose text is typed too is open: closing it without a pick
+      goes back to the text. }
+    FDropBackToText: Boolean;
     FFilterText: string;
     FUpdateCount: Integer;            // BeginUpdate nesting
     FUpdatePending: Boolean;          // a rebuild of the visible list was put off until EndUpdate
@@ -205,6 +331,7 @@ type
     function ContentLeftDp: Integer;
     function ContentRightDp: Integer;
     function ContentTopDp: Integer;
+    function ColumnSplit(ALeft, ARight, APPI: Integer): Integer;
     function SplitXDp: Integer;
     function CellRect(AFlat, ACol: Integer): TRect;   // client px; col 0=key,1=value
     function FlatAtY(AY: Integer): Integer;           // flat index at client Y (or -1)
@@ -279,6 +406,19 @@ type
     procedure EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure EditorExit(Sender: TObject);
     procedure RepositionEditor;
+    { #464 }
+    function ActiveTextEditor: TTyCustomEdit;
+    function ActiveEditText: string;
+    procedure EditorDropDown(Sender: TObject);
+    procedure ShowEnumList(AFlat: Integer);
+    procedure DropTypedList;
+    function GetStrings: TStrings;
+    procedure SetStrings(AValue: TStrings);
+    procedure SetItemProps(AValue: TTyValueItemProps);
+    function IsItemPropsStored: Boolean;
+    procedure SetTitleCaptions(AValue: TStrings);
+    procedure TitleCaptionsChanged(Sender: TObject);
+    procedure SetDisplayOptions(AValue: TTyValueListDisplayOptions);
   protected
     { Close whatever cell editor is open: ACommit applies the typed text (to the row's VALUE, or
       to its KEY when the key column is the one being edited), otherwise it is discarded.
@@ -350,8 +490,12 @@ type
       cell rects and the hit tests both coming from CellRect -- and mirroring THAT. Until
       then a mirrored form gets a left-to-right property inspector, which is honest. }
     function RtlRowLayout: Boolean; override;
+    { No virtual mode: the editor rebuilds Items from its rows itself. }
+    function AllowsVirtualStyle: Boolean; override;
     function GetStyleTypeKey: string; override;
     function GetItemStyleTypeKey: string; override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
     { Unchanged states; it only notes them for PaintItemContent (see FPaintRowStates). }
     function ItemStatesFor(AIndex: Integer; ABaseStates: TTyStateSet): TTyStateSet; override;
     { A heading row (TTyValueRow.Heading) is drawn from 'TyValueListEditorGroup' (hung on
@@ -376,6 +520,12 @@ type
     procedure DefineProperties(Filer: TFiler); override;
     procedure WriteRowLines(Writer: TWriter);
     function RowLines: TStringList;
+    { #464: the items a pick-list row offers: its EnumValues, then OnGetPickList. A descendant
+      can answer its own way and call inherited for the event. }
+    procedure GetRowPickList(ARow: TTyValueRow; AItems: TStrings); virtual;
+    { #464: copy the ItemProps item that names ARow's key onto it (root rows only). }
+    procedure ApplyItemProps(ARow: TTyValueRow);
+    procedure ItemPropsChanged(AItem: TTyValueItemProp);
     procedure Loaded; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -519,7 +669,20 @@ type
     // Root row AIndex's value -- the row-numbered form, pairing with Keys[] above.
     property ValueFromIndex[AIndex: Integer]: string read GetValueFromIndex write SetValueFromIndex;
     property InlineEditor: TTyValueEdit read FEditor;
+    { #464: the editor a row with an EditMask is typed in. }
+    property MaskEditor: TTyMaskEdit read FMaskEditor;
+    { #464: the root rows as 'Key=Value' lines -- see TTyValueListStrings. Read it, write it
+      (Strings := AList, Strings.Text := S, LoadFromFile, Add...), at run time; at design time
+      the rows are Items. }
+    property Strings: TStrings read GetStrings write SetStrings;
+    { #464: how the rows with a given key are edited -- see TTyValueItemProp. }
+    property ItemProps: TTyValueItemProps read FItemProps write SetItemProps
+      stored IsItemPropsStored;
     property KeyColumnWidth: Integer read FKeyColumnWidth write SetKeyColumnWidth default 110;
+    { The first two strings override the localized key and value captions. }
+    property TitleCaptions: TStrings read FTitleCaptions write SetTitleCaptions;
+    property DisplayOptions: TTyValueListDisplayOptions read FDisplayOptions
+      write SetDisplayOptions default [];
     { Set while a cell editor is open, it closes that editor without committing it (#124). }
     property ReadOnly: Boolean read FReadOnly write SetReadOnly default False;
     { #124: the ROOT rows in key order -- the rows the editor shows -- keeping rows that share
@@ -562,6 +725,9 @@ type
     { The colours a colour row offers, after the editor's own (the 16 basic ones): see
       TTyRowColorsEvent. }
     property OnGetRowColors: TTyRowColorsEvent read FOnGetRowColors write FOnGetRowColors;
+    { #464: the items a pick-list row offers, asked as its list drops -- see
+      TTyValueGetPickListEvent. }
+    property OnGetPickList: TTyValueGetPickListEvent read FOnGetPickList write FOnGetPickList;
   end;
 
   { TTyValueListEditor publishes TTyCustomValueListEditor's properties; everything lives in TTyCustomValueListEditor. }
@@ -641,6 +807,10 @@ type
     property OnValueChanging;
     property OnFilterRow;
     property OnGetRowColors;
+    property OnGetPickList;
+    property ItemProps;
+    property TitleCaptions;
+    property DisplayOptions;
   end;
 
 { Parse a 'Name, Size' font descriptor defensively. The LAST comma-separated token that is a
@@ -652,7 +822,7 @@ function TyParseFontDescriptor(const ADesc: string; out AName: string; out ASize
 implementation
 
 uses
-  TypInfo, Forms, LazUTF8, BGRABitmap, BGRABitmapTypes, BGRACanvas2D, tyControls.ColorMath,
+  TypInfo, RTLConsts, Forms, Math, LazUTF8, BGRABitmap, BGRABitmapTypes, BGRACanvas2D, tyControls.ColorMath,
   tyControls.ColorBox, tyControls.ColorComboBox,
   tyControls.Dialogs.Color, tyControls.Dialogs.Font, tyControls.StrConsts;
 
@@ -687,18 +857,275 @@ begin
   end;
 end;
 
+type
+  { #464: the grid's mask editor does the same -- the commit decides about an unfilled mask,
+    the editor does not raise on its own way out. }
+  TTyValueMaskEdit = class(TTyMaskEdit)
+  public
+    procedure ValidateEdit; override;
+  end;
+
+procedure TTyValueMaskEdit.ValidateEdit;
+begin
+end;
+
+{ #464: a root row as its 'Key=Value' line, and a line as a row's key and value. A line
+  without '=' is a key with no value (TStrings' Names gives it no name either), and is written
+  back as it came while the value stays empty. }
+function TyValueRowLine(ARow: TTyValueRow): string;
+begin
+  if ARow.FNoSeparator and (ARow.Value = '') then Result := ARow.Key
+  else Result := ARow.Key + '=' + ARow.Value;
+end;
+
+procedure TySetRowFromLine(ARow: TTyValueRow; const ALine: string);
+var
+  p: Integer;
+begin
+  p := Pos('=', ALine);
+  ARow.FNoSeparator := p = 0;
+  if p > 0 then
+  begin
+    ARow.Key := Copy(ALine, 1, p - 1);
+    ARow.Value := Copy(ALine, p + 1, MaxInt);
+  end
+  else
+  begin
+    ARow.Key := ALine;
+    ARow.Value := '';
+  end;
+end;
+
+{ ---- TTyValueItemProp ---- }
+
+constructor TTyValueItemProp.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+  FEditorKind := vekText;
+  FPickList := TStringList.Create;
+  TStringList(FPickList).OnChange := @PickListChanged;
+end;
+
+destructor TTyValueItemProp.Destroy;
+begin
+  FreeAndNil(FPickList);
+  inherited Destroy;
+end;
+
+procedure TTyValueItemProp.Assign(ASource: TPersistent);
+var
+  src: TTyValueItemProp;
+begin
+  if ASource is TTyValueItemProp then
+  begin
+    src := TTyValueItemProp(ASource);
+    FKeyName := src.FKeyName;
+    FEditorKind := src.FEditorKind;
+    FPickList.Assign(src.FPickList);
+    FEditMask := src.FEditMask;
+    FMaxLength := src.FMaxLength;
+    FReadOnly := src.FReadOnly;
+    FTextEditable := src.FTextEditable;
+    Changed(False);
+  end
+  else
+    inherited Assign(ASource);
+end;
+
+function TTyValueItemProp.GetDisplayName: string;
+begin
+  if FKeyName <> '' then Result := FKeyName else Result := inherited GetDisplayName;
+end;
+
+procedure TTyValueItemProp.ApplyTo(ARow: TTyValueRow);
+begin
+  if ARow = nil then Exit;
+  ARow.EditorKind := FEditorKind;
+  ARow.EnumValues := FPickList.Text;
+  ARow.EditMask := FEditMask;
+  ARow.MaxLength := FMaxLength;
+  ARow.ReadOnly := FReadOnly;
+  ARow.TextEditable := FTextEditable;
+end;
+
+procedure TTyValueItemProp.SetKeyName(const AValue: string);
+begin
+  if FKeyName = AValue then Exit;
+  FKeyName := AValue;
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetEditorKind(AValue: TTyValueEditorKind);
+begin
+  if FEditorKind = AValue then Exit;
+  FEditorKind := AValue;
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetPickList(AValue: TStrings);
+begin
+  FPickList.Assign(AValue);   // PickListChanged reports it
+end;
+
+procedure TTyValueItemProp.PickListChanged(Sender: TObject);
+begin
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetEditMask(const AValue: string);
+begin
+  if FEditMask = AValue then Exit;
+  FEditMask := AValue;
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetMaxLength(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FMaxLength = AValue then Exit;
+  FMaxLength := AValue;
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetReadOnly(AValue: Boolean);
+begin
+  if FReadOnly = AValue then Exit;
+  FReadOnly := AValue;
+  Changed(False);
+end;
+
+procedure TTyValueItemProp.SetTextEditable(AValue: Boolean);
+begin
+  if FTextEditable = AValue then Exit;
+  FTextEditable := AValue;
+  Changed(False);
+end;
+
+{ ---- TTyValueItemProps ---- }
+
+function TTyValueItemProps.GetItem(AIndex: Integer): TTyValueItemProp;
+begin
+  Result := TTyValueItemProp(inherited Items[AIndex]);
+end;
+
+procedure TTyValueItemProps.SetItem(AIndex: Integer; AValue: TTyValueItemProp);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+function TTyValueItemProps.Add: TTyValueItemProp;
+begin
+  Result := TTyValueItemProp(inherited Add);
+end;
+
+function TTyValueItemProps.Find(const AKeyName: string): TTyValueItemProp;
+var
+  i: Integer;
+begin
+  for i := 0 to Count - 1 do
+    if SameText(Items[i].KeyName, AKeyName) then Exit(Items[i]);
+  Result := nil;
+end;
+
+procedure TTyValueItemProps.Update(Item: TCollectionItem);
+begin
+  inherited Update(Item);
+  if Owner is TTyCustomValueListEditor then
+    TTyCustomValueListEditor(Owner).ItemPropsChanged(TTyValueItemProp(Item));
+end;
+
+{ ---- TTyValueListStrings ---- }
+
+constructor TTyValueListStrings.Create(AEditor: TTyCustomValueListEditor);
+begin
+  inherited Create;
+  FEditor := AEditor;
+end;
+
+function TTyValueListStrings.GetCount: Integer;
+begin
+  Result := Length(FEditor.FRoot);
+end;
+
+function TTyValueListStrings.Get(Index: Integer): string;
+begin
+  if (Index < 0) or (Index >= GetCount) then Error(SListIndexError, Index);
+  Result := TyValueRowLine(FEditor.FRoot[Index]);
+end;
+
+procedure TTyValueListStrings.Put(Index: Integer; const S: string);
+var
+  r: TTyValueRow;
+  oldKey: string;
+begin
+  if (Index < 0) or (Index >= GetCount) then Error(SListIndexError, Index);
+  if FEditor.FEditFlat >= 0 then FEditor.EndEdit(False);   // the row under it changes
+  r := FEditor.FRoot[Index];
+  oldKey := r.Key;
+  TySetRowFromLine(r, S);
+  if r.Key <> oldKey then FEditor.ApplyItemProps(r);
+  FEditor.RebuildFlat;   // the key column and the order may have changed
+  FEditor.Invalidate;
+end;
+
+function TTyValueListStrings.GetObject(Index: Integer): TObject;
+begin
+  if (Index < 0) or (Index >= GetCount) then Error(SListIndexError, Index);
+  Result := TObject(FEditor.FRoot[Index].Data);
+end;
+
+procedure TTyValueListStrings.PutObject(Index: Integer; AObject: TObject);
+begin
+  if (Index < 0) or (Index >= GetCount) then Error(SListIndexError, Index);
+  FEditor.FRoot[Index].Data := Pointer(AObject);
+end;
+
+procedure TTyValueListStrings.Insert(Index: Integer; const S: string);
+var
+  r: TTyValueRow;
+begin
+  if (Index < 0) or (Index > GetCount) then Error(SListIndexError, Index);
+  r := FEditor.InsertRowAt(Index, '', '');
+  TySetRowFromLine(r, S);
+  FEditor.ApplyItemProps(r);
+  FEditor.RebuildFlat;
+end;
+
+procedure TTyValueListStrings.Delete(Index: Integer);
+begin
+  if (Index < 0) or (Index >= GetCount) then Error(SListIndexError, Index);
+  FEditor.DeleteRow(Index);
+end;
+
+procedure TTyValueListStrings.Clear;
+begin
+  FEditor.Clear;
+end;
+
+procedure TTyValueListStrings.SetUpdateState(Updating: Boolean);
+begin
+  if Updating then FEditor.BeginUpdate else FEditor.EndUpdate;
+end;
+
 { ---- TTyValueEdit ---- }
 
 function TTyValueEdit.RightReserve(APPI: Integer): Integer;
 begin
-  { The trailing "…" button slot: 18 logical px at classic, --icon-size at modern density. }
-  if FShowEllipsis then Result := MulDiv(TyDensityIconSlot(ActiveController, 18), APPI, 96)
+  { The trailing "…" (or drop) button slot: 18 logical px at classic, --icon-size at modern
+    density. }
+  if FShowEllipsis or FShowDropButton then
+    Result := MulDiv(TyDensityIconSlot(ActiveController, 18), APPI, 96)
   else Result := 0;
 end;
 
 procedure TTyValueEdit.PaintTrailing(APainter: TTyPainter; const AZone: TRect;
   const AStyle: TTyStyleSet);
 begin
+  if FShowDropButton then
+  begin
+    APainter.DrawDropChevron(AZone, AStyle.TextColor);   { #464 }
+    Exit;
+  end;
   if not FShowEllipsis then Exit;
   APainter.DrawText(AZone, '…', AStyle.FontName, ResolveFontSize(AStyle) + 2, 700,
     AStyle.TextColor, taCenter, tlCenter, False);
@@ -734,6 +1161,12 @@ end;
 
 procedure TTyValueEdit.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
+  if FShowDropButton and (Button = mbLeft)
+    and PtInRect(TrailingZone(Font.PixelsPerInch), Point(X, Y)) then
+  begin
+    if Assigned(FOnDropDown) then FOnDropDown(Self);   { #464 }
+    Exit;
+  end;
   if FShowEllipsis and (Button = mbLeft)
     and PtInRect(TrailingZone(Font.PixelsPerInch), Point(X, Y)) then
   begin
@@ -819,6 +1252,19 @@ begin
   FEditor.OnKeyDown := @EditorKeyDown;
   FEditor.OnExit := @EditorExit;
   FEditor.OnEllipsis := @EditorEllipsis;
+  FEditor.OnDropDown := @EditorDropDown;
+  { #464 }
+  FMaskEditor := TTyValueMaskEdit.Create(Self);
+  FMaskEditor.Parent := Self;
+  FMaskEditor.Visible := False;
+  FMaskEditor.TabStop := False;
+  FMaskEditor.ControlStyle := FMaskEditor.ControlStyle + [csNoDesignVisible];
+  FMaskEditor.OnKeyDown := @EditorKeyDown;
+  FMaskEditor.OnExit := @EditorExit;
+  FItemProps := TTyValueItemProps.Create(Self, TTyValueItemProp);
+  FStrings := TTyValueListStrings.Create(Self);
+  FTitleCaptions := TStringList.Create;
+  TStringList(FTitleCaptions).OnChange := @TitleCaptionsChanged;
 end;
 
 destructor TTyCustomValueListEditor.Destroy;
@@ -828,6 +1274,9 @@ begin
   FreeAndNil(FEnumList);
   FreeAndNil(FColorList);
   FreeRows;
+  FreeAndNil(FStrings);
+  FreeAndNil(FItemProps);
+  FreeAndNil(FTitleCaptions);
   inherited Destroy;
 end;
 
@@ -933,7 +1382,7 @@ end;
 
 function TTyCustomValueListEditor.ContentTopDp: Integer;
 begin
-  Result := Dp(CurrentStyle.Padding.Top);
+  Result := ContentTopOffset;
 end;
 
 function TTyCustomValueListEditor.ContentRightDp: Integer;
@@ -942,15 +1391,17 @@ begin
   RowContentBounds(ClientWidth, Font.PixelsPerInch, l, Result);   // see ContentLeftDp
 end;
 
-function TTyCustomValueListEditor.SplitXDp: Integer;
+function TTyCustomValueListEditor.ColumnSplit(ALeft, ARight, APPI: Integer): Integer;
 var lo, hi: Integer;
 begin
-  Result := ContentLeftDp + Dp(FKeyColumnWidth);
-  lo := ContentLeftDp + Dp(24);
-  hi := ContentRightDp - Dp(40);
-  if hi < lo then hi := lo;
-  if Result < lo then Result := lo;
-  if Result > hi then Result := hi;
+  lo := ALeft + MulDiv(24, APPI, 96);
+  hi := Max(lo, ARight - MulDiv(40, APPI, 96));
+  Result := EnsureRange(ALeft + MulDiv(FKeyColumnWidth, APPI, 96), lo, hi);
+end;
+
+function TTyCustomValueListEditor.SplitXDp: Integer;
+begin
+  Result := ColumnSplit(ContentLeftDp, ContentRightDp, Font.PixelsPerInch);
 end;
 
 function TTyCustomValueListEditor.CellRect(AFlat, ACol: Integer): TRect;
@@ -971,6 +1422,7 @@ var sh: Integer;
 begin
   sh := Dp(ItemHeight);
   if sh < 1 then Exit(-1);
+  if (doColumnTitles in FDisplayOptions) and (AY < ContentTopDp) then Exit(-1);
   Result := TopIndex + (AY - ContentTopDp) div sh;
   if (Result < 0) or (Result > High(FFlatRow)) then Result := -1;
 end;
@@ -1007,7 +1459,7 @@ var i: Integer;
 begin
   Result := TStringList.Create;
   for i := 0 to High(FRoot) do
-    Result.Add(FRoot[i].Key + '=' + FRoot[i].Value);
+    Result.Add(TyValueRowLine(FRoot[i]));   { #464: a line without '=' comes back as it was }
 end;
 
 procedure TTyCustomValueListEditor.WriteRowLines(Writer: TWriter);
@@ -1068,14 +1520,8 @@ begin
     for i := 0 to lines.Count - 1 do
     begin
       vr := TTyValueRow.Create;
-      p := Pos('=', lines[i]);
-      if p > 0 then
-      begin
-        vr.Key := Copy(lines[i], 1, p - 1);
-        vr.Value := Copy(lines[i], p + 1, MaxInt);
-      end
-      else
-        vr.Key := lines[i];
+      TySetRowFromLine(vr, lines[i]);
+      ApplyItemProps(vr);   { #464 }
       SetLength(FRoot, Length(FRoot) + 1);
       FRoot[High(FRoot)] := vr;
     end;
@@ -1092,6 +1538,7 @@ begin
   Result.Value := AValue;
   SetLength(FRoot, Length(FRoot) + 1);
   FRoot[High(FRoot)] := Result;
+  ApplyItemProps(Result);   { #464 }
   RebuildFlat;
 end;
 
@@ -1108,6 +1555,7 @@ begin
   SetLength(FRoot, Length(FRoot) + 1);
   for i := High(FRoot) downto AIndex + 1 do FRoot[i] := FRoot[i - 1];
   FRoot[AIndex] := Result;
+  ApplyItemProps(Result);   { #464 }
   RebuildFlat;
 end;
 
@@ -1237,6 +1685,7 @@ begin
   if FRoot[AIndex].Key = AValue then Exit;
   FRoot[AIndex].Key := AValue;
   sel := FRoot[AIndex];
+  ApplyItemProps(sel);   { #464 }
   if FSortRows then RebuildFlat;   // its place in the order moved with its name
   Invalidate;
   if Assigned(FOnKeyChanged) then FOnKeyChanged(Self, sel);
@@ -1307,6 +1756,26 @@ begin
   if ARow.Expanded = AExpanded then Exit;
   ARow.Expanded := AExpanded;
   RebuildFlat;
+end;
+
+procedure TTyCustomValueListEditor.SetTitleCaptions(AValue: TStrings);
+begin
+  if AValue = FTitleCaptions then Exit;
+  if AValue = nil then FTitleCaptions.Clear else FTitleCaptions.Assign(AValue);
+end;
+
+procedure TTyCustomValueListEditor.TitleCaptionsChanged(Sender: TObject);
+begin
+  if doColumnTitles in FDisplayOptions then Invalidate;
+end;
+
+procedure TTyCustomValueListEditor.SetDisplayOptions(AValue: TTyValueListDisplayOptions);
+begin
+  if AValue = FDisplayOptions then Exit;
+  FDisplayOptions := AValue;
+  UpdateScrollBar;
+  RepositionEditor;
+  Invalidate;
 end;
 
 procedure TTyCustomValueListEditor.SetKeyColumnWidth(AValue: Integer);
@@ -1678,6 +2147,7 @@ begin
     Exit;
   end;
   ARow.Key := AText;
+  ApplyItemProps(ARow);   { #464 }
   if FSortRows then RebuildFlat;   // see SetKey
   if Assigned(FOnKeyChanged) then FOnKeyChanged(Self, ARow);
   Invalidate;
@@ -1891,11 +2361,26 @@ begin
   if IsStyleComposite(r) then Exit;
   case r.EditorKind of
     vekBoolean: BeginDropdown(AFlat, 'False'#10'True');
-    vekEnum:    BeginDropdown(AFlat, r.EnumValues);
+    vekEnum:
+      if r.TextEditable then
+      begin
+        { #464: typed as text, the list one drop away (its chevron, Alt+Down, F4) }
+        BeginInlineEdit(AFlat, vnmNone, False);
+        FEditor.ShowDropButton := True;
+        FEditor.Invalidate;
+      end
+      else
+        BeginDropdown(AFlat, '');   // the items come from GetRowPickList
     vekColor:   BeginColorDropdown(AFlat);
     vekInteger: BeginInlineEdit(AFlat, vnmInteger, False);
     vekFloat:   BeginInlineEdit(AFlat, vnmFloat, False);
-    vekFont, vekDialog:
+    vekDialog:
+      { #464: its text typed beside the '…', or read-only as before }
+      begin
+        BeginInlineEdit(AFlat, vnmNone, True);
+        FEditor.ReadOnly := not r.TextEditable;
+      end;
+    vekFont:
       begin
         { The value is authoritative FROM the dialog (font picker / OnEditRow), so the inline text
           is READ-ONLY — still clickable / selectable / copyable, just edited via the "…" button
@@ -1913,14 +2398,33 @@ end;
   click (only) opens the row's dialog (font / custom) — see EditorEllipsis. }
 procedure TTyCustomValueListEditor.BeginInlineEdit(AFlat: Integer; ANumeric: TTyValueNumericMode;
   AEllipsis: Boolean);
+var
+  r: TTyValueRow;
 begin
+  r := FFlatRow[AFlat];
   FEditFlat := AFlat;
   FEditCol := 1;
+  { #464: a text or number row with an EditMask is typed through the mask. }
+  if (r.EditMask <> '') and (r.EditorKind in [vekText, vekInteger, vekFloat]) then
+  begin
+    FMaskEditor.Controller := Controller;
+    FMaskEditor.Mask := r.EditMask;
+    FMaskEditor.Text := r.Value;
+    FMaskEditor.BoundsRect := CellRect(AFlat, 1);
+    FEditOpenText := FMaskEditor.Text;
+    FMaskEditor.Visible := True;
+    if CanFocus and FMaskEditor.CanFocus then FMaskEditor.SetFocus;
+    Invalidate;
+    Exit;
+  end;
   FEditor.NumericMode := ANumeric;
   FEditor.ShowEllipsis := AEllipsis;
+  FEditor.ShowDropButton := False;
   FEditor.ReadOnly := False;
+  FEditor.MaxLength := r.MaxLength;   { #464 }
   FEditor.Controller := Controller;
-  FEditor.Text := FFlatRow[AFlat].Value;
+  FEditor.Text := r.Value;
+  FEditOpenText := FEditor.Text;
   FEditor.BoundsRect := CellRect(AFlat, 1);
   FEditor.Visible := True;
   if CanFocus and FEditor.CanFocus then FEditor.SetFocus;
@@ -1951,9 +2455,12 @@ begin
   FEditCol := 0;
   FEditor.NumericMode := vnmNone;
   FEditor.ShowEllipsis := False;
+  FEditor.ShowDropButton := False;
   FEditor.ReadOnly := False;
+  FEditor.MaxLength := 0;
   FEditor.Controller := Controller;
   FEditor.Text := FFlatRow[AFlat].Key;    // the REAL key, not EffectiveKey: DisplayKey is a label
+  FEditOpenText := FEditor.Text;
   FEditor.BoundsRect := CellRect(AFlat, 0);
   FEditor.Visible := True;
   if CanFocus and FEditor.CanFocus then FEditor.SetFocus;
@@ -2012,33 +2519,85 @@ begin
   Result := ARows * Dp(ItemHeight) + Dp(S.Padding.Top) + Dp(S.Padding.Bottom);
 end;
 
+{ AOptions: the items, one per line ('' for a vekEnum row: GetRowPickList gives them). }
 procedure TTyCustomValueListEditor.BeginDropdown(AFlat: Integer; const AOptions: string);
-var cell: TRect; rows: Integer;
+var cell: TRect;
 begin
   FEditFlat := AFlat;
-  FDropMode := True;
-  FDropKind := dkEnum;
   cell := CellRect(AFlat, 1);
   { The edit overlay is the field + the popup anchor — read-only, so the value is PICKED. }
   FEditor.NumericMode := vnmNone;
   FEditor.ShowEllipsis := False;
+  FEditor.ShowDropButton := False;
   FEditor.ReadOnly := True;
   FEditor.Controller := Controller;
   FEditor.Text := FFlatRow[AFlat].Value;
+  FEditOpenText := FEditor.Text;
   FEditor.BoundsRect := cell;
   FEditor.Visible := True;
+  FDropBackToText := False;
   EnsureDropPopup;
+  FDropSeeding := True;   // seeding the selection must not fire a pick
+  try
+    if FFlatRow[AFlat].EditorKind = vekEnum then
+    begin
+      FEnumList.Items.Clear;
+      GetRowPickList(FFlatRow[AFlat], FEnumList.Items);
+    end
+    else
+      FEnumList.Items.Text := StringReplace(AOptions, LineEnding, #10, [rfReplaceAll]);
+  finally
+    FDropSeeding := False;
+  end;
+  ShowEnumList(AFlat);
+end;
+
+{ The enum list under the open editor, the entry the editor holds selected. }
+procedure TTyCustomValueListEditor.ShowEnumList(AFlat: Integer);
+var cell: TRect; rows: Integer;
+begin
+  cell := CellRect(AFlat, 1);
+  FDropMode := True;
+  FDropKind := dkEnum;
   FDropPopup.SetContent(FEnumList);
   FEnumList.Controller := Controller;
   FDropSeeding := True;   // seeding the selection must not fire a pick
-  FEnumList.Items.Text := StringReplace(AOptions, LineEnding, #10, [rfReplaceAll]);
-  FEnumList.ItemIndex := FEnumList.Items.IndexOf(FFlatRow[AFlat].Value);
+  FEnumList.ItemIndex := FEnumList.Items.IndexOf(FEditor.Text);
   FDropSeeding := False;
   ConfigureDropCorners;
   rows := FEnumList.Items.Count;
   if rows > 8 then rows := 8;
   if rows < 1 then rows := 1;
   FDropPopup.Popup(FEditor, cell.Right - cell.Left, DropdownHeightFor(rows));
+end;
+
+procedure TTyCustomValueListEditor.GetRowPickList(ARow: TTyValueRow; AItems: TStrings);
+begin
+  AItems.Text := StringReplace(ARow.EnumValues, LineEnding, #10, [rfReplaceAll]);
+  if Assigned(FOnGetPickList) then FOnGetPickList(Self, ARow, AItems);
+end;
+
+{ #464: the list of a pick-list row whose text is typed too, dropped from its editor: a pick
+  writes the item and ends the edit; closed without one, the typing goes on. }
+procedure TTyCustomValueListEditor.DropTypedList;
+begin
+  if (FEditFlat < 0) or (FEditFlat > High(FFlatRow)) or FDropMode then Exit;
+  if not FEditor.Visible or not FEditor.ShowDropButton then Exit;
+  EnsureDropPopup;
+  FDropSeeding := True;
+  try
+    FEnumList.Items.Clear;
+    GetRowPickList(FFlatRow[FEditFlat], FEnumList.Items);
+  finally
+    FDropSeeding := False;
+  end;
+  FDropBackToText := True;
+  ShowEnumList(FEditFlat);
+end;
+
+procedure TTyCustomValueListEditor.EditorDropDown(Sender: TObject);
+begin
+  DropTypedList;
 end;
 
 { vekColor: a palette dropdown (swatch per colour) whose LAST row is a "more…" entry
@@ -2101,6 +2660,7 @@ begin
   case FDropKind of
     dkEnum:
       begin
+        FDropBackToText := False;   { #464: a pick ends the edit, typed list or not }
         try
           if FEnumList.ItemIndex >= 0 then CommitEditor(flat, FEnumList.Items[FEnumList.ItemIndex]);
         finally
@@ -2169,6 +2729,18 @@ end;
 procedure TTyCustomValueListEditor.DropClosed(Sender: TObject);
 begin
   FDropKind := dkNone;
+  { #464: the typed list closed without a pick: back to the text being typed. }
+  if FDropBackToText then
+  begin
+    FDropBackToText := False;
+    try
+      if not FEndingEdit and FEditor.Visible and CanFocus and FEditor.CanFocus then
+        FEditor.SetFocus;
+    finally
+      FDropMode := False;
+    end;
+    Exit;
+  end;
   if FEditor <> nil then begin FEditor.ReadOnly := False; FEditor.Visible := False; end;
   FEditFlat := -1;
   Invalidate;
@@ -2360,9 +2932,21 @@ begin
 end;
 
 procedure TTyCustomValueListEditor.EndEdit(ACommit: Boolean; ARestoreFocus: Boolean);
-var flat, col: Integer;
+var flat, col: Integer; txt: string; masked: Boolean;
 begin
   if FEditor = nil then Exit;
+  { #464: the list of a typed pick-list row closes back onto its text, and the text is what
+    the edit ends with. }
+  if FDropMode and FDropBackToText then
+  begin
+    FEndingEdit := True;
+    try
+      if (FDropPopup <> nil) and FDropPopup.IsOpen then FDropPopup.Close
+      else DropClosed(nil);
+    finally
+      FEndingEdit := False;
+    end;
+  end;
   if FDropMode then
   begin
     { Normally Close -> DropClosed does the cleanup. But if the popup was never actually shown
@@ -2380,9 +2964,16 @@ begin
   try
     flat := FEditFlat;
     col := FEditCol;
+    txt := ActiveEditText;
+    masked := FMaskEditor.Visible;
+    { #464: a mask that leaves a required slot empty is not written, and a value left as the
+      editor showed it is not written back (a mask shows an empty value as its skeleton). }
+    if ACommit and masked and not FMaskEditor.IsComplete then ACommit := False;
     FEditFlat := -1;
     FEditCol := 1;
     FEditor.Visible := False;
+    FMaskEditor.Visible := False;
+    FEditor.ShowDropButton := False;
     if ACommit then
     begin
       { Column 0 is a RENAME, not a value change: it writes Row.Key, fires OnKeyChanged, and can
@@ -2391,10 +2982,10 @@ begin
         was opened on. }
       if col = 0 then
       begin
-        if (flat >= 0) and (flat <= High(FFlatRow)) then CommitKeyEdit(FFlatRow[flat], FEditor.Text);
+        if (flat >= 0) and (flat <= High(FFlatRow)) then CommitKeyEdit(FFlatRow[flat], txt);
       end
-      else
-        CommitEditor(flat, FEditor.Text);
+      else if not (masked and (txt = FEditOpenText)) then
+        CommitEditor(flat, txt);
       EditingDone;   // the edit is over (#183)
     end
     else
@@ -2412,7 +3003,17 @@ begin
   if FEditFlat > High(FFlatRow) then
     EndEdit(False)
   else
-    FEditor.BoundsRect := CellRect(FEditFlat, FEditCol);
+    ActiveTextEditor.BoundsRect := CellRect(FEditFlat, FEditCol);
+end;
+
+function TTyCustomValueListEditor.ActiveTextEditor: TTyCustomEdit;
+begin
+  if FMaskEditor.Visible then Result := FMaskEditor else Result := FEditor;
+end;
+
+function TTyCustomValueListEditor.ActiveEditText: string;
+begin
+  Result := ActiveTextEditor.Text;
 end;
 
 procedure TTyCustomValueListEditor.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -2422,6 +3023,20 @@ begin
   begin
     Key := 0;
     InvokeRowDialog(FEditFlat);
+    Exit;
+  end;
+  { #464: Alt+Down / F4 drop the list of a pick-list row whose text is typed. }
+  if FEditor.ShowDropButton and (Sender = FEditor)
+    and (((Key = VK_DOWN) and (Shift = [ssAlt])) or ((Key = VK_F4) and (Shift = []))) then
+  begin
+    Key := 0;
+    DropTypedList;
+    Exit;
+  end;
+  { #464: Enter on a mask with a required slot still empty stays in the editor. }
+  if (Key = VK_RETURN) and (Sender = FMaskEditor) and not FMaskEditor.IsComplete then
+  begin
+    Key := 0;
     Exit;
   end;
   case Key of
@@ -2441,6 +3056,51 @@ procedure TTyCustomValueListEditor.SetController(AValue: TTyCustomStyleControlle
 begin
   inherited SetController(AValue);
   if FEditor <> nil then FEditor.Controller := AValue;
+  if FMaskEditor <> nil then FMaskEditor.Controller := AValue;
+end;
+
+{ ---- #464: Strings, ItemProps ---- }
+
+function TTyCustomValueListEditor.GetStrings: TStrings;
+begin
+  Result := FStrings;
+end;
+
+procedure TTyCustomValueListEditor.SetStrings(AValue: TStrings);
+begin
+  if AValue = FStrings then Exit;
+  FStrings.Assign(AValue);
+end;
+
+procedure TTyCustomValueListEditor.SetItemProps(AValue: TTyValueItemProps);
+begin
+  FItemProps.Assign(AValue);
+end;
+
+function TTyCustomValueListEditor.IsItemPropsStored: Boolean;
+begin
+  Result := FItemProps.Count > 0;
+end;
+
+procedure TTyCustomValueListEditor.ApplyItemProps(ARow: TTyValueRow);
+var
+  ip: TTyValueItemProp;
+begin
+  if (ARow = nil) or (ARow.Parent <> nil) or (FItemProps = nil) then Exit;
+  ip := FItemProps.Find(ARow.Key);
+  if ip <> nil then ip.ApplyTo(ARow);
+end;
+
+procedure TTyCustomValueListEditor.ItemPropsChanged(AItem: TTyValueItemProp);
+var
+  i: Integer;
+begin
+  { Read from a form file, the rows come later (Loaded applies them). }
+  if csLoading in ComponentState then Exit;
+  if FEditFlat >= 0 then EndEdit(True);   // the open editor was made for the old values
+  for i := 0 to High(FRoot) do
+    if (AItem = nil) or SameText(FRoot[i].Key, AItem.KeyName) then ApplyItemProps(FRoot[i]);
+  Invalidate;
 end;
 
 procedure TTyCustomValueListEditor.SetTopIndex(const AValue: Integer);
@@ -2467,6 +3127,11 @@ function TTyCustomValueListEditor.RtlRowLayout: Boolean;
 begin
   { See the declaration: the x-axis hit tests here are computed a second time and would not
     follow. }
+  Result := False;
+end;
+
+function TTyCustomValueListEditor.AllowsVirtualStyle: Boolean;
+begin
   Result := False;
 end;
 
@@ -2497,11 +3162,54 @@ begin
   FPaintRowStates := Result;
 end;
 
+function TTyCustomValueListEditor.HeaderHeightAt(APPI: Integer): Integer;
+var headerStyle: TTyStyleSet;
+begin
+  if not (doColumnTitles in FDisplayOptions) then Exit(0);
+  headerStyle := PartStyle('TyGridHeader', '', [tysNormal]);
+  Result := Max(ScaledRowHeightAt(0, APPI),
+    TyFieldPreferredHeight(headerStyle, ResolveFontSize(headerStyle), APPI));
+end;
+
+procedure TTyCustomValueListEditor.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  headerStyle: TTyStyleSet;
+  keyTitle, valueTitle: string;
+  splitX, padStart, padEnd, fontSize, lineWidth: Integer;
+  divider: TRect;
+begin
+  headerStyle := PartStyle('TyGridHeader', '', [tysNormal]);
+  if tpBackground in headerStyle.Present then
+    P.FillBackground(ARect, headerStyle.Background, 0);
+  if (headerStyle.BorderWidth > 0) and (tpBorderColor in headerStyle.Present) then
+    P.StrokeBorder(ARect, 0, headerStyle.BorderWidth, headerStyle.BorderColor);
+  keyTitle := rsTyValueListKeyTitle;
+  valueTitle := rsTyValueListValueTitle;
+  if FTitleCaptions.Count > 0 then keyTitle := FTitleCaptions[0];
+  if FTitleCaptions.Count > 1 then valueTitle := FTitleCaptions[1];
+  splitX := ColumnSplit(ARect.Left, ARect.Right, P.PPI);
+  lineWidth := P.Scale(headerStyle.BorderWidth);
+  if (lineWidth > 0) and (tpBorderColor in headerStyle.Present) then
+  begin
+    divider := P.Dev(Rect(splitX, ARect.Top, splitX + lineWidth, ARect.Bottom));
+    P.Bitmap.FillRect(divider, TyColorToBGRA(headerStyle.BorderColor), dmDrawWithTransparency);
+  end;
+  padStart := P.Scale(StyleMetric('--grid-header-padding-start', 6));
+  padEnd := P.Scale(StyleMetric('--grid-header-padding-end', 4));
+  fontSize := ResolveFontSize(headerStyle);
+  P.DrawText(Rect(ARect.Left + padStart, ARect.Top, splitX - padEnd, ARect.Bottom),
+    keyTitle, headerStyle.FontName, fontSize, headerStyle.FontWeight, headerStyle.TextColor,
+    taLeftJustify, tlCenter, True);
+  P.DrawText(Rect(splitX + padStart, ARect.Top, ARect.Right - padEnd, ARect.Bottom),
+    valueTitle, headerStyle.FontName, fontSize, headerStyle.FontWeight, headerStyle.TextColor,
+    taLeftJustify, tlCenter, True);
+end;
+
 procedure TTyCustomValueListEditor.PaintItemContent(P: TTyPainter; const ARowRect: TRect;
   AIndex: Integer; const AStyle: TTyStyleSet);
 var
   r: TTyValueRow;
-  level, splitX, lo, hi, pad, indentX, indent, sz, weight, imgSz, sw: Integer;
+  level, splitX, pad, indentX, indent, sz, weight, imgSz, sw: Integer;
   keyR, valR, tri, swR: TRect;
   { Named *Sty, not *S: 'keyS' collides with the published Keys[] property (identifiers are
     case-insensitive), and the compiler reports it as a duplicate identifier. }
@@ -2546,12 +3254,7 @@ begin
     end;
   end;
 
-  splitX := ARowRect.Left + P.Scale(FKeyColumnWidth);
-  lo := ARowRect.Left + P.Scale(24);
-  hi := ARowRect.Right - P.Scale(40);
-  if hi < lo then hi := lo;
-  if splitX < lo then splitX := lo;
-  if splitX > hi then splitX := hi;
+  splitX := ColumnSplit(ARowRect.Left, ARowRect.Right, P.PPI);
 
   indent := TyDensityIconSlot(ActiveController, FIndent);
   indentX := ARowRect.Left + level * P.Scale(indent);

@@ -44,7 +44,9 @@ type
   { What part of an item a client point landed on. Not consumed by this unit's
     functions (the control classifies within a cell); declared here so the control
     and its tests share one enumeration. }
-  TTyListHitPart = (lhpNowhere, lhpIcon, lhpLabel, lhpCheck, lhpHeader, lhpDivider);
+  TTyListHitPart = (lhpNowhere, lhpIcon, lhpLabel, lhpCheck, lhpHeader, lhpDivider,
+    { #413: the item's state image (StateImages), left of its icon. }
+    lhpStateIcon);
 
   { A function cannot return an anonymous "array of Integer" in FPC, so the named
     type is declared once and used as every array-returning result. }
@@ -82,6 +84,10 @@ type
       x of a finished cell moves. Default False leaves every existing caller (and every
       existing test, which builds these records through FillChar) byte-identical. }
     RightToLeft: Boolean;
+    { #414: how many lines of text a lvsTile cell holds, the caption included. 0 is the
+      two the tile has always had (caption + one sub line), so a record built through
+      FillChar lays out exactly as before. Read by TyListCellSize only. }
+    TileLines:   Integer;
   end;
 
   { --- Grouped view (SP2b) -------------------------------------------------
@@ -104,6 +110,9 @@ type
                             and no display positions }
     HasHeader: Boolean;   { False = the implicit bucket that holds items with no valid
                             group; it draws no header band and occupies no header height }
+    HasFooter: Boolean;   { #414: a footer band follows the group's body (AFooterH tall, see
+                            TyListBuildGroupMap). A collapsed group shows no footer. False is
+                            every group before footers existed. }
   end;
   TTyListGroupInfoArray = array of TTyListGroupInfo;
 
@@ -229,10 +238,18 @@ function TyReportRowAt(AY, AScrollY, AHeaderH, ARowH, ARowCount: Integer): Integ
     body (row-major): rows := Ceil(Count/Tracks); body := Max(0, rows*PitchY - VGap).
     body (lvsReport): body := Count * RowH.
     Count = 0 -> body = 0.
-  Tops[0] = 0; Tops[g+1] = Tops[g] + header + body; Tops[G] = total content height.
+  Tops[0] = 0; Tops[g+1] = Tops[g] + header + body + footer; Tops[G] = total content height.
+  footer = AFooterH for an expanded group with HasFooter, else 0 (#414) -- it follows the
+  body, so no item moves inside its own group.
   FirstVisible accumulates Count for expanded groups only. }
 function TyListBuildGroupMap(const AGroups: TTyListGroupInfoArray;
-  const M: TTyListMetrics; AHeaderH: Integer): TTyListGroupMap;
+  const M: TTyListMetrics; AHeaderH: Integer; AFooterH: Integer = 0): TTyListGroupMap;
+
+{ #414. Group g's footer band in CLIENT coords: the last AFooterH of the group's extent,
+  full width like the header band. Rect(0,0,0,0) for a group without a footer, a collapsed
+  one, or g out of range. AFooterH must be the value the map was built with. }
+function TyListGroupFooterRect(const AMap: TTyListGroupMap; AGroup: Integer;
+  const M: TTyListMetrics; AFooterH, AScrollY: Integer): TRect;
 
 { Total scrollable content height of the item region = Tops[G]. Empty map -> 0. }
 function TyListGroupContentHeight(const AMap: TTyListGroupMap): Integer;
@@ -316,6 +333,8 @@ end;
   --------------------------------------------------------------------------- }
 
 function TyListCellSize(const M: TTyListMetrics): TSize;
+var
+  lines: Integer;
 begin
   case M.ViewStyle of
     lvsIcon:
@@ -333,9 +352,12 @@ begin
       end;
     lvsTile:
       begin
-        { icon at left, two text lines at right }
+        { icon at left, TileLines text lines at right -- the caption and its sub lines
+          (#414); 0 is the two a tile has always had }
+        lines := M.TileLines;
+        if lines <= 0 then lines := 2;
         Result.cx := M.IconPx + 3 * M.Pad + M.LabelW;
-        Result.cy := Max(M.IconPx, 2 * M.LabelH) + 2 * M.Pad;
+        Result.cy := Max(M.IconPx, lines * M.LabelH) + 2 * M.Pad;
       end;
   else
     { lvsReport: a full-width row }
@@ -1082,9 +1104,9 @@ end;
   --------------------------------------------------------------------------- }
 
 function TyListBuildGroupMap(const AGroups: TTyListGroupInfoArray;
-  const M: TTyListMetrics; AHeaderH: Integer): TTyListGroupMap;
+  const M: TTyListMetrics; AHeaderH: Integer; AFooterH: Integer): TTyListGroupMap;
 var
-  GCount, gi, Tracks, PitchY, rows, body, hh, acc, vacc: Integer;
+  GCount, gi, Tracks, PitchY, rows, body, hh, fh, acc, vacc: Integer;
 begin
   { Managed Result: explicit array init, then deep-copy the group facts. }
   Result.Groups := nil;
@@ -1109,6 +1131,9 @@ begin
   begin
     if AGroups[gi].HasHeader then hh := AHeaderH else hh := 0;
     body := 0;
+    fh := 0;
+    if AGroups[gi].HasFooter and not AGroups[gi].Collapsed and (AFooterH > 0) then
+      fh := AFooterH;
     if not AGroups[gi].Collapsed then
     begin
       if AGroups[gi].Count > 0 then
@@ -1123,7 +1148,7 @@ begin
       end;
       Inc(vacc, AGroups[gi].Count);   { expanded groups contribute display positions }
     end;
-    Inc(acc, hh + body);
+    Inc(acc, hh + body + fh);
     Result.Tops[gi + 1] := acc;
     Result.FirstVisible[gi + 1] := vacc;
   end;
@@ -1159,6 +1184,23 @@ begin
   { content Y -> client Y: add the report column header, subtract the vertical scroll }
   top := M.HeaderH + AMap.Tops[AGroup] - AScrollY;
   Result := Rect(0, top, M.ViewportW, top + AHeaderH);
+end;
+
+function TyListGroupFooterRect(const AMap: TTyListGroupMap; AGroup: Integer;
+  const M: TTyListMetrics; AFooterH, AScrollY: Integer): TRect;
+var
+  G, bottom: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  G := Length(AMap.Groups);
+  if (AGroup < 0) or (AGroup >= G) or (AFooterH <= 0) then
+    Exit;
+  if (not AMap.Groups[AGroup].HasFooter) or AMap.Groups[AGroup].Collapsed then
+    Exit;
+  { The footer is the last AFooterH of the group's extent [Tops[g], Tops[g+1]), the SAME
+    number the map added, so the band cannot drift off the space it was given. }
+  bottom := M.HeaderH + AMap.Tops[AGroup + 1] - AScrollY;
+  Result := Rect(0, bottom - AFooterH, M.ViewportW, bottom);
 end;
 
 { ---------------------------------------------------------------------------

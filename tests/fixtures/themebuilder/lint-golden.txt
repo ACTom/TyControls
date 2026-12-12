@@ -33,6 +33,7 @@ undefined variable --font-size-base
 == themes/builtin/adwaita.tycss
 undefined variable --on-surface
 unknown property 'border-bottom'
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --surface
 undefined variable --on-surface
@@ -100,6 +101,7 @@ undefined variable --overlay-hover
 undefined variable --on-surface
 undefined variable --on-surface
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --pad-card
 undefined variable --on-surface
 undefined variable --disabled-opacity
@@ -129,6 +131,7 @@ undefined variable --overlay-hover
 == themes/builtin/bootstrap.tycss
 undefined variable --grid-bg
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --input-border-width
@@ -164,6 +167,7 @@ undefined variable --overlay-hover
 == themes/builtin/breeze.tycss
 undefined variable --surface-chrome
 undefined variable --border
+undefined variable --focus-ring
 undefined variable --radius-round
 undefined variable --disabled-opacity
 undefined variable --on-surface
@@ -238,6 +242,7 @@ undefined variable --muted
 undefined variable --input-border-width
 undefined variable --overlay-hover
 == themes/builtin/fluent.tycss
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --surface
 undefined variable --on-surface
@@ -280,6 +285,7 @@ undefined variable --overlay-hover
 undefined variable --on-surface
 undefined variable --on-surface
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --input-border-width
@@ -318,6 +324,7 @@ undefined variable --overlay-hover
 == themes/builtin/material3.tycss
 undefined variable --on-surface
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --border
@@ -361,6 +368,7 @@ undefined variable --overlay-hover
 undefined variable --surface-chrome
 undefined variable --border
 undefined variable --surface-chrome
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --border
@@ -401,6 +409,7 @@ undefined variable --overlay-hover
 == themes/builtin/showcase.tycss
 undefined variable --pad-container
 == themes/builtin/ubuntu.tycss
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --input-border-width
@@ -437,6 +446,7 @@ undefined variable --overlay-hover
 undefined variable --on-surface
 undefined variable --on-surface
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --on-surface
 undefined variable --border
@@ -482,6 +492,7 @@ undefined variable --on-surface
 undefined variable --on-surface
 undefined variable --on-surface
 undefined variable --on-surface
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --surface
 undefined variable --on-surface
@@ -523,6 +534,7 @@ undefined variable --focus-ring
 undefined variable --focus-ring
 undefined variable --overlay-hover
 == themes/builtin/xp.tycss
+undefined variable --focus-ring
 undefined variable --disabled-opacity
 undefined variable --input-border-width
 undefined variable --pad-container

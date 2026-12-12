@@ -28,10 +28,14 @@ unit tyControls.ListView;
 interface
 uses
   Classes, SysUtils, ImgList, Types, Math, DateUtils, Controls, Graphics, LCLType, LMessages,
+  { ComCtrls: LCL's own TCustomDrawStage and THitTests, so a ported `Stage = cdPostPaint` and
+    `htOnStateIcon in LV.GetHitTestInfoAt(X, Y)` compile as written (#412/#413). Before
+    tyControls.Columns, whose sdAscending / sdDescending must win over ComCtrls' own. }
+  ComCtrls,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller,
   tyControls.ScrollBar, tyControls.Columns, tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.Edit, tyControls.ListView.Layout;
+  tyControls.Edit, tyControls.ComboBox, tyControls.ListView.Layout;
 
 const
   { The RowHeight property's default, in logical px. Public because a published property's
@@ -67,7 +71,14 @@ type
     FStates:     TTyListItemStates;
     FGroupIndex: Integer;
     FStateRow:   Integer;   { row owning this item's selection/focus at the last remap }
+    FStateIndex:   Integer;   { #413 }
+    FOverlayIndex: Integer;   { #413 }
+    FIndent:       Integer;   { #414 }
+    FHint:         TCaption;    { #414 }
     function  OwnerImages: TCustomImageList;
+    procedure SetStateIndex(AValue: Integer);
+    procedure SetOverlayIndex(AValue: Integer);
+    procedure SetIndent(AValue: Integer);
     procedure SetCaption(const AValue: TCaption);
     procedure SetSubItems(AValue: TStrings);
     function  GetImageIndex: Integer;
@@ -106,6 +117,19 @@ type
       headerless bucket. Only consulted when GroupView is on and the built-in collection is
       the data source; OwnerData routes through OnGetItemGroup instead. }
     property GroupIndex: Integer read FGroupIndex write SetGroupIndex default -1;
+    { #413. The image of the view's StateImages drawn left of the item's icon, -1 for
+      none. VCL's "check box made of state images": read where a click landed with
+      GetHitTestInfoAt (htOnStateIcon) and step this index in OnMouseDown / OnClick. }
+    property StateIndex: Integer read FStateIndex write SetStateIndex default -1;
+    { #413. An image of the SAME list as the item's icon (LargeImages or SmallImages, as
+      the view shows) drawn over the icon -- a shortcut arrow, a lock. -1 for none. VCL
+      indexes a separate overlay table of the image list; here it is a plain image index. }
+    property OverlayIndex: Integer read FOverlayIndex write SetOverlayIndex default -1;
+    { #414. How far the report view's item column is indented, in small-icon widths. }
+    property Indent: Integer read FIndent write SetIndent default 0;
+    { #414. Shown as the hint while the pointer is over this item (with ShowHint on);
+      OnInfoTip can change it. '' = the control's own Hint. }
+    property Hint: TCaption read FHint write FHint;
   end;
 
   { ===================================================================
@@ -152,15 +176,29 @@ type
   private
     FCaption:   TCaption;
     FCollapsed: Boolean;
+    FFooter:      TCaption;     { #414 }
+    FFooterAlign: TAlignment;   { #414 }
+    FTitleImage:  Integer;      { #414 }
     procedure SetCaption(const AValue: TCaption);
     procedure SetCollapsed(AValue: Boolean);
+    procedure SetFooter(const AValue: TCaption);
+    procedure SetFooterAlign(AValue: TAlignment);
+    procedure SetTitleImage(AValue: Integer);
   protected
     function GetDisplayName: string; override;
   public
+    constructor Create(ACollection: TCollection); override;
     procedure Assign(ASource: TPersistent); override;
   published
     property Caption:   TCaption  read FCaption   write SetCaption;
     property Collapsed: Boolean read FCollapsed write SetCollapsed default False;
+    { #414. A line of text under the group's items ('' = no footer band). Hidden while the
+      group is collapsed. It resolves 'TyListViewGroupFooter', else the group band's ink. }
+    property Footer: TCaption read FFooter write SetFooter;
+    property FooterAlign: TAlignment read FFooterAlign write SetFooterAlign default taLeftJustify;
+    { #414. An image of the view's GroupHeaderImages drawn in the group band before the
+      caption; -1 for none. VCL: TListGroup.TitleImage. }
+    property TitleImage: Integer read FTitleImage write SetTitleImage default -1;
   end;
 
   TTyListGroups = class(TCollection)
@@ -249,6 +287,86 @@ type
                                    var AAllow: Boolean) of object;
   TTyListEditedEvent   = procedure(Sender: TObject; AIndex: Integer;
                                    var AText: string) of object;
+
+  { #413/#414. One integer an OwnerData list answers for an item: its state image
+    (OnGetItemStateIndex), its overlay (OnGetItemOverlayIndex), its indent
+    (OnGetItemIndent). AValue arrives seeded with "none" (-1, -1, 0). The collection
+    reads the item's own StateIndex / OverlayIndex / Indent instead. }
+  TTyListItemValueEvent = procedure(Sender: TObject; AIndex: Integer;
+                                    var AValue: Integer) of object;
+
+  { #414. The hint for the item under the pointer. AInfoTip arrives holding the item's
+    Hint ('' in OwnerData mode); '' after the handler means "no item hint" and the
+    control's own Hint shows instead. VCL: TLVInfoTipEvent. }
+  TTyListInfoTipEvent = procedure(Sender: TObject; AIndex: Integer;
+                                  var AInfoTip: string) of object;
+
+  { #414. A right click on a column header. APoint is in client coordinates. VCL:
+    TLVColumnRClickEvent (Sender, Column, Point). }
+  TTyListColumnRClickEvent = procedure(Sender: TObject; AColumn: Integer;
+                                       APoint: TPoint) of object;
+
+  { #412. Custom draw, VCL's / LCL's shape with the canvas as a parameter (the library's
+    owner-draw convention, see TTyDrawItemEvent in tyControls.ComboBox).
+
+    The handler runs BEFORE the control paints the item and may do either of two things:
+      - tweak ACanvas.Font (colour, style, name, size) and ACanvas.Brush.Color and leave
+        ADefaultDraw True: the control then paints the item itself, with that font and,
+        when the brush colour changed, on that background;
+      - paint the item itself and set ADefaultDraw := False: the control paints nothing
+        for it.
+    ACanvas arrives with Font and Brush set to what the control would use, clipped to
+    ARect (the item's cell in client coordinates). AState: odSelected, odFocused,
+    odDisabled / odGrayed, odHotLight, odChecked. Works in every ViewStyle.
+
+    The SubItem form is for the report view's other columns (ASubItem = the column index,
+    1..ColumnCount-1; column 0 is the item's, as in VCL), its ARect that column's cell.
+    The Advanced forms add the stage: cdPrePaint is the same call as the plain one,
+    cdPostPaint comes after the item was painted, for drawing on top. The control-wide
+    pair (OnCustomDraw / OnAdvancedCustomDraw) wraps the whole item area: ADefaultDraw :=
+    False before the paint leaves every item unpainted. }
+  TTyListCustomDrawEvent = procedure(Sender: TObject; ACanvas: TCanvas; ARect: TRect;
+    var ADefaultDraw: Boolean) of object;
+  TTyListAdvancedCustomDrawEvent = procedure(Sender: TObject; ACanvas: TCanvas; ARect: TRect;
+    AStage: TCustomDrawStage; var ADefaultDraw: Boolean) of object;
+  TTyListCustomDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas; AIndex: Integer;
+    ARect: TRect; AState: TOwnerDrawState; var ADefaultDraw: Boolean) of object;
+  TTyListAdvancedCustomDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    AIndex: Integer; ARect: TRect; AState: TOwnerDrawState; AStage: TCustomDrawStage;
+    var ADefaultDraw: Boolean) of object;
+  TTyListCustomDrawSubItemEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    AIndex, ASubItem: Integer; ARect: TRect; AState: TOwnerDrawState;
+    var ADefaultDraw: Boolean) of object;
+  TTyListAdvancedCustomDrawSubItemEvent = procedure(Sender: TObject; ACanvas: TCanvas;
+    AIndex, ASubItem: Integer; ARect: TRect; AState: TOwnerDrawState;
+    AStage: TCustomDrawStage; var ADefaultDraw: Boolean) of object;
+
+  { #412. What a custom-draw handler left on the canvas, as the paint applies it to one
+    item or one column: each part only when the handler changed it. }
+  TTyListDrawTweak = record
+    Skip:      Boolean;     { ADefaultDraw went False: paint nothing here }
+    BgSet:     Boolean;     { Brush.Color changed: the cell's background }
+    Bg:        TTyColor;
+    InkSet:    Boolean;     { Font.Color changed }
+    Ink:       TTyColor;
+    FontSet:   Boolean;     { name, size or style changed }
+    FontName:  string;
+    FontSize:  Integer;
+    FontWeight: Integer;
+  end;
+  TTyListDrawTweaks = array of TTyListDrawTweak;
+
+  { #412. One item of a paint that custom draw or owner draw takes part in, collected by
+    RenderTo and painted after the control's own layer reached the canvas. }
+  TTyListPostItem = record
+    Item:    Integer;
+    Cell:    TRect;            { client coords }
+    States:  TTyStateSet;
+    OdState: TOwnerDrawState;
+    Owner:   Boolean;          { OwnerDraw + OnDrawItem paints it }
+    Tweak:   TTyListDrawTweak; { the item's own (OnCustomDrawItem) }
+    Cols:    TTyListDrawTweaks;{ report: per column, the item's tweak overlaid by OnCustomDrawSubItem }
+  end;
 
   { ===================================================================
     TTyListView
@@ -372,6 +490,42 @@ type
     FGroupMap:        TTyListGroupMap;
     FOnGetItemGroup:  TTyListGetGroupEvent;
     FOnGroupCollapsed: TTyListGroupEvent;
+    { #412 owner draw / custom draw }
+    FOwnerDraw:       Boolean;
+    FOnDrawItem:      TTyDrawItemEvent;
+    FOnCustomDraw:    TTyListCustomDrawEvent;
+    FOnCustomDrawItem: TTyListCustomDrawItemEvent;
+    FOnCustomDrawSubItem: TTyListCustomDrawSubItemEvent;
+    FOnAdvancedCustomDraw: TTyListAdvancedCustomDrawEvent;
+    FOnAdvancedCustomDrawItem: TTyListAdvancedCustomDrawItemEvent;
+    FOnAdvancedCustomDrawSubItem: TTyListAdvancedCustomDrawSubItemEvent;
+    { The items of the paint in progress that custom / owner draw take part in (see
+      DispatchCustomDraw), and where the paint put the client's (0,0) on its canvas. }
+    FPost:            array of TTyListPostItem;
+    FPostCount:       Integer;
+    FPaintOrigin:     TPoint;
+    FPaintSize:       TPoint;    { the client size the paint in progress paints at }
+    FPaintPPI:        Integer;
+    FCollecting:      Boolean;   { RenderTo collects the items instead of painting them }
+    { Set while one item's default content is painted for a custom-draw handler: the
+      per-column tweaks RenderReportRow applies. Empty = none. }
+    FColDraw:         TTyListDrawTweaks;
+    { ... and the item's ground, when it goes column by column (see RenderPostItem). }
+    FColFill:         TTyFill;
+    FColFillSet:      Boolean;
+    { #413 state images }
+    FStateImages:     TCustomImageList;
+    FOnGetItemStateIndex:   TTyListItemValueEvent;
+    FOnGetItemOverlayIndex: TTyListItemValueEvent;
+    { #414 }
+    FOnGetItemIndent: TTyListItemValueEvent;
+    FHideSelection:   Boolean;
+    FTileSubLineCount: Integer;
+    FGroupHeaderImages: TCustomImageList;
+    FOnInfoTip:       TTyListInfoTipEvent;
+    FHintItem:        Integer;   { the item the hint last spoke for, -1 for none }
+    FOnColumnRightClick: TTyListColumnRClickEvent;
+    FHeaderRPressed:  Integer;   { the header section a right press went down on, -1 }
 
     function BatchActive: Boolean;
     procedure RefreshItems(ALayout: Boolean);
@@ -425,6 +579,55 @@ type
     procedure SetChecked(AIndex: Integer; AValue: Boolean);   { item index }
     procedure SetGroupView(AValue: Boolean);
     procedure SetGroups(AValue: TTyListGroups);
+    procedure SetOwnerDraw(AValue: Boolean);
+    procedure SetStateImages(AValue: TCustomImageList);
+    procedure SetHideSelection(AValue: Boolean);
+    procedure SetTileSubLineCount(AValue: Integer);
+    procedure SetGroupHeaderImages(AValue: TCustomImageList);
+    function  GetTopItem: Integer;
+    function  GetVisibleRowCount: Integer;
+    function  GetViewOrigin: TPoint;
+
+    { #412 custom / owner draw }
+    { Whether any custom-draw or owner-draw handler takes part in painting the items. }
+    function  CustomDrawActive: Boolean;
+    function  OwnerDrawsRows: Boolean;
+    function  OwnerDrawStateOf(AItem: Integer; const AStates: TTyStateSet): TOwnerDrawState;
+    function  StatesOfOwnerDraw(AItem: Integer; AState: TOwnerDrawState): TTyStateSet;
+    procedure CollectPost(AItem: Integer; const ACell: TRect; const AStates: TTyStateSet);
+    { Put Font and Brush on ACanvas as the item would be painted, call a custom-draw
+      handler through ACall, and read back what it changed into ATweak. }
+    procedure SeedCanvas(ACanvas: TCanvas; const AStyle: TTyStyleSet; ABg: TTyColor);
+    procedure ReadTweak(ACanvas: TCanvas; const AStyle: TTyStyleSet; ABg: TTyColor;
+      var ATweak: TTyListDrawTweak);
+    function  ItemGroundColor(const AStyle: TTyStyleSet; const AStates: TTyStateSet): TTyColor;
+    procedure ApplyTweak(var AStyle: TTyStyleSet; const ATweak: TTyListDrawTweak);
+    { The default content of one collected item, on the painter of the second pass. }
+    procedure RenderPostItem(P: TTyPainter; const AItem: TTyListPostItem);
+    procedure DispatchCustomDraw(ACanvas: TCanvas; const ARect: TRect; APPI: Integer;
+      const M: TTyListMetrics; const AFrame: TTyStyleSet; AGround: TBGRABitmap);
+    { The last layer of a custom-draw paint: the rubber band, the arc of the corners and the
+      frame's border and focus ring, over everything the items and handlers drew. }
+    procedure RenderFrameLast(P: TTyPainter; const AClient: TRect; const AFrame: TTyStyleSet;
+      AGround: TBGRABitmap);
+    { The column cell of one report row, client coords; empty when the column is hidden. }
+    function  ColumnCellRect(AColumn: Integer; const ACell: TRect): TRect;
+
+    { #413/#414 item geometry: the ONE source of where an item's state image, icon and
+      text sit inside its cell -- paint, hit test and the rename editor all read it. }
+    procedure ItemPartRects(AIndex: Integer; const ACell: TRect;
+      out AState, AIcon, AText: TRect);
+    function  StateIconPx: Integer;
+    function  IndentPx(AIndex: Integer): Integer;
+    { How far a flow cell's icon moves along for the state image (0 without StateImages). }
+    function  FlowStateShift: Integer;
+    function  ItemHintText(AIndex: Integer): string;
+    { #414: the largest client rect around APt that no item cell on screen reaches into. }
+    function  ItemFreeRectAt(const APt: TPoint): TRect;
+    procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
+    { #414 group bands }
+    function  GroupFooterHeightPx: Integer;
+    procedure RenderGroupFooter(P: TTyPainter; const M: TTyListMetrics; AGroup: Integer);
 
     { grouping helpers — all in DISPLAY / GROUP space internally, mapped at the boundary }
     function  UseGroupedLayout: Boolean;               { FGroupView and ViewStyle <> lvsList }
@@ -496,6 +699,9 @@ type
       AImageIndex, AX, AY, ASizePx: Integer; AGhosted: Boolean = False;
       AInk: TTyColor = TyGlyphColorDefault);
     procedure RenderCheckBox(P: TTyPainter; const ABox: TRect; AChecked: Boolean);
+    { #413: the state image (AStateR) and the icon with its overlay (AIconR) of one item. }
+    procedure RenderItemImages(P: TTyPainter; AIndex: Integer; AList: TCustomImageList;
+      const AStateR, AIconR: TRect; AInk: TTyColor);
 
     { inline rename }
     { Editor bounds for an ITEM index = that item's label rect, derived from TyListItemRect
@@ -570,6 +776,9 @@ type
     procedure UpdateScrollBars;
     { The device-px metrics of the current layout pass. A RenderItem override needs them. }
     function  CurrentMetrics: TTyListMetrics;
+    { Item index -> its cell in client coords, as the paint draws it (grouped or not);
+      empty when the item is not shown (a collapsed group, out of range). }
+    function  ItemCellRect(AIndex: Integer): TRect;
 
     { --- 横轴镜像(RTL)-------------------------------------------------------
 
@@ -611,6 +820,29 @@ type
       holds. Virtual: a list whose groups are headings rather than counted buckets (the
       places of a file dialog) says the caption alone. }
     function GroupHeaderCaption(AGroup: Integer): string; virtual;
+    { #413/#414. Three more readers in the same discipline: the collection answers from the
+      item, OwnerData from OnGetItemStateIndex / OnGetItemOverlayIndex / OnGetItemIndent. }
+    function GetItemStateIndex(AIndex: Integer): Integer; virtual;
+    function GetItemOverlayIndex(AIndex: Integer): Integer; virtual;
+    function GetItemIndent(AIndex: Integer): Integer; virtual;
+    { #412. OnDrawItem / the custom-draw events, and VCL's CustomDraw seams. A descendant
+      overrides these rather than assigning the events, which belong to the application;
+      IsCustomDrawn (VCL's / LCL's name) says which stages it takes part in. }
+    function IsCustomDrawn(ATarget: TCustomDrawTarget; AStage: TCustomDrawStage): Boolean; virtual;
+    procedure DrawItem(ACanvas: TCanvas; AIndex: Integer; ARect: TRect;
+      AState: TOwnerDrawState); virtual;
+    function CustomDraw(ACanvas: TCanvas; const ARect: TRect;
+      AStage: TCustomDrawStage): Boolean; virtual;
+    function CustomDrawItem(ACanvas: TCanvas; AIndex: Integer; const ARect: TRect;
+      AState: TOwnerDrawState; AStage: TCustomDrawStage): Boolean; virtual;
+    function CustomDrawSubItem(ACanvas: TCanvas; AIndex, ASubItem: Integer;
+      const ARect: TRect; AState: TOwnerDrawState; AStage: TCustomDrawStage): Boolean; virtual;
+    { #414. OnInfoTip, after the item's own Hint was put in AInfoTip. }
+    procedure DoInfoTip(AIndex: Integer; var AInfoTip: string); virtual;
+    { #414. Whether any item can have a hint of its own: OnInfoTip is assigned, or an item's
+      Hint is set. False leaves LCL's hint handling exactly as for any control. A descendant
+      that answers hints in DoInfoTip without the event overrides this to say so. }
+    function HasItemHints: Boolean; virtual;
 
     { Write the check state for an ITEM index. Collection mode writes lisChecked into
       Items[AIndex].States; OwnerData does NOTHING — the control caches no check state, the
@@ -729,6 +961,39 @@ type
       both data modes); the writer ignores an out-of-range index silently. }
     property Checked[AIndex: Integer]: Boolean read GetChecked write SetChecked;
 
+    { #412. Paint item AIndex as the control would, into ARect of ACanvas (ARect is the
+      item's cell as an owner-draw or custom-draw handler was given it; in the report view
+      the columns keep their header positions and only ARect's rows are painted). For a
+      handler that wants the default item and something of its own on it. With
+      odBackgroundPainted in AState the selection fill is left alone, as OnDrawItem's
+      background already is; odSelected / odHotLight / odDisabled pick the look. }
+    procedure DefaultDrawItem(ACanvas: TCanvas; AIndex: Integer; ARect: TRect;
+      AState: TOwnerDrawState);
+    { #413. Which parts of the view are at (X, Y), client coords -- VCL's / LCL's
+      GetHitTestInfoAt: htOnItem with htOnIcon / htOnLabel / htOnStateIcon on an item (the
+      check box counts as the state icon, as in VCL), htNowhere in the empty area, htAbove /
+      htBelow / htToLeft / htToRight outside the client. }
+    function GetHitTestInfoAt(X, Y: Integer): THitTests;
+    { #414. The first item from AStartIndex on whose caption is AValue (APartial: starts
+      with it), ignoring case; -1 when none. AInclusive starts AT AStartIndex instead of
+      after it; AWrap goes on from item 0 past the end. Item-index order, as VCL's. }
+    function FindCaption(AStartIndex: Integer; const AValue: string;
+      APartial, AInclusive, AWrap: Boolean): Integer;
+    { #414. The same for an item's Data pointer (built-in collection only; -1 in OwnerData). }
+    function FindData(AStartIndex: Integer; AValue: Pointer;
+      AInclusive, AWrap: Boolean): Integer;
+    { #414. Scroll the view by DX, DY pixels (client px), clamped to the content. VCL's
+      Scroll. ScrollIntoView brings one item into view. }
+    procedure Scroll(DX, DY: Integer);
+    { #414. The first item (in display order) whose cell shows at the top of the item area,
+      -1 when the view is empty. Every view style, unlike VCL's (report / list only). }
+    property TopItem: Integer read GetTopItem;
+    { #414. How many items fit wholly in the item area: rows in the report view, cells in
+      the others. VCL answers report / list only; here every view answers. }
+    property VisibleRowCount: Integer read GetVisibleRowCount;
+    { #414. The scroll offset: the content point shown at the item area's top-left. }
+    property ViewOrigin: TPoint read GetViewOrigin;
+
     { Inline rename — all ITEM indices. }
     function  Editing: Boolean;
     procedure BeginEdit(AIndex: Integer);                                { item index }
@@ -803,6 +1068,45 @@ type
     property OnEdited:       TTyListEditedEvent   read FOnEdited       write FOnEdited;
     property OnGetItemGroup:   TTyListGetGroupEvent read FOnGetItemGroup   write FOnGetItemGroup;
     property OnGroupCollapsed: TTyListGroupEvent    read FOnGroupCollapsed write FOnGroupCollapsed;
+    { #412. With OnDrawItem assigned, the report view's rows are the application's to paint
+      (VCL / LCL: report view only; the other views paint as usual). The row's selection
+      fill is painted first and AState says so (odBackgroundPainted); DefaultDrawItem paints
+      the rest of the default row on request. }
+    property OwnerDraw: Boolean read FOwnerDraw write SetOwnerDraw default False;
+    property OnDrawItem: TTyDrawItemEvent read FOnDrawItem write FOnDrawItem;
+    { #412. Custom draw -- see TTyListCustomDrawEvent. }
+    property OnCustomDraw: TTyListCustomDrawEvent read FOnCustomDraw write FOnCustomDraw;
+    property OnCustomDrawItem: TTyListCustomDrawItemEvent read FOnCustomDrawItem write FOnCustomDrawItem;
+    property OnCustomDrawSubItem: TTyListCustomDrawSubItemEvent
+      read FOnCustomDrawSubItem write FOnCustomDrawSubItem;
+    property OnAdvancedCustomDraw: TTyListAdvancedCustomDrawEvent
+      read FOnAdvancedCustomDraw write FOnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem: TTyListAdvancedCustomDrawItemEvent
+      read FOnAdvancedCustomDrawItem write FOnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem: TTyListAdvancedCustomDrawSubItemEvent
+      read FOnAdvancedCustomDrawSubItem write FOnAdvancedCustomDrawSubItem;
+    { #413. The images an item's StateIndex picks, drawn left of its icon at the small icon
+      size (--listview-state-icon-size). While it is set every item keeps the slot, so the
+      icons and captions stay in line. Icon-font glyphs take the item's ink, pictures keep
+      their colours, as for the item icons. }
+    property StateImages: TCustomImageList read FStateImages write SetStateImages;
+    property OnGetItemStateIndex: TTyListItemValueEvent
+      read FOnGetItemStateIndex write FOnGetItemStateIndex;
+    property OnGetItemOverlayIndex: TTyListItemValueEvent
+      read FOnGetItemOverlayIndex write FOnGetItemOverlayIndex;
+    property OnGetItemIndent: TTyListItemValueEvent read FOnGetItemIndent write FOnGetItemIndent;
+    { #414. True: while the list does not have the focus, its selected items are drawn as
+      unselected (VCL / LCL's HideSelection; they default it to True, this list keeps its
+      selection showing unless asked). }
+    property HideSelection: Boolean read FHideSelection write SetHideSelection default False;
+    { #414. How many lines of sub-item text a tile shows under its caption: columns 1, 2,
+      ... in order. VCL: TileOptions.SubLineCount. 0 shows the caption alone. }
+    property TileSubLineCount: Integer read FTileSubLineCount write SetTileSubLineCount default 1;
+    { #414. The images a group's TitleImage picks, drawn in its band before the caption. }
+    property GroupHeaderImages: TCustomImageList read FGroupHeaderImages write SetGroupHeaderImages;
+    property OnInfoTip: TTyListInfoTipEvent read FOnInfoTip write FOnInfoTip;
+    property OnColumnRightClick: TTyListColumnRClickEvent
+      read FOnColumnRightClick write FOnColumnRightClick;
   end;
 
   { TTyListView publishes TTyCustomListView's properties; everything lives in TTyCustomListView. }
@@ -896,11 +1200,31 @@ type
     property OnEdited;
     property OnGetItemGroup;
     property OnGroupCollapsed;
+    property OwnerDraw;
+    property OnDrawItem;
+    property OnCustomDraw;
+    property OnCustomDrawItem;
+    property OnCustomDrawSubItem;
+    property OnAdvancedCustomDraw;
+    property OnAdvancedCustomDrawItem;
+    property OnAdvancedCustomDrawSubItem;
+    property StateImages;
+    property OnGetItemStateIndex;
+    property OnGetItemOverlayIndex;
+    property OnGetItemIndent;
+    property HideSelection;
+    property TileSubLineCount;
+    property GroupHeaderImages;
+    property OnInfoTip;
+    property OnColumnRightClick;
     property Align;
     property Anchors;
   end;
 
 implementation
+
+uses
+  LazUTF8, LCLIntf, Forms, LCLVersion;
 
 const
   { Logical-px (96-PPI baseline) layout constants; each is scaled per-DPI. }
@@ -941,6 +1265,92 @@ const
   TyLvMarqueeFillAlpha = 60;
   TyLvMarqueeEdgeAlpha = 180;
 
+{ A flat fill of one colour -- what a custom-draw handler's Brush.Color paints (#412). }
+function LvSolidFill(AColor: TTyColor): TTyFill;
+begin
+  Result := Default(TTyFill);
+  Result.Kind := tfkSolid;
+  Result.Color := AColor;
+end;
+
+{ The frame's corners and whether its border is drawn, as DrawFrameOverContent reads them
+  for cutting the arc (#412: a custom-draw paint cuts it in a later layer). }
+procedure LvFrameCorners(const AFrame: TTyStyleSet; out ACorners: TTyCorners;
+  out ABehind: Boolean);
+var
+  eff: TTyStyleSet;
+begin
+  ACorners := TyEffectiveCorners(AFrame);
+  eff := AFrame;
+  TyApplyRenderStyle(eff, ACorners);
+  ABehind := TyBorderVisible(eff);
+end;
+
+{ #412. Whether a custom-draw paint's later layers can start from what the canvas already
+  shows. They draw the items' text, and text drawn on a layer's empty pixels is not text
+  drawn on its ground: ClearType needs the colour under it, which the painter reads back
+  only from a control's canvas (PrepareTextGround, Win32). Starting the layer from the
+  canvas gives every canvas that ground -- a bitmap RenderTo paints into as well -- and
+  makes the layer's blend the one-pass paint's blend exactly. Win32 only, where reading a
+  DC back is the BitBlt the painter itself relies on, and at one device pixel per layout
+  pixel; elsewhere the layer starts empty, as every layer of the library does there. }
+function LvCanReadBack(ACanvas: TCanvas): Boolean;
+begin
+  {$IFDEF LCLWin32}
+  Result := (ACanvas <> nil) and (TyCanvasDeviceScale(ACanvas).Scale = 1);
+  {$ELSE}
+  Result := False;
+  if ACanvas = nil then ;
+  {$ENDIF}
+end;
+
+{ Begin P over ARect of ACanvas -- on a copy of what ACanvas shows there when it can be read
+  back (LvCanReadBack), else on an empty layer. The copy is returned for the caller to free
+  after EndPaint (nil for an empty layer). }
+{$IFDEF LCLWin32}
+{ The system's BitBlt, as tyControls.Painter's PrepareTextGround reads a canvas back: LCL's
+  CopyRect hands a 32-bit DIB to AlphaBlend, which drops every pixel GDI drew there (GDI
+  leaves their alpha byte 0) -- a handler's FillRect on a bitmap would read back as nothing. }
+function LvBitBlt(ADest: THandle; AX, AY, AWidth, AHeight: Integer; ASrc: THandle;
+  AXSrc, AYSrc: Integer; ARop: LongWord): LongBool; stdcall; external 'gdi32' name 'BitBlt';
+function LvGdiFlush: LongBool; stdcall; external 'gdi32' name 'GdiFlush';
+{$ENDIF}
+
+function LvBeginLayer(P: TTyPainter; ACanvas: TCanvas; const ARect: TRect; APPI: Integer;
+  ARightToLeft: Boolean): TBGRABitmap;
+{$IFDEF LCLWin32}
+const
+  SRCCOPY = $00CC0020;
+{$ENDIF}
+begin
+  Result := nil;
+  {$IFDEF LCLWin32}
+  if LvCanReadBack(ACanvas) then
+  begin
+    Result := TBGRABitmap.Create(ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if LvBitBlt(Result.Canvas.Handle, 0, 0, Result.Width, Result.Height, ACanvas.Handle,
+      ARect.Left, ARect.Top, SRCCOPY) then
+    begin
+      LvGdiFlush;              { GDI may still be batching the copy }
+      Result.AlphaFill(255);   { and leaves the alpha byte as it pleases }
+      P.BeginPaintOn(ACanvas, ARect, APPI, Result, ARightToLeft);
+      Exit;
+    end;
+    FreeAndNil(Result);        { a printer, a metafile: no pixels to read }
+  end;
+  {$ENDIF}
+  P.BeginPaint(ACanvas, ARect, APPI, ARightToLeft);
+end;
+
+{ An LCL colour as a TTyColor, opaque. }
+function LvFromLCL(AColor: TColor): TTyColor;
+var
+  c: TColor;
+begin
+  c := ColorToRGB(AColor);
+  Result := TyRGBA(Red(c), Green(c), Blue(c), 255);
+end;
+
 { ---------------------------------------------------------------------------
   TTyListItem
   --------------------------------------------------------------------------- }
@@ -953,6 +1363,9 @@ begin
   FStates := [];
   FGroupIndex := -1;
   FStateRow := -1;
+  FStateIndex := -1;
+  FOverlayIndex := -1;
+  FIndent := 0;
   inherited Create(ACollection);   { joins the collection and raises OnInsert }
 end;
 
@@ -977,6 +1390,10 @@ begin
     FImageIndexPending := src.FImageIndexPending;
     FStates := src.FStates;
     FGroupIndex := src.FGroupIndex;
+    FStateIndex := src.FStateIndex;
+    FOverlayIndex := src.FOverlayIndex;
+    FIndent := src.FIndent;
+    FHint := src.FHint;
     ResolveImageIndex;
     Changed(False);
   end
@@ -1081,6 +1498,30 @@ begin
   Changed(False);
 end;
 
+procedure TTyListItem.SetStateIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FStateIndex = AValue then Exit;
+  FStateIndex := AValue;
+  Changed(False);
+end;
+
+procedure TTyListItem.SetOverlayIndex(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FOverlayIndex = AValue then Exit;
+  FOverlayIndex := AValue;
+  Changed(False);
+end;
+
+procedure TTyListItem.SetIndent(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FIndent = AValue then Exit;
+  FIndent := AValue;
+  Changed(False);
+end;
+
 { ---------------------------------------------------------------------------
   TTyListItems
   --------------------------------------------------------------------------- }
@@ -1149,6 +1590,13 @@ begin
     Result := inherited GetDisplayName;
 end;
 
+constructor TTyListGroup.Create(ACollection: TCollection);
+begin
+  FFooterAlign := taLeftJustify;
+  FTitleImage := -1;
+  inherited Create(ACollection);
+end;
+
 procedure TTyListGroup.Assign(ASource: TPersistent);
 var
   src: TTyListGroup;
@@ -1158,10 +1606,35 @@ begin
     src := TTyListGroup(ASource);
     FCaption   := src.FCaption;
     FCollapsed := src.FCollapsed;
+    FFooter := src.FFooter;
+    FFooterAlign := src.FFooterAlign;
+    FTitleImage := src.FTitleImage;
     Changed(False);
   end
   else
     inherited Assign(ASource);
+end;
+
+procedure TTyListGroup.SetFooter(const AValue: TCaption);
+begin
+  if FFooter = AValue then Exit;
+  FFooter := AValue;
+  Changed(False);
+end;
+
+procedure TTyListGroup.SetFooterAlign(AValue: TAlignment);
+begin
+  if FFooterAlign = AValue then Exit;
+  FFooterAlign := AValue;
+  Changed(False);
+end;
+
+procedure TTyListGroup.SetTitleImage(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FTitleImage = AValue then Exit;
+  FTitleImage := AValue;
+  Changed(False);
 end;
 
 procedure TTyListGroup.SetCaption(const AValue: TCaption);
@@ -1255,6 +1728,12 @@ begin
   FResizeCol     := NoColumn;
   FSearchTimeout := 1000;
 
+  FOwnerDraw        := False;   // #412
+  FHideSelection    := False;   // #414: the selection keeps showing, as it always has
+  FTileSubLineCount := 1;       // #414: the one sub line a tile has always had
+  FHintItem         := -1;
+  FHeaderRPressed   := -1;
+
   { Header sub-object; wire its change hook so column edits re-layout. }
   FHeader := TTyHeader.Create;
   FHeader.Host := Self;
@@ -1268,7 +1747,7 @@ begin
   FScrollBarAutoHide := sbahDefault;   { matches the published default; set BEFORE the bars read it }
   FVScroll := TTyScrollBar.Create(Self);
   FVScroll.Parent            := Self;
-  FVScroll.Kind              := sbVertical;
+  FVScroll.Kind              := tyControls.ScrollBar.sbVertical;   // not Forms' (implementation uses)
   FVScroll.TabStop           := False;
   FVScroll.AnimationsEnabled := False;
   { Necessarily the freshly-constructed default here — nobody can have set the property yet.
@@ -1281,7 +1760,7 @@ begin
 
   FHScroll := TTyScrollBar.Create(Self);
   FHScroll.Parent            := Self;
-  FHScroll.Kind              := sbHorizontal;
+  FHScroll.Kind              := tyControls.ScrollBar.sbHorizontal;
   FHScroll.TabStop           := False;
   FHScroll.AnimationsEnabled := False;
   FHScroll.AutoHide          := FScrollBarAutoHide;   { same as the vertical bar above }
@@ -1374,6 +1853,8 @@ begin
   begin
     if AComponent = FLargeImages then FLargeImages := nil;
     if AComponent = FSmallImages then FSmallImages := nil;
+    if AComponent = FStateImages then FStateImages := nil;               // #413
+    if AComponent = FGroupHeaderImages then FGroupHeaderImages := nil;   // #414
   end;
 end;
 
@@ -1444,6 +1925,42 @@ begin
   end;
   if (AItemIndex >= 0) and (AItemIndex < FItems.Count) then
     Result := FItems[AItemIndex].GroupIndex;
+end;
+
+function TTyCustomListView.GetItemStateIndex(AIndex: Integer): Integer;
+begin
+  Result := -1;
+  if FOwnerData then
+  begin
+    if Assigned(FOnGetItemStateIndex) then FOnGetItemStateIndex(Self, AIndex, Result);
+    Exit;
+  end;
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].StateIndex;
+end;
+
+function TTyCustomListView.GetItemOverlayIndex(AIndex: Integer): Integer;
+begin
+  Result := -1;
+  if FOwnerData then
+  begin
+    if Assigned(FOnGetItemOverlayIndex) then FOnGetItemOverlayIndex(Self, AIndex, Result);
+    Exit;
+  end;
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].OverlayIndex;
+end;
+
+function TTyCustomListView.GetItemIndent(AIndex: Integer): Integer;
+begin
+  Result := 0;
+  if FOwnerData then
+  begin
+    if Assigned(FOnGetItemIndent) then FOnGetItemIndent(Self, AIndex, Result);
+  end
+  else if (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].Indent;
+  if Result < 0 then Result := 0;
 end;
 
 { ---------------------------------------------------------------------------
@@ -1536,6 +2053,13 @@ end;
 function TTyCustomListView.GroupHeaderHeightPx: Integer;
 begin
   Result := ScaleI(StyleMetric('--listview-group-header-height', TyLvGroupHeaderH));
+end;
+
+function TTyCustomListView.GroupFooterHeightPx: Integer;
+begin
+  { #414. A footer is a line of text: the group band's height unless a theme says otherwise. }
+  Result := ScaleI(StyleMetric('--listview-group-footer-height',
+    StyleMetric('--listview-group-header-height', TyLvGroupHeaderH)));
 end;
 
 { Stable merge sort of a sub-array by the SAME comparator Sort uses (ties by item index, so
@@ -1662,13 +2186,15 @@ begin
     infoArray[b].Count     := Length(buckets[b]);
     infoArray[b].Collapsed := FGroups[b].Collapsed;
     infoArray[b].HasHeader := True;
+    infoArray[b].HasFooter := FGroups[b].Footer <> '';   // #414
   end;
   infoArray[gcnt].Count     := Length(buckets[gcnt]);
   infoArray[gcnt].Collapsed := False;
   infoArray[gcnt].HasHeader := False;
+  infoArray[gcnt].HasFooter := False;
 
   m := CurrentMetrics;
-  FGroupMap := TyListBuildGroupMap(infoArray, m, GroupHeaderHeightPx);
+  FGroupMap := TyListBuildGroupMap(infoArray, m, GroupHeaderHeightPx, GroupFooterHeightPx);
 end;
 
 { Re-derive the metric-dependent map (Tops) from the cached info array (Counts/Collapsed/
@@ -1679,7 +2205,7 @@ var
   m: TTyListMetrics;
 begin
   m := CurrentMetrics;
-  FGroupMap := TyListBuildGroupMap(FGroupMap.Groups, m, GroupHeaderHeightPx);
+  FGroupMap := TyListBuildGroupMap(FGroupMap.Groups, m, GroupHeaderHeightPx, GroupFooterHeightPx);
 end;
 
 procedure TTyCustomListView.SyncRank;
@@ -1917,7 +2443,10 @@ begin
     Include(Result, tysDisabled);
     Exit;
   end;
-  if IsSelectedItem(AItem) then
+  { #414: HideSelection draws a selected item as an unselected one while the focus is
+    elsewhere -- the rename editor is part of the list, so a rename keeps it showing. }
+  if IsSelectedItem(AItem) and not (FHideSelection and not Focused
+     and not ((FEditor <> nil) and FEditor.Visible and FEditor.Focused)) then
     Include(Result, tysSelected)
   else if FHotTrack and (AItem = FHot) then
     Include(Result, tysHover);
@@ -1960,6 +2489,7 @@ begin
   else
     AMetrics.LabelW := ScaleI(StyleMetric('--listview-small-label-width', TyLvSmallLabelW));
   end;
+  AMetrics.TileLines := 1 + FTileSubLineCount;   // #414: the caption and its sub lines
   AMetrics.RowH   := ScaleI(GetRowHeight);
   if (FViewStyle = lvsReport) and FShowColumnHeaders and (hoVisible in FHeader.Options) then
     AMetrics.HeaderH := ScaleI(FHeader.Height)
@@ -2025,7 +2555,8 @@ begin
     { Grouped height comes from the group map (header bands + per-group bodies), rebuilt for
       THESE pass metrics from the stable info array so the two-pass convergence stays correct. }
     if UseGroupedLayout then
-      ext.cy := TyListGroupContentHeight(TyListBuildGroupMap(FGroupMap.Groups, m, GroupHeaderHeightPx));
+      ext.cy := TyListGroupContentHeight(TyListBuildGroupMap(FGroupMap.Groups, m,
+        GroupHeaderHeightPx, GroupFooterHeightPx));
     needV := vertCap and (ext.cy > vh - m.HeaderH);
     needH := horzCap and (ext.cx > vw);
   end;
@@ -2040,7 +2571,8 @@ begin
   FillMetrics(m, vw, vh);
   ext := TyListContentExtent(cnt, m);
   if UseGroupedLayout then
-    ext.cy := TyListGroupContentHeight(TyListBuildGroupMap(FGroupMap.Groups, m, GroupHeaderHeightPx));
+    ext.cy := TyListGroupContentHeight(TyListBuildGroupMap(FGroupMap.Groups, m,
+      GroupHeaderHeightPx, GroupFooterHeightPx));
 
   regionH := vh - m.HeaderH;
   if regionH < 0 then regionH := 0;
@@ -2717,7 +3249,7 @@ function TTyCustomListView.GetHitPart(X, Y: Integer): TTyListHitPart;
 var
   m: TTyListMetrics;
   pos, g, idx: Integer;
-  cell, chk: TRect;
+  cell, chk, stR, icoR, txR: TRect;
 begin
   SyncArrays;
   m := CurrentMetrics;
@@ -2745,12 +3277,17 @@ begin
     begin
       if idx < 0 then
         Exit(lhpHeader);        { group header band }
+      cell := TyListGroupItemRect(FGroupMap, g, idx, m, GroupHeaderHeightPx, FOffsetX, FOffsetY);
       if FCheckboxes then
       begin
-        cell := TyListGroupItemRect(FGroupMap, g, idx, m, GroupHeaderHeightPx, FOffsetX, FOffsetY);
         chk  := CheckRectForCell(cell);
         if (chk.Right > chk.Left) and PtInRect(chk, Point(X, Y)) then
           Exit(lhpCheck);
+      end;
+      if FStateImages <> nil then
+      begin
+        ItemPartRects(DisplayToItem(TyListGroupDisplayPos(FGroupMap, g, idx)), cell, stR, icoR, txR);
+        if PtInRect(stR, Point(X, Y)) then Exit(lhpStateIcon);   { #413 }
       end;
       Exit(lhpLabel);
     end;
@@ -2760,14 +3297,20 @@ begin
   pos := TyListItemAt(Point(X, Y), GetItemCount, m, FOffsetX, FOffsetY);   { -> display pos }
   if pos < 0 then
     Exit(lhpNowhere);
+  cell := TyListItemRect(pos, GetItemCount, m, FOffsetX, FOffsetY);
   if FCheckboxes then
   begin
     { Same geometry the painter uses (CheckRectForCell -> TyListCheckRect): a hit inside the
       box is lhpCheck, so a click there toggles the check instead of selecting the row. }
-    cell := TyListItemRect(pos, GetItemCount, m, FOffsetX, FOffsetY);
     chk  := CheckRectForCell(cell);
     if (chk.Right > chk.Left) and PtInRect(chk, Point(X, Y)) then
       Exit(lhpCheck);
+  end;
+  if FStateImages <> nil then
+  begin
+    { #413: the state image, from the rects the paint drew it in }
+    ItemPartRects(DisplayToItem(pos), cell, stR, icoR, txR);
+    if PtInRect(stR, Point(X, Y)) then Exit(lhpStateIcon);
   end;
   Result := lhpLabel;
 end;
@@ -2822,6 +3365,306 @@ begin
   Invalidate;
 end;
 
+function TTyCustomListView.ItemCellRect(AIndex: Integer): TRect;
+var
+  m: TTyListMetrics;
+  pos, g, i: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  SyncArrays;
+  pos := ItemToDisplay(AIndex);       { item index -> display pos; -1 when not shown }
+  if pos < 0 then Exit;
+  m := CurrentMetrics;
+  if UseGroupedLayout then
+  begin
+    if TyListGroupOfDisplayPos(FGroupMap, pos, g, i) then
+      Result := TyListGroupItemRect(FGroupMap, g, i, m, GroupHeaderHeightPx, FOffsetX, FOffsetY);
+  end
+  else
+    Result := TyListItemRect(pos, GetItemCount, m, FOffsetX, FOffsetY);
+end;
+
+function TTyCustomListView.GetHitTestInfoAt(X, Y: Integer): THitTests;
+var
+  item: Integer;
+  cell, chk, stR, icoR, txR: TRect;
+  pt: TPoint;
+begin
+  Result := [];
+  if Y < 0 then Include(Result, htAbove)
+  else if Y >= ClientHeight then Include(Result, htBelow);
+  if X < 0 then Include(Result, htToLeft)
+  else if X >= ClientWidth then Include(Result, htToRight);
+  if Result <> [] then Exit;
+  item := GetItemAt(X, Y);
+  if item < 0 then Exit([htNowhere]);
+  Result := [htOnItem];
+  pt := Point(X, Y);
+  cell := ItemCellRect(item);
+  { The same rects the paint drew the item's parts in. The check box is VCL's state image
+    (it is one there), so a ported `htOnStateIcon in ...` finds it either way. }
+  if FCheckboxes then
+  begin
+    chk := CheckRectForCell(cell);
+    if (chk.Right > chk.Left) and PtInRect(chk, pt) then Exit(Result + [htOnStateIcon]);
+  end;
+  ItemPartRects(item, cell, stR, icoR, txR);
+  if PtInRect(stR, pt) then Include(Result, htOnStateIcon)
+  else if PtInRect(icoR, pt) then Include(Result, htOnIcon)
+  else if PtInRect(txR, pt) then Include(Result, htOnLabel);
+end;
+
+function TTyCustomListView.FindCaption(AStartIndex: Integer; const AValue: string;
+  APartial, AInclusive, AWrap: Boolean): Integer;
+var
+  cnt, first, k, i: Integer;
+  s: string;
+  hit: Boolean;
+begin
+  Result := -1;
+  cnt := GetItemCount;
+  if cnt <= 0 then Exit;
+  first := AStartIndex;
+  if not AInclusive then Inc(first);
+  if first < 0 then first := 0;
+  for k := 0 to cnt - 1 do
+  begin
+    if (first + k >= cnt) and not AWrap then Exit;
+    i := (first + k) mod cnt;
+    { Without AInclusive the start item is not a candidate, wrapped round to or not -- the
+      list's own find (LVM_FINDITEM) excludes it the same way. }
+    if (not AInclusive) and (i = AStartIndex) then Continue;
+    s := GetItemText(i, 0);
+    if APartial then
+      hit := UTF8CompareText(UTF8Copy(s, 1, UTF8Length(AValue)), AValue) = 0
+    else
+      hit := UTF8CompareText(s, AValue) = 0;
+    if hit then Exit(i);
+  end;
+end;
+
+function TTyCustomListView.FindData(AStartIndex: Integer; AValue: Pointer;
+  AInclusive, AWrap: Boolean): Integer;
+var
+  cnt, first, k, i: Integer;
+begin
+  Result := -1;
+  if FOwnerData then Exit;   { the application's store holds the data, not the items }
+  cnt := FItems.Count;
+  if cnt <= 0 then Exit;
+  first := AStartIndex;
+  if not AInclusive then Inc(first);
+  if first < 0 then first := 0;
+  for k := 0 to cnt - 1 do
+  begin
+    if (first + k >= cnt) and not AWrap then Exit;
+    i := (first + k) mod cnt;
+    if (not AInclusive) and (i = AStartIndex) then Continue;
+    if FItems[i].Data = AValue then Exit(i);
+  end;
+end;
+
+procedure TTyCustomListView.Scroll(DX, DY: Integer);
+begin
+  if (DX = 0) and (DY = 0) then Exit;
+  EndEdit(True);   { rule 4: the edited cell moves }
+  SyncArrays;
+  Inc(FOffsetX, DX);
+  Inc(FOffsetY, DY);
+  if FOffsetX < 0 then FOffsetX := 0;
+  if FOffsetY < 0 then FOffsetY := 0;
+  UpdateScrollBars;   { clamps both to the content and moves the bars }
+  Invalidate;
+end;
+
+function TTyCustomListView.GetTopItem: Integer;
+var
+  m: TTyListMetrics;
+  cnt, first, last, pos, gFirst, gLast, g, iFirst, iLast, i: Integer;
+  cell: TRect;
+
+  function Shows(const R: TRect): Boolean;
+  begin
+    Result := (R.Bottom > m.HeaderH) and (R.Top < m.ViewportH)
+      and (R.Right > 0) and (R.Left < m.ViewportW);
+  end;
+
+begin
+  Result := -1;
+  SyncArrays;
+  cnt := GetItemCount;
+  if cnt = 0 then Exit;
+  m := CurrentMetrics;
+  if UseGroupedLayout then
+  begin
+    if TyListGroupVisibleRange(FGroupMap, m, FOffsetY, gFirst, gLast) then
+      for g := gFirst to gLast do
+        if GroupVisibleItemRange(g, m, iFirst, iLast) then
+          for i := iFirst to iLast do
+          begin
+            cell := TyListGroupItemRect(FGroupMap, g, i, m, GroupHeaderHeightPx, FOffsetX, FOffsetY);
+            if Shows(cell) then Exit(DisplayToItem(FGroupMap.FirstVisible[g] + i));
+          end;
+    Exit;
+  end;
+  { The window's candidates, each verified against the cell the paint draws -- the first
+    row of a flow view may be scrolled into its gap, which shows no cell. }
+  if TyListVisibleRange(cnt, m, FOffsetX, FOffsetY, first, last) then
+    for pos := first to last do
+      if Shows(TyListItemRect(pos, cnt, m, FOffsetX, FOffsetY)) then
+        Exit(DisplayToItem(pos));
+end;
+
+function TTyCustomListView.GetVisibleRowCount: Integer;
+var
+  m: TTyListMetrics;
+  regionH, pitch: Integer;
+begin
+  m := CurrentMetrics;
+  regionH := m.ViewportH - m.HeaderH;
+  Result := 0;
+  if regionH <= 0 then Exit;
+  case FViewStyle of
+    lvsReport:
+      if m.RowH > 0 then Result := regionH div m.RowH;
+    lvsList:
+      begin
+        { column-major: whole columns across, Tracks cells down each }
+        pitch := m.CellW + m.HGap;
+        if pitch > 0 then Result := TyListTracks(m) * ((m.ViewportW + m.HGap) div pitch);
+      end;
+  else
+    begin
+      pitch := m.CellH + m.VGap;
+      if pitch > 0 then Result := TyListTracks(m) * ((regionH + m.VGap) div pitch);
+    end;
+  end;
+  if Result < 0 then Result := 0;
+end;
+
+function TTyCustomListView.GetViewOrigin: TPoint;
+begin
+  Result := Point(FOffsetX, FOffsetY);
+end;
+
+{ ---------------------------------------------------------------------------
+  #414 per-item hints
+  --------------------------------------------------------------------------- }
+
+procedure TTyCustomListView.DoInfoTip(AIndex: Integer; var AInfoTip: string);
+begin
+  if Assigned(FOnInfoTip) then FOnInfoTip(Self, AIndex, AInfoTip);
+end;
+
+function TTyCustomListView.ItemHintText(AIndex: Integer): string;
+begin
+  Result := '';
+  if (not FOwnerData) and (AIndex >= 0) and (AIndex < FItems.Count) then
+    Result := FItems[AIndex].Hint;
+  DoInfoTip(AIndex, Result);
+end;
+
+function TTyCustomListView.HasItemHints: Boolean;
+var
+  i: Integer;
+begin
+  { OnInfoTip can give any item a hint; without it only an item's own Hint can, and the
+    OwnerData store has none. }
+  Result := Assigned(FOnInfoTip);
+  if Result or FOwnerData then Exit;
+  for i := 0 to FItems.Count - 1 do
+    if FItems[i].Hint <> '' then Exit(True);
+end;
+
+function TTyCustomListView.ItemFreeRectAt(const APt: TPoint): TRect;
+var
+  m: TTyListMetrics;
+  cnt, first, last, pos, gFirst, gLast, g, iFirst, iLast, i: Integer;
+
+  { Cut away R along the axis on which it lies clear of the point -- TabFreeRectAt's rule.
+    R as the paint shows it: inside the item area, so a row scrolled up under the header
+    does not reach into the header band, where it is not an item. }
+  procedure CutBy(ACell: TRect);
+  var
+    R: TRect;
+  begin
+    if not IntersectRect(R, ACell, Rect(0, m.HeaderH, m.ViewportW, m.ViewportH)) then Exit;
+    if R.Right <= APt.X then
+    begin
+      if R.Right > Result.Left then Result.Left := R.Right;
+    end
+    else if R.Left > APt.X then
+    begin
+      if R.Left < Result.Right then Result.Right := R.Left;
+    end
+    else if R.Bottom <= APt.Y then
+    begin
+      if R.Bottom > Result.Top then Result.Top := R.Bottom;
+    end
+    else if R.Top > APt.Y then
+      if R.Top < Result.Bottom then Result.Bottom := R.Top;
+  end;
+
+begin
+  { The largest rect around APt that no item cell on screen reaches into: leaving it is
+    reaching an item (or the control's edge), which is when the hint has to be asked for
+    again. Only the cells the paint draws can be reached, so only those are cut. }
+  Result := Rect(0, 0, Width, Height);
+  SyncArrays;
+  m := CurrentMetrics;
+  cnt := GetItemCount;
+  if UseGroupedLayout then
+  begin
+    if TyListGroupVisibleRange(FGroupMap, m, FOffsetY, gFirst, gLast) then
+      for g := gFirst to gLast do
+        if GroupVisibleItemRange(g, m, iFirst, iLast) then
+          for i := iFirst to iLast do
+            CutBy(TyListGroupItemRect(FGroupMap, g, i, m, GroupHeaderHeightPx, FOffsetX, FOffsetY));
+  end
+  else if TyListVisibleRange(cnt, m, FOffsetX, FOffsetY, first, last) then
+    for pos := first to last do
+      CutBy(TyListItemRect(pos, cnt, m, FOffsetX, FOffsetY));
+end;
+
+{ LCL asks the control under the pointer what to show (with ShowHint on, its own or its
+  parent's) and asks again when the pointer leaves CursorRect. A list none of whose items
+  has a hint leaves both alone, so the list's own hint stays put while the pointer moves,
+  as over any control. Otherwise, over an item: the item's hint when it has one -- else the
+  list's own stays -- and the item's cell, so the next item asks again; off the items: the
+  list's own hint and the item-free rect around the pointer (ItemFreeRectAt). OnShowHint
+  still gets the last word (inherited). Same shape as TTyCustomTabStrip.CMHintShow. }
+procedure TTyCustomListView.CMHintShow(var Message: TLMessage);
+var
+  Info: PHintInfo;
+  item: Integer;
+  tip: string;
+  cell, area: TRect;
+  m: TTyListMetrics;
+begin
+  Info := PHintInfo(Message.LParam);
+  FHintItem := -1;
+  if (Info <> nil) and HasItemHints then
+  begin
+    item := GetItemAt(Info^.CursorPos.X, Info^.CursorPos.Y);
+    FHintItem := item;
+    if item >= 0 then
+    begin
+      tip := ItemHintText(item);
+      if tip <> '' then Info^.HintStr := tip;
+      cell := ItemCellRect(item);
+      m := CurrentMetrics;
+      area := Rect(0, m.HeaderH, m.ViewportW, m.ViewportH);
+      if IntersectRect(cell, cell, area) then
+        Info^.CursorRect := cell
+      else
+        Info^.CursorRect := ItemFreeRectAt(Info^.CursorPos);
+    end
+    else
+      Info^.CursorRect := ItemFreeRectAt(Info^.CursorPos);
+  end;
+  inherited;
+end;
+
 { ---------------------------------------------------------------------------
   Inline rename
   --------------------------------------------------------------------------- }
@@ -2837,9 +3680,8 @@ end;
 function TTyCustomListView.EditorBoundsFor(AIndex: Integer): TRect;
 var
   m: TTyListMetrics;
-  pos, mainIdx, colLeft, colRight, cbShift, imgPx, ii, pad, ix, gPos, iPos: Integer;
-  cell, chk: TRect;
-  mainCol: TTyColumn;
+  pos, gPos, iPos: Integer;
+  cell, stR, icoR: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
   m := CurrentMetrics;
@@ -2853,54 +3695,9 @@ begin
   else
     cell := TyListItemRect(pos, GetItemCount, m, FOffsetX, FOffsetY);
 
-  if FViewStyle = lvsReport then
-  begin
-    mainIdx := FHeader.MainColumn;
-    if (mainIdx < 0) or (mainIdx >= FHeader.Columns.Count) then Exit;
-    mainCol := FHeader.Columns.Items[mainIdx] as TTyColumn;
-    colLeft  := cell.Left + ScaleI(mainCol.Left);
-    colRight := colLeft + ScaleI(mainCol.Width);
-    cbShift := 0;
-    if FCheckboxes then
-    begin
-      chk := CheckRectForCell(cell);
-      if chk.Right > chk.Left then cbShift := ScaleI(StyleMetric('--listview-check-size', TyLvCheckPx)) + ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
-    end;
-    imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
-    ii := GetItemImageIndex(AIndex, mainIdx);
-    if (FSmallImages <> nil) and (ii >= 0) then
-      Result := Rect(colLeft + cbShift + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)) + imgPx
-                       + ScaleI(StyleMetric('--listview-icon-gap', TyLvIconGap)),
-                     cell.Top, colRight - ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)), cell.Bottom)
-    else
-      Result := Rect(colLeft + cbShift + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)),
-                     cell.Top, colRight - ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)), cell.Bottom);
-  end
-  else
-  begin
-    pad := ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
-    if FViewStyle in [lvsIcon, lvsTile] then imgPx := ScaleI(StyleMetric('--listview-large-icon-size', TyLvLargeIcon))
-    else imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
-    case FViewStyle of
-      lvsIcon:
-        { icon on top, label below (mirrors RenderFlowCell: one top pad, label to cell bottom) }
-        Result := Rect(cell.Left + pad, cell.Top + pad + imgPx + pad,
-                       cell.Right - pad, cell.Bottom);
-      lvsTile:
-        begin
-          { first text line, right of the icon (past the checkbox, if any) }
-          ix := cell.Left + pad + FlowCheckShift(cell) + imgPx + 2 * pad;
-          Result := Rect(ix, cell.Top + pad, cell.Right - pad,
-                         cell.Top + pad + ScaleI(StyleMetric('--listview-label-height', TyLvLabelH)));
-        end;
-    else
-      begin
-        { lvsSmallIcon / lvsList: single label right of the icon (past the checkbox, if any) }
-        ix := cell.Left + pad + FlowCheckShift(cell) + imgPx + 2 * pad;
-        Result := Rect(ix, cell.Top, cell.Right - pad, cell.Bottom);
-      end;
-    end;
-  end;
+  { The label rect the paint draws the caption in -- one geometry source (#413), which also
+    knows about the indent and the state image the editor must not cover. }
+  ItemPartRects(AIndex, cell, stR, icoR, Result);
 end;
 
 procedure TTyCustomListView.BeginEdit(AIndex: Integer);
@@ -3253,6 +4050,52 @@ begin
   FGroups.Assign(AValue);   { fires GroupsChanged via the collection's OnChange }
 end;
 
+procedure TTyCustomListView.SetOwnerDraw(AValue: Boolean);
+begin
+  if FOwnerDraw = AValue then Exit;
+  FOwnerDraw := AValue;
+  if not BatchActive then Invalidate;
+end;
+
+procedure TTyCustomListView.SetStateImages(AValue: TCustomImageList);
+begin
+  if FStateImages = AValue then Exit;
+  if FStateImages <> nil then FStateImages.RemoveFreeNotification(Self);
+  FStateImages := AValue;
+  if FStateImages <> nil then FStateImages.FreeNotification(Self);
+  { The slot moves every caption along: an open editor follows its row. }
+  if (FEditor <> nil) and (FEditItem >= 0) then FEditor.BoundsRect := EditorBoundsFor(FEditItem);
+  if not BatchActive then Invalidate;
+end;
+
+procedure TTyCustomListView.SetHideSelection(AValue: Boolean);
+begin
+  if FHideSelection = AValue then Exit;
+  FHideSelection := AValue;
+  if not BatchActive then Invalidate;
+end;
+
+procedure TTyCustomListView.SetTileSubLineCount(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FTileSubLineCount = AValue then Exit;
+  EndEdit(True);   { rule 4: a tile's height changes }
+  FTileSubLineCount := AValue;
+  if BatchActive then Exit;
+  if UseGroupedLayout then RefreshGroupMap;
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+procedure TTyCustomListView.SetGroupHeaderImages(AValue: TCustomImageList);
+begin
+  if FGroupHeaderImages = AValue then Exit;
+  if FGroupHeaderImages <> nil then FGroupHeaderImages.RemoveFreeNotification(Self);
+  FGroupHeaderImages := AValue;
+  if FGroupHeaderImages <> nil then FGroupHeaderImages.FreeNotification(Self);
+  if not BatchActive then Invalidate;
+end;
+
 { A group's caption/collapsed edit, or an add/remove, re-derives the order (item->group
   membership and the concat of expanded buckets both depend on it). }
 procedure TTyCustomListView.GroupsChanged(Sender: TObject);
@@ -3331,6 +4174,164 @@ begin
     RtlLayout);
 end;
 
+function TTyCustomListView.StateIconPx: Integer;
+begin
+  Result := ScaleI(StyleMetric('--listview-state-icon-size',
+    StyleMetric('--listview-small-icon-size', TyLvSmallIcon)));
+end;
+
+function TTyCustomListView.IndentPx(AIndex: Integer): Integer;
+var
+  n: Integer;
+begin
+  { #414. VCL's unit: one small image's width per step -- the report view's icon edge. }
+  Result := 0;
+  if FViewStyle <> lvsReport then Exit;
+  n := GetItemIndent(AIndex);
+  if n > 0 then
+    Result := n * ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
+end;
+
+function TTyCustomListView.FlowStateShift: Integer;
+begin
+  { #413. lvsIcon puts the state image beside the big icon, in the cell's free margin; the
+    others move the icon and its label along to make room for it, as for the check box. }
+  Result := 0;
+  if (FStateImages = nil) or (FViewStyle in [lvsIcon, lvsReport]) then Exit;
+  Result := StateIconPx + ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
+end;
+
+procedure TTyCustomListView.ItemPartRects(AIndex: Integer; const ACell: TRect;
+  out AState, AIcon, AText: TRect);
+var
+  mainIdx, margin, lead, trail, sign, cbShift, imgPx, stPx, gap, x, ii, pad, ix, iy, sx: Integer;
+  mainCol: TTyColumn;
+  span: TTyColumnSpan;
+  chk: TRect;
+  imgList: TCustomImageList;
+
+  { An edge-long square at reading offset AOff from lead, centred on the row. }
+  function Slot(AOff, AEdge: Integer): TRect;
+  var l: Integer;
+  begin
+    l := lead + sign * AOff;
+    if RtlLayout then Dec(l, AEdge);
+    Result.Left := l;
+    Result.Top := ACell.Top + (ACell.Bottom - ACell.Top - AEdge) div 2;
+    Result.Right := l + AEdge;
+    Result.Bottom := Result.Top + AEdge;
+  end;
+
+begin
+  AState := Rect(0, 0, 0, 0);
+  AIcon := AState;
+  AText := AState;
+  stPx := StateIconPx;
+  if FViewStyle = lvsReport then
+  begin
+    mainIdx := FHeader.MainColumn;
+    if (mainIdx < 0) or (mainIdx >= FHeader.Columns.Count) then Exit;
+    mainCol := FHeader.Columns.Items[mainIdx] as TTyColumn;
+    if not (coVisible in mainCol.Options) then Exit;
+    span := mainCol.Span(ColumnAxis);
+    margin := ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin));
+    { The chrome (box, indent, state image, icon) sits at the cell's READING START and the
+      text steps aside from it; lead / trail name the two ends so it is written once. }
+    if RtlLayout then begin lead := span.Right; trail := span.Left; sign := -1; end
+    else begin lead := span.Left; trail := span.Right; sign := 1; end;
+    cbShift := 0;
+    if FCheckboxes then
+    begin
+      chk := CheckRectForCell(ACell);
+      if chk.Right > chk.Left then
+        cbShift := ScaleI(StyleMetric('--listview-check-size', TyLvCheckPx))
+          + ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
+    end;
+    imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
+    gap := ScaleI(StyleMetric('--listview-icon-gap', TyLvIconGap));
+    x := cbShift + margin + IndentPx(AIndex);
+    if FStateImages <> nil then
+    begin
+      { The slot is every item's while the list has state images, so the icons and the
+        captions stay in one line whether an item shows a state or not. }
+      AState := Slot(x, stPx);
+      Inc(x, stPx + gap);
+    end;
+    ii := GetItemImageIndex(AIndex, mainIdx);
+    if (FSmallImages <> nil) and (ii >= 0) then
+    begin
+      { the icon at the margin, as the header puts its column icon (#98) }
+      AIcon := Slot(x, imgPx);
+      Inc(x, imgPx + gap);
+    end;
+    if RtlLayout then
+      AText := Rect(trail + margin, ACell.Top, lead + sign * x, ACell.Bottom)
+    else
+      AText := Rect(lead + sign * x, ACell.Top, trail - margin, ACell.Bottom);
+    Exit;
+  end;
+
+  pad := ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
+  if FViewStyle in [lvsIcon, lvsTile] then
+  begin
+    imgList := FLargeImages;
+    imgPx := ScaleI(StyleMetric('--listview-large-icon-size', TyLvLargeIcon));
+  end
+  else
+  begin
+    imgList := FSmallImages;
+    imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
+  end;
+  ii := GetItemImageIndex(AIndex, 0);
+  case FViewStyle of
+    lvsIcon:
+      begin
+        { icon centred on top, label below (one top pad; the label runs to the cell bottom) }
+        ix := ACell.Left + (ACell.Right - ACell.Left - imgPx) div 2;
+        iy := ACell.Top + pad;
+        if (imgList <> nil) and (ii >= 0) then
+          AIcon := Rect(ix, iy, ix + imgPx, iy + imgPx);
+        AText := Rect(ACell.Left + pad, iy + imgPx + pad, ACell.Right - pad, ACell.Bottom);
+        if FStateImages <> nil then
+        begin
+          { Beside the icon on its reading-start side, level with its foot, as Explorer puts
+            it; held inside the cell when the label column leaves too little room. }
+          if RtlLayout then
+          begin
+            sx := ix + imgPx + pad;
+            if sx + stPx > ACell.Right then sx := ACell.Right - stPx;
+          end
+          else
+          begin
+            sx := ix - pad - stPx;
+            if sx < ACell.Left then sx := ACell.Left;
+          end;
+          AState := Rect(sx, iy + imgPx - stPx, sx + stPx, iy + imgPx);
+        end;
+      end;
+  else
+    begin
+      { lvsTile / lvsSmallIcon / lvsList: [box][state][icon][label] from the reading start }
+      cbShift := FlowCheckShift(ACell);
+      ix := FlowIconLeft(ACell, cbShift + FlowStateShift, pad, imgPx);
+      iy := ACell.Top + (ACell.Bottom - ACell.Top - imgPx) div 2;
+      if (imgList <> nil) and (ii >= 0) then
+        AIcon := Rect(ix, iy, ix + imgPx, iy + imgPx);
+      if FStateImages <> nil then
+      begin
+        sx := FlowIconLeft(ACell, cbShift, pad, stPx);
+        iy := ACell.Top + (ACell.Bottom - ACell.Top - stPx) div 2;
+        AState := Rect(sx, iy, sx + stPx, iy + stPx);
+      end;
+      if FViewStyle = lvsTile then
+        AText := FlowLabelRect(ACell, ix, imgPx, pad, ACell.Top + pad,
+          ACell.Top + pad + ScaleI(StyleMetric('--listview-label-height', TyLvLabelH)))
+      else
+        AText := FlowLabelRect(ACell, ix, imgPx, pad, ACell.Top, ACell.Bottom);
+    end;
+  end;
+end;
+
 function TTyCustomListView.FlowCheckShift(const ACell: TRect): Integer;
 var
   chk: TRect;
@@ -3393,17 +4394,41 @@ begin
   end;
 end;
 
+{ #413: an item's state image and its overlay, through the same in-layer blit as its icon:
+  an icon-font glyph takes the ink, a picture keeps its colours. }
+procedure TTyCustomListView.RenderItemImages(P: TTyPainter; AIndex: Integer;
+  AList: TCustomImageList; const AStateR, AIconR: TRect; AInk: TTyColor);
+var
+  cut: Boolean;
+  c: Integer;
+begin
+  cut := lisCut in GetItemState(AIndex);
+  if (FStateImages <> nil) and (AStateR.Right > AStateR.Left) then
+    DrawImage(P, FStateImages, GetItemStateIndex(AIndex), AStateR.Left, AStateR.Top,
+      AStateR.Right - AStateR.Left, False, AInk);
+  if AIconR.Right > AIconR.Left then
+  begin
+    if FViewStyle = lvsReport then c := FHeader.MainColumn else c := 0;
+    DrawImage(P, AList, GetItemImageIndex(AIndex, c),
+      AIconR.Left, AIconR.Top, AIconR.Right - AIconR.Left, cut, AInk);
+    DrawImage(P, AList, GetItemOverlayIndex(AIndex), AIconR.Left, AIconR.Top,
+      AIconR.Right - AIconR.Left, cut, AInk);
+  end;
+end;
+
 procedure TTyCustomListView.RenderReportRow(P: TTyPainter; AIndex: Integer; const ACell: TRect;
   const AStyle: TTyStyleSet);
 var
-  posIdx, colIdx, colLeft, colRight, mainCol, imgPx, ii, cbShift: Integer;
-  lead, trail, sign, margin, textLead, imgLead, gap: Integer;
+  posIdx, colIdx, colLeft, colRight, mainCol: Integer;
+  margin, fSize, fWeight: Integer;
   col: TTyColumn;
   span: TTyColumnSpan;
-  txt: string;
-  tc, restTc: TTyColor;
+  txt, fName: string;
+  tc, restTc, ink: TTyColor;
   rest: TTyStyleSet;
-  tr, chk: TRect;
+  tr, chk, stR, icoR: TRect;
+  tw: TTyListDrawTweak;
+  tweaked: Boolean;
 begin
   mainCol := FHeader.MainColumn;
   if tpTextColor in AStyle.Present then tc := AStyle.TextColor
@@ -3417,13 +4442,20 @@ begin
     if tpTextColor in rest.Present then restTc := rest.TextColor
     else restTc := CurrentStyle.TextColor;
   end;
-  imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
   for posIdx := 0 to FHeader.Columns.Count - 1 do
   begin
     col := FHeader.Columns.ColumnByPosition(posIdx);
     if col = nil then Continue;
     if not (coVisible in col.Options) then Continue;
     colIdx := col.Index;
+    { #412: what a custom-draw handler left for this column -- skip it, or its own
+      background, ink and font. Nothing outside a custom-draw paint. }
+    tweaked := colIdx < Length(FColDraw);
+    if tweaked then
+    begin
+      tw := FColDraw[colIdx];
+      if tw.Skip then Continue;
+    end;
     { The ONE column-x source, through the ONE description of this control's axis. The
       row rect is NOT used as the origin any more: it happened to equal -FOffsetX reading
       left-to-right, but a mirrored row band starts somewhere else entirely, and an origin
@@ -3431,53 +4463,50 @@ begin
     span     := col.Span(ColumnAxis);
     colLeft  := span.Left;
     colRight := span.Right;
-    margin   := ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin));
-    { The chrome (box, icon) sits at the cell's READING START and the text steps aside from
-      it; lead/trail name the two ends so the arithmetic below is written once. }
-    if RtlLayout then begin lead := colRight; trail := colLeft; sign := -1; end
-    else begin lead := colLeft; trail := colRight; sign := 1; end;
-    textLead := lead + sign * margin;
+    if tweaked then
+    begin
+      { the item's ground, column by column (see RenderPostItem), then the column's own }
+      if FColFillSet and (FRowSelect or (colIdx = mainCol)) then
+        P.FillBackground(Rect(colLeft, ACell.Top, colRight, ACell.Bottom), FColFill, 0);
+      if tw.BgSet then
+        P.FillBackground(Rect(colLeft, ACell.Top, colRight, ACell.Bottom), LvSolidFill(tw.Bg), 0);
+    end;
+    if colIdx = mainCol then ink := tc else ink := restTc;
+    fName := AStyle.FontName;
+    fSize := ResolveFontSize(AStyle);
+    fWeight := AStyle.FontWeight;
+    if tweaked then
+    begin
+      if tw.InkSet then ink := tw.Ink;
+      if tw.FontSet then
+      begin
+        fName := tw.FontName;
+        fSize := tw.FontSize;
+        fWeight := tw.FontWeight;
+      end;
+    end;
     if colIdx = mainCol then
     begin
-      { When checkboxes are on the box occupies the main column's reading start; the
-        icon+text shift along by CheckPx + Pad. The box rect comes from the single
-        geometry source, which now knows which end that is. }
-      cbShift := 0;
+      { The box occupies the main column's reading start; the indent, the state image, the
+        icon and the text follow it. Every rect comes from ItemPartRects, which the hit
+        test and the rename editor read too. }
       if FCheckboxes then
       begin
         chk := CheckRectForCell(ACell);
         if chk.Right > chk.Left then
-        begin
           RenderCheckBox(P, chk, GetChecked(AIndex));   { AIndex is an item index }
-          cbShift := ScaleI(StyleMetric('--listview-check-size', TyLvCheckPx)) + ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
-        end;
       end;
-      textLead := lead + sign * (cbShift + margin);
-      ii := GetItemImageIndex(AIndex, colIdx);
-      if (FSmallImages <> nil) and (ii >= 0) then
-      begin
-        { the icon at the margin, as the header puts its column icon (#98) }
-        imgLead := lead + sign * (cbShift + margin);
-        if RtlLayout then Dec(imgLead, imgPx);
-        DrawImage(P, FSmallImages, ii, imgLead,
-          ACell.Top + (ACell.Bottom - ACell.Top - imgPx) div 2, imgPx,
-          lisCut in GetItemState(AIndex), tc);
-        gap := ScaleI(StyleMetric('--listview-icon-gap', TyLvIconGap));
-        textLead := lead + sign * (cbShift + margin + imgPx + gap);
-      end;
+      ItemPartRects(AIndex, ACell, stR, icoR, tr);
+      RenderItemImages(P, AIndex, FSmallImages, stR, icoR, ink);
+    end
+    else
+    begin
+      margin := ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin));
+      tr := Rect(colLeft + margin, ACell.Top, colRight - margin, ACell.Bottom);
     end;
     txt := GetItemText(AIndex, colIdx);
-    if RtlLayout then
-      tr := Rect(trail + margin, ACell.Top, textLead, ACell.Bottom)
-    else
-      tr := Rect(textLead, ACell.Top, trail - margin, ACell.Bottom);
     if tr.Left < tr.Right then
-      if colIdx = mainCol then
-        P.DrawText(tr, txt, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-          tc, col.Alignment, tlCenter, True)
-      else
-        P.DrawText(tr, txt, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-          restTc, col.Alignment, tlCenter, True);
+      P.DrawText(tr, txt, fName, fSize, fWeight, ink, col.Alignment, tlCenter, True);
   end;
 end;
 
@@ -3485,73 +4514,61 @@ procedure TTyCustomListView.RenderFlowCell(P: TTyPainter; AIndex: Integer; const
   const AStyle: TTyStyleSet);
 var
   imgList: TCustomImageList;
-  imgPx, ii, pad, ix, iy, cbShift: Integer;
+  pad, k, lines, lineH, y0: Integer;
   tc: TTyColor;
   lbl, sub: string;
-  tr, chk: TRect;
+  tr, chk, stR, icoR: TRect;
 begin
   if tpTextColor in AStyle.Present then tc := AStyle.TextColor
   else tc := CurrentStyle.TextColor;
   pad := ScaleI(StyleMetric('--listview-cell-padding', TyLvPad));
-  { The icon+label of every flow mode but lvsIcon shift right to make room for the box. }
-  cbShift := FlowCheckShift(ACell);
   { Must agree with FillMetrics, which sizes the cell from the LARGE icon for both lvsIcon
-    and lvsTile. Testing only lvsIcon here drew a 16px glyph inside a cell laid out for 48. }
+    and lvsTile (ItemPartRects sizes the icon the same way). Testing only lvsIcon here drew a
+    16px glyph inside a cell laid out for 48. }
   if FViewStyle in [lvsIcon, lvsTile] then
-  begin
-    imgList := FLargeImages; imgPx := ScaleI(StyleMetric('--listview-large-icon-size', TyLvLargeIcon));
-  end
+    imgList := FLargeImages
   else
-  begin
-    imgList := FSmallImages; imgPx := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon));
-  end;
-  ii  := GetItemImageIndex(AIndex, 0);
+    imgList := FSmallImages;
   lbl := GetItemText(AIndex, 0);
+  { Where the state image, the icon and the label go: the one geometry source the hit test
+    and the rename editor read too (lvsIcon: the icon centred on top with ONE top pad and the
+    label run to the cell bottom, so a CJK label keeps its full LabelH; the others: the box,
+    the state image and the icon at the reading start, the label after them). }
+  ItemPartRects(AIndex, ACell, stR, icoR, tr);
+  RenderItemImages(P, AIndex, imgList, stR, icoR, tc);
   case FViewStyle of
     lvsIcon:
-      begin
-        { icon centered on top, label below. The cell budgets exactly 3 pads (pad + IconPx +
-          pad + LabelH + pad), so the icon takes ONE top pad -- the old two-pad inset spent a
-          fourth pad and squeezed the label to LabelH-pad, which clips the bottom of CJK glyphs
-          (they fill the full em box; ASCII sits higher and fit). One pad on top + the label
-          rect run to the cell bottom gives the label its full LabelH plus the recovered pad. }
-        ix := ACell.Left + (ACell.Right - ACell.Left - imgPx) div 2;
-        iy := ACell.Top + pad;
-        DrawImage(P, imgList, ii, ix, iy, imgPx, lisCut in GetItemState(AIndex), tc);
-        tr := Rect(ACell.Left + pad, iy + imgPx + pad, ACell.Right - pad, ACell.Bottom);
-        if tr.Top < tr.Bottom then
-          P.DrawText(tr, lbl, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-            tc, taCenter, tlTop, True);
-      end;
+      if tr.Top < tr.Bottom then
+        P.DrawText(tr, lbl, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+          tc, taCenter, tlTop, True);
     lvsTile:
       begin
-        { icon at the reading start, two text lines after it }
-        ix := FlowIconLeft(ACell, cbShift, pad, imgPx);
-        iy := ACell.Top + (ACell.Bottom - ACell.Top - imgPx) div 2;
-        DrawImage(P, imgList, ii, ix, iy, imgPx, lisCut in GetItemState(AIndex), tc);
-        sub := GetItemText(AIndex, 1);
-        tr := FlowLabelRect(ACell, ix, imgPx, pad,
-                ACell.Top + pad,
-                ACell.Top + pad + ScaleI(StyleMetric('--listview-label-height', TyLvLabelH)));
+        { the caption, then TileSubLineCount lines of columns 1, 2, ... sharing what is left
+          of the cell (#414) -- one sub line takes all of it, as it always has }
         if tr.Left < tr.Right then
           P.DrawText(tr, lbl, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
             tc, taLeftJustify, tlCenter, True);
-        tr := FlowLabelRect(ACell, ix, imgPx, pad, tr.Bottom, ACell.Bottom - pad);
-        if (tr.Left < tr.Right) and (sub <> '') then
-          P.DrawText(tr, sub, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-            tc, taLeftJustify, tlCenter, True);
+        lines := FTileSubLineCount;
+        if lines > 0 then
+        begin
+          y0 := tr.Bottom;
+          lineH := (ACell.Bottom - pad - y0) div lines;
+          for k := 1 to lines do
+          begin
+            sub := GetItemText(AIndex, k);
+            tr := Rect(tr.Left, y0 + (k - 1) * lineH, tr.Right, y0 + k * lineH);
+            if k = lines then tr.Bottom := ACell.Bottom - pad;
+            if (tr.Left < tr.Right) and (tr.Top < tr.Bottom) and (sub <> '') then
+              P.DrawText(tr, sub, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+                tc, taLeftJustify, tlCenter, True);
+          end;
+        end;
       end;
   else
-    begin
-      { lvsSmallIcon / lvsList: icon at the reading start, single label after it }
-      ix := FlowIconLeft(ACell, cbShift, pad, imgPx);
-      iy := ACell.Top + (ACell.Bottom - ACell.Top - imgPx) div 2;
-      DrawImage(P, imgList, ii, ix, iy, imgPx, lisCut in GetItemState(AIndex), tc);
-      tr := FlowLabelRect(ACell, ix, imgPx, pad, ACell.Top, ACell.Bottom);
-      if tr.Left < tr.Right then
-        P.DrawText(tr, lbl, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-          tc, taLeftJustify, tlCenter, True);
-    end;
+    { lvsSmallIcon / lvsList: a single label }
+    if tr.Left < tr.Right then
+      P.DrawText(tr, lbl, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+        tc, taLeftJustify, tlCenter, True);
   end;
   { Flow modes OVERLAY the box (top-left for lvsIcon, left-centre otherwise) and do NOT
     change the cell size; draw it last so it sits on top of the icon/label. }
@@ -3910,7 +4927,7 @@ var
   band, tri, tr: TRect;
   hb, S: TTyStyleSet;
   tc: TTyColor;
-  triSz: Integer;
+  triSz, imgPx: Integer;
   grp: TTyListGroup;
   cap: string;
 begin
@@ -3939,6 +4956,29 @@ begin
     TyDrawChevron(P, ActiveController, tri, tgChevronDown, tc);
 
   tr := Rect(band.Left + triSz, band.Top, band.Right - ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)), band.Bottom);
+  { #414: the group's TitleImage, between the chevron and the caption, which steps aside. }
+  if (FGroupHeaderImages <> nil) and (grp.TitleImage >= 0)
+     and (grp.TitleImage < TyImageCount(FGroupHeaderImages)) then
+  begin
+    imgPx := ScaleI(StyleMetric('--listview-group-image-size',
+      StyleMetric('--listview-small-icon-size', TyLvSmallIcon)));
+    if imgPx > band.Bottom - band.Top then imgPx := band.Bottom - band.Top;
+    { At the caption's reading start, which mirrored is the band's right end -- the painter
+      puts the caption there (taLeftJustify is the reading start), so the image goes with
+      it and the caption's box gives up that end. }
+    if RtlLayout then
+    begin
+      DrawImage(P, FGroupHeaderImages, grp.TitleImage, tr.Right - imgPx,
+        band.Top + (band.Bottom - band.Top - imgPx) div 2, imgPx, False, tc);
+      Dec(tr.Right, imgPx + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)));
+    end
+    else
+    begin
+      DrawImage(P, FGroupHeaderImages, grp.TitleImage, tr.Left,
+        band.Top + (band.Bottom - band.Top - imgPx) div 2, imgPx, False, tc);
+      Inc(tr.Left, imgPx + ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin)));
+    end;
+  end;
   if tr.Left < tr.Right then
   begin
     if tpTextColor in hb.Present then
@@ -3948,6 +4988,37 @@ begin
       P.DrawText(tr, cap, S.FontName, ResolveFontSize(S), S.FontWeight,
         tc, taLeftJustify, tlCenter, True);
   end;
+end;
+
+{ #414. A group's footer: its Footer text in the band under its items, aligned by
+  FooterAlign. 'TyListViewGroupFooter' when the theme styles it, else the group band's ink
+  and font on no band of its own -- a footer is a note under the items, not a second
+  header. The key is deliberately left undefined by the base layer (tycss-reference §8.4). }
+procedure TTyCustomListView.RenderGroupFooter(P: TTyPainter; const M: TTyListMetrics; AGroup: Integer);
+var
+  band, tr: TRect;
+  fs, hb, S, txt: TTyStyleSet;
+  tc: TTyColor;
+  margin: Integer;
+begin
+  if (AGroup < 0) or (AGroup >= FGroups.Count) then Exit;
+  band := TyListGroupFooterRect(FGroupMap, AGroup, M, GroupFooterHeightPx, FOffsetY);
+  if (band.Bottom <= band.Top) or (band.Right <= band.Left) then Exit;
+  S := CurrentStyle;
+  fs := PartStyle('TyListViewGroupFooter', '', []);
+  hb := PartStyle('TyListViewGroupHeader', '', []);
+  if tpBackground in fs.Present then
+    P.FillBackground(band, fs.Background, 0);
+  { The font comes with the ink, as in RenderGroupHeader: from the first style that has one. }
+  if tpTextColor in fs.Present then txt := fs
+  else if tpTextColor in hb.Present then txt := hb
+  else txt := S;
+  tc := txt.TextColor;
+  margin := ScaleI(StyleMetric('--listview-text-margin', TyLvTextMargin));
+  tr := Rect(band.Left + margin, band.Top, band.Right - margin, band.Bottom);
+  if tr.Left < tr.Right then
+    P.DrawText(tr, FGroups[AGroup].Footer, txt.FontName, ResolveFontSize(txt), txt.FontWeight,
+      tc, FGroups[AGroup].FooterAlign, tlCenter, True);
 end;
 
 { Grouped item region: the visible group range, then per group its header band and its
@@ -3966,6 +5037,8 @@ begin
     if FGroupMap.Groups[g].HasHeader then
       RenderGroupHeader(P, M, g);
     if FGroupMap.Groups[g].Collapsed then Continue;
+    if FGroupMap.Groups[g].HasFooter then
+      RenderGroupFooter(P, M, g);   // #414
     if not GroupVisibleItemRange(g, M, iFirst, iLast) then Continue;
     for i := iFirst to iLast do
     begin
@@ -3974,9 +5047,652 @@ begin
       if item < 0 then Continue;
       cell := TyListGroupItemRect(FGroupMap, g, i, M, GroupHeaderHeightPx, FOffsetX, FOffsetY);
       states := StatesFor(item);
-      rowStyle := PartStyle('TyListViewItem', '', states);
-      RenderItem(P, item, cell, rowStyle, states);
+      if FCollecting then
+        CollectPost(item, cell, states)   // #412: painted after the layer, with its handlers
+      else
+      begin
+        rowStyle := PartStyle('TyListViewItem', '', states);
+        RenderItem(P, item, cell, rowStyle, states);
+      end;
     end;
+  end;
+end;
+
+{ ---------------------------------------------------------------------------
+  #412 Owner draw and custom draw
+
+  The control paints into a BGRA layer that EndPaint lays over the canvas in one go; a
+  handler drawing on the canvas before that is drawn over, and the layer cannot take a
+  TCanvas. So while any custom-draw or owner-draw handler takes part, RenderTo paints the
+  frame, the header and the group bands as always but only COLLECTS the items, and
+  DispatchCustomDraw then runs VCL's order on the canvas itself, after the layer:
+
+    1  OnCustomDraw / OnAdvancedCustomDraw(cdPrePaint)    the item area, before any item
+    2  per item: OnCustomDrawItem / Advanced(cdPrePaint), then per column
+       OnCustomDrawSubItem / Advanced(cdPrePaint)          what they leave on Font / Brush
+                                                           is read back as a tweak
+    3  ONE second layer paints every item the handlers left to the control, with the
+       tweaks applied (and the selection fill of the owner-drawn rows)
+    4  OnDrawItem for owner-drawn rows; Advanced(cdPostPaint) for items and columns
+    5  OnAdvancedCustomDraw(cdPostPaint)
+
+  Items never overlap, so doing a stage for all items before the next is the same picture
+  as doing every stage per item. Each handler call is bracketed by SaveHandleState /
+  RestoreHandleState (not SaveDC: see TTyCustomComboBox.DispatchRowOwnerDraw for why) and
+  clipped to its cell inside the frame's free area, so nothing lands on the border.
+  --------------------------------------------------------------------------- }
+
+function TTyCustomListView.IsCustomDrawn(ATarget: TCustomDrawTarget;
+  AStage: TCustomDrawStage): Boolean;
+begin
+  { VCL's table (Vcl.ComCtrls TCustomListView.IsCustomDrawn): the plain events take part in
+    the pre-paint stage only, the Advanced ones in both. }
+  case ATarget of
+    dtControl:
+      if AStage = cdPrePaint then
+        Result := Assigned(FOnCustomDraw) or Assigned(FOnAdvancedCustomDraw)
+      else
+        Result := Assigned(FOnAdvancedCustomDraw);
+    dtItem:
+      if AStage = cdPrePaint then
+        Result := Assigned(FOnCustomDrawItem) or Assigned(FOnAdvancedCustomDrawItem)
+      else
+        Result := Assigned(FOnAdvancedCustomDrawItem);
+    dtSubItem:
+      if AStage = cdPrePaint then
+        Result := Assigned(FOnCustomDrawSubItem) or Assigned(FOnAdvancedCustomDrawSubItem)
+      else
+        Result := Assigned(FOnAdvancedCustomDrawSubItem);
+  else
+    Result := False;
+  end;
+end;
+
+function TTyCustomListView.OwnerDrawsRows: Boolean;
+begin
+  { VCL / LCL: owner draw replaces the rows of the report view only. Without a handler a
+    row paints as the default one (DrawItem), so the switch alone changes nothing. }
+  Result := FOwnerDraw and (FViewStyle = lvsReport);
+end;
+
+function TTyCustomListView.CustomDrawActive: Boolean;
+begin
+  Result := OwnerDrawsRows
+    or IsCustomDrawn(dtControl, cdPrePaint) or IsCustomDrawn(dtControl, cdPostPaint)
+    or IsCustomDrawn(dtItem, cdPrePaint) or IsCustomDrawn(dtItem, cdPostPaint)
+    or ((FViewStyle = lvsReport)
+        and (IsCustomDrawn(dtSubItem, cdPrePaint) or IsCustomDrawn(dtSubItem, cdPostPaint)));
+end;
+
+procedure TTyCustomListView.DrawItem(ACanvas: TCanvas; AIndex: Integer; ARect: TRect;
+  AState: TOwnerDrawState);
+begin
+  if Assigned(FOnDrawItem) then
+    FOnDrawItem(Self, ACanvas, AIndex, ARect, AState)
+  else
+    DefaultDrawItem(ACanvas, AIndex, ARect, AState);
+end;
+
+function TTyCustomListView.CustomDraw(ACanvas: TCanvas; const ARect: TRect;
+  AStage: TCustomDrawStage): Boolean;
+begin
+  Result := True;
+  if (AStage = cdPrePaint) and Assigned(FOnCustomDraw) then
+    FOnCustomDraw(Self, ACanvas, ARect, Result);
+  if Assigned(FOnAdvancedCustomDraw) then
+    FOnAdvancedCustomDraw(Self, ACanvas, ARect, AStage, Result);
+end;
+
+function TTyCustomListView.CustomDrawItem(ACanvas: TCanvas; AIndex: Integer;
+  const ARect: TRect; AState: TOwnerDrawState; AStage: TCustomDrawStage): Boolean;
+begin
+  Result := True;
+  if (AStage = cdPrePaint) and Assigned(FOnCustomDrawItem) then
+    FOnCustomDrawItem(Self, ACanvas, AIndex, ARect, AState, Result);
+  if Assigned(FOnAdvancedCustomDrawItem) then
+    FOnAdvancedCustomDrawItem(Self, ACanvas, AIndex, ARect, AState, AStage, Result);
+end;
+
+function TTyCustomListView.CustomDrawSubItem(ACanvas: TCanvas; AIndex, ASubItem: Integer;
+  const ARect: TRect; AState: TOwnerDrawState; AStage: TCustomDrawStage): Boolean;
+begin
+  Result := True;
+  if (AStage = cdPrePaint) and Assigned(FOnCustomDrawSubItem) then
+    FOnCustomDrawSubItem(Self, ACanvas, AIndex, ASubItem, ARect, AState, Result);
+  if Assigned(FOnAdvancedCustomDrawSubItem) then
+    FOnAdvancedCustomDrawSubItem(Self, ACanvas, AIndex, ASubItem, ARect, AState, AStage, Result);
+end;
+
+function TTyCustomListView.OwnerDrawStateOf(AItem: Integer;
+  const AStates: TTyStateSet): TOwnerDrawState;
+begin
+  Result := [];
+  if tysSelected in AStates then Include(Result, odSelected);
+  if tysDisabled in AStates then Result := Result + [odDisabled, odGrayed];
+  if tysHover in AStates then Include(Result, odHotLight);
+  if lisChecked in GetItemState(AItem) then Include(Result, odChecked);
+  if (AItem = FItemIndex) and Focused then Include(Result, odFocused);
+end;
+
+function TTyCustomListView.StatesOfOwnerDraw(AItem: Integer;
+  AState: TOwnerDrawState): TTyStateSet;
+begin
+  if not IsEnabled or ([odDisabled, odGrayed] * AState <> []) then Result := [tysDisabled]
+  else if odSelected in AState then Result := [tysSelected]
+  else if odHotLight in AState then Result := [tysHover]
+  else Result := [tysNormal];
+  if AItem < 0 then ;
+end;
+
+procedure TTyCustomListView.CollectPost(AItem: Integer; const ACell: TRect;
+  const AStates: TTyStateSet);
+begin
+  if FPostCount = Length(FPost) then
+    SetLength(FPost, FPostCount + 32);
+  FPost[FPostCount].Item := AItem;
+  FPost[FPostCount].Cell := ACell;
+  FPost[FPostCount].States := AStates;
+  FPost[FPostCount].OdState := OwnerDrawStateOf(AItem, AStates);
+  FPost[FPostCount].Owner := OwnerDrawsRows;
+  FPost[FPostCount].Tweak := Default(TTyListDrawTweak);
+  FPost[FPostCount].Cols := nil;
+  Inc(FPostCount);
+end;
+
+function TTyCustomListView.ItemGroundColor(const AStyle: TTyStyleSet;
+  const AStates: TTyStateSet): TTyColor;
+begin
+  { What the item is painted on: its own fill when it has one (selected, hot), else the
+    list's. A handler reads it from Brush.Color, as from a VCL list view's canvas. }
+  if ((tysSelected in AStates) or (tysHover in AStates)) and (tpBackground in AStyle.Present) then
+    Result := AStyle.Background.Color
+  else
+    Result := CurrentStyle.Background.Color;
+end;
+
+function LvInkOf(const AStyle, AFrame: TTyStyleSet): TTyColor;
+begin
+  if tpTextColor in AStyle.Present then Result := AStyle.TextColor
+  else Result := AFrame.TextColor;
+end;
+
+procedure TTyCustomListView.SeedCanvas(ACanvas: TCanvas; const AStyle: TTyStyleSet; ABg: TTyColor);
+begin
+  if FPaintPPI > 0 then ACanvas.Font.PixelsPerInch := FPaintPPI;
+  ACanvas.Font.Name := TyEffectiveFontName(AStyle.FontName);
+  ACanvas.Font.Size := ResolveFontSize(AStyle);
+  ACanvas.Font.Style := TyFontStylesOf(AStyle.FontWeight);
+  ACanvas.Font.Color := TyColorToLCL(LvInkOf(AStyle, CurrentStyle));
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := TyColorToLCL(ABg);
+end;
+
+procedure TTyCustomListView.ReadTweak(ACanvas: TCanvas; const AStyle: TTyStyleSet;
+  ABg: TTyColor; var ATweak: TTyListDrawTweak);
+var
+  base: Integer;
+  fs: TFontStyles;
+begin
+  { Only what the handler CHANGED: compared with exactly what SeedCanvas put there. }
+  if ACanvas.Brush.Color <> TyColorToLCL(ABg) then
+  begin
+    ATweak.BgSet := True;
+    ATweak.Bg := LvFromLCL(ACanvas.Brush.Color);
+  end;
+  if ACanvas.Font.Color <> TyColorToLCL(LvInkOf(AStyle, CurrentStyle)) then
+  begin
+    ATweak.InkSet := True;
+    ATweak.Ink := LvFromLCL(ACanvas.Font.Color);
+  end;
+  fs := ACanvas.Font.Style;
+  if (ACanvas.Font.Name <> TyEffectiveFontName(AStyle.FontName))
+     or (ACanvas.Font.Size <> ResolveFontSize(AStyle))
+     or (fs <> TyFontStylesOf(AStyle.FontWeight)) then
+  begin
+    ATweak.FontSet := True;
+    ATweak.FontName := ACanvas.Font.Name;
+    ATweak.FontSize := ACanvas.Font.Size;
+    { The style's weight with the handler's style laid over it -- and a bold style the
+      handler took the bold off goes back to regular. }
+    base := TyFontWeightOf(AStyle.FontWeight);
+    if (base = 0) then base := 400;
+    if (not (fsBold in fs)) and (base >= 600) then base := 400;
+    ATweak.FontWeight := TyFontWeightWithStyle(base, fs);
+  end;
+end;
+
+procedure TTyCustomListView.ApplyTweak(var AStyle: TTyStyleSet; const ATweak: TTyListDrawTweak);
+begin
+  if ATweak.InkSet then
+  begin
+    AStyle.TextColor := ATweak.Ink;
+    Include(AStyle.Present, tpTextColor);
+  end;
+  if ATweak.FontSet then
+  begin
+    AStyle.FontName := ATweak.FontName;
+    AStyle.FontSize := ATweak.FontSize;
+    AStyle.FontWeight := ATweak.FontWeight;
+    Include(AStyle.Present, tpFontName);
+    Include(AStyle.Present, tpFontWeight);
+  end;
+end;
+
+function TTyCustomListView.ColumnCellRect(AColumn: Integer; const ACell: TRect): TRect;
+var
+  col: TTyColumn;
+  span: TTyColumnSpan;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if (AColumn < 0) or (AColumn >= FHeader.Columns.Count) then Exit;
+  col := FHeader.Columns.Items[AColumn] as TTyColumn;
+  if not (coVisible in col.Options) then Exit;
+  span := col.Span(ColumnAxis);   { the axis the row paints its columns on }
+  Result := Rect(span.Left, ACell.Top, span.Right, ACell.Bottom);
+end;
+
+procedure TTyCustomListView.RenderPostItem(P: TTyPainter; const AItem: TTyListPostItem);
+var
+  st: TTyStyleSet;
+  fill: TTyFill;
+  hasFill, anySkip: Boolean;
+  c: Integer;
+begin
+  st := PartStyle('TyListViewItem', '', AItem.States);
+  if AItem.Owner then
+  begin
+    { the selection fill OnDrawItem is told about (odBackgroundPainted) }
+    if ((tysSelected in AItem.States) or (tysHover in AItem.States))
+       and (tpBackground in st.Present) then
+      P.FillBackground(HighlightRect(AItem.Cell), st.Background, 0);
+    Exit;
+  end;
+  if AItem.Tweak.Skip then Exit;
+  { The item's ground: the handler's Brush.Color, else the selection's / hot fill. }
+  hasFill := False;
+  if AItem.Tweak.BgSet then
+  begin
+    fill := LvSolidFill(AItem.Tweak.Bg);
+    hasFill := True;
+  end
+  else if ((tysSelected in AItem.States) or (tysHover in AItem.States))
+     and (tpBackground in st.Present) then
+  begin
+    fill := st.Background;
+    hasFill := True;
+  end;
+  anySkip := False;
+  for c := 0 to High(AItem.Cols) do
+    if AItem.Cols[c].Skip then
+    begin
+      anySkip := True;
+      Break;
+    end;
+  if hasFill then
+  begin
+    Exclude(st.Present, tpBackground);
+    { A sub item its handler painted itself (ADefaultDraw := False) keeps what it painted,
+      as in VCL, where the ground is painted with each sub item: then the ground goes column
+      by column (RenderReportRow). Otherwise in one piece, so a gradient stays one sweep. }
+    if anySkip then
+    begin
+      FColFill := fill;
+      FColFillSet := True;
+    end
+    else
+      P.FillBackground(HighlightRect(AItem.Cell), fill, 0);
+  end;
+  ApplyTweak(st, AItem.Tweak);
+  FColDraw := AItem.Cols;
+  try
+    RenderItem(P, AItem.Item, AItem.Cell, st, AItem.States);
+  finally
+    FColDraw := nil;
+    FColFillSet := False;
+  end;
+end;
+
+procedure TTyCustomListView.RenderFrameLast(P: TTyPainter; const AClient: TRect;
+  const AFrame: TTyStyleSet; AGround: TBGRABitmap);
+var
+  corners: TTyCorners;
+  behind: Boolean;
+  cut: TBGRABitmap;
+begin
+  if FMarquee then
+  begin
+    P.Bitmap.ClipRect := P.Dev(Rect(0, CurrentMetrics.HeaderH, CurrentMetrics.ViewportW,
+      CurrentMetrics.ViewportH));
+    RenderMarquee(P, AFrame);
+  end;
+  P.Bitmap.ClipRect := P.Dev(AClient);
+  { The arc, as DrawFrameOverContent cuts it: with the ground the first pass kept when this
+    layer started from the canvas (then the canvas still holds the square fill and this is
+    the one cut); else the first pass cut the ground already, and a transparent ground here
+    cuts away only what the later layers added. }
+  LvFrameCorners(AFrame, corners, behind);
+  if AGround <> nil then
+    P.LayCornerGround(AClient, corners, AGround, behind)
+  else
+  begin
+    cut := P.KeepCornerGround(AClient, corners);
+    try
+      if cut <> nil then
+      begin
+        cut.Fill(BGRAPixelTransparent);
+        P.LayCornerGround(AClient, corners, cut, behind);
+      end;
+    finally
+      cut.Free;
+    end;
+  end;
+  TyDrawFrameChrome(Self, P, AClient, AFrame);
+end;
+
+procedure TTyCustomListView.DispatchCustomDraw(ACanvas: TCanvas; const ARect: TRect;
+  APPI: Integer; const M: TTyListMetrics; const AFrame: TTyStyleSet; AGround: TBGRABitmap);
+var
+  freeR, r, clientBox: TRect;
+  savedFont: TFont;
+  savedBrush: TBrush;
+  savedPen: TPen;
+  defaultAll, dd, itemPre, itemPost, subPre, subPost, any, late, shows: Boolean;
+  i, c, nCols: Integer;
+  P: TTyPainter;
+  st, stItem: TTyStyleSet;
+  bg, bgItem: TTyColor;
+  colTw: TTyListDrawTweak;
+  back: TBGRABitmap;
+
+  function ToCanvas(const R: TRect): TRect;
+  begin
+    Result := R;
+    Types.OffsetRect(Result, ARect.Left, ARect.Top);
+  end;
+
+  { Bracket one handler call: clipped to the free area and to ACell (client coords). }
+  procedure BeginCall(const ACell: TRect);
+  var cr: TRect;
+  begin
+    ACanvas.SaveHandleState;
+    cr := ToCanvas(freeR);
+    IntersectClipRect(ACanvas.Handle, cr.Left, cr.Top, cr.Right, cr.Bottom);
+    cr := ToCanvas(ACell);
+    IntersectClipRect(ACanvas.Handle, cr.Left, cr.Top, cr.Right, cr.Bottom);
+  end;
+
+begin
+  { The item region -- exactly the clip the one-pass paint gives its items. Nothing is held
+    back from the frame's edge: the frame (border, focus ring, the corners' arc) is drawn
+    LAST, over the items and whatever the handlers drew, as the one-pass paint draws it
+    over its items. So a handler that changes nothing leaves the picture as it was. }
+  clientBox := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+  shows := IntersectRect(freeR, clientBox, Rect(0, M.HeaderH, M.ViewportW, M.ViewportH));
+  { Whether anything paints after the second layer; else that layer finishes the frame. }
+  late := OwnerDrawsRows or IsCustomDrawn(dtItem, cdPostPaint)
+    or ((FViewStyle = lvsReport) and IsCustomDrawn(dtSubItem, cdPostPaint))
+    or IsCustomDrawn(dtControl, cdPostPaint);
+  FPaintOrigin := ARect.TopLeft;
+  FPaintSize := Point(clientBox.Right, clientBox.Bottom);
+  FPaintPPI := APPI;
+  savedFont := TFont.Create;
+  savedBrush := TBrush.Create;
+  savedPen := TPen.Create;
+  try
+    savedFont.Assign(ACanvas.Font);
+    savedBrush.Assign(ACanvas.Brush);
+    savedPen.Assign(ACanvas.Pen);
+
+    { 1. the item area, before any item }
+    defaultAll := True;
+    if shows and IsCustomDrawn(dtControl, cdPrePaint) then
+    begin
+      BeginCall(freeR);
+      try
+        SeedCanvas(ACanvas, AFrame, AFrame.Background.Color);
+        defaultAll := CustomDraw(ACanvas, ToCanvas(freeR), cdPrePaint);
+      finally
+        ACanvas.RestoreHandleState;
+      end;
+    end;
+
+    if defaultAll and shows then
+    begin
+      { 2. the pre-paint handlers, item by item, read back into tweaks }
+      itemPre := IsCustomDrawn(dtItem, cdPrePaint);
+      subPre := (FViewStyle = lvsReport) and IsCustomDrawn(dtSubItem, cdPrePaint);
+      nCols := FHeader.Columns.Count;
+      for i := 0 to FPostCount - 1 do
+      begin
+        if FPost[i].Owner then Continue;
+        st := PartStyle('TyListViewItem', '', FPost[i].States);
+        bg := ItemGroundColor(st, FPost[i].States);
+        if itemPre then
+        begin
+          BeginCall(FPost[i].Cell);
+          try
+            SeedCanvas(ACanvas, st, bg);
+            dd := CustomDrawItem(ACanvas, FPost[i].Item, ToCanvas(FPost[i].Cell),
+              FPost[i].OdState, cdPrePaint);
+            if dd then ReadTweak(ACanvas, st, bg, FPost[i].Tweak)
+            else FPost[i].Tweak.Skip := True;
+          finally
+            ACanvas.RestoreHandleState;
+          end;
+        end;
+        if FPost[i].Tweak.Skip or (FViewStyle <> lvsReport) then Continue;
+        { Every column starts from the item's own font and ink (VCL: an item's Font.Color
+          colours its sub items too). The item's fill is RenderPostItem's: whole, or column
+          by column when a sub item's handler painted that column itself. }
+        colTw := FPost[i].Tweak;
+        colTw.BgSet := False;
+        any := colTw.InkSet or colTw.FontSet;
+        if any or subPre then
+        begin
+          SetLength(FPost[i].Cols, nCols);
+          for c := 0 to nCols - 1 do FPost[i].Cols[c] := colTw;
+        end;
+        if not subPre then Continue;
+        stItem := st;
+        ApplyTweak(stItem, FPost[i].Tweak);
+        if FPost[i].Tweak.BgSet then bgItem := FPost[i].Tweak.Bg else bgItem := bg;
+        { Column 0 is the item's, as in VCL; the sub items are the columns after it. }
+        for c := 1 to nCols - 1 do
+        begin
+          r := ColumnCellRect(c, FPost[i].Cell);
+          if (r.Right <= r.Left) or (r.Bottom <= r.Top) then Continue;
+          BeginCall(r);
+          try
+            SeedCanvas(ACanvas, stItem, bgItem);
+            dd := CustomDrawSubItem(ACanvas, FPost[i].Item, c, ToCanvas(r),
+              FPost[i].OdState, cdPrePaint);
+            if dd then ReadTweak(ACanvas, stItem, bgItem, FPost[i].Cols[c])
+            else FPost[i].Cols[c].Skip := True;
+          finally
+            ACanvas.RestoreHandleState;
+          end;
+        end;
+      end;
+
+      { 3. one layer for everything the handlers left to the control. It starts from what
+        the canvas shows where the canvas can give it back (LvBeginLayer), so the items'
+        text is drawn on its real ground, as in the one-pass paint. }
+      P := TTyPainter.Create;
+      back := nil;
+      try
+        back := LvBeginLayer(P, ACanvas, ARect, APPI, RtlLayout);
+        P.Bitmap.ClipRect := P.Dev(freeR);
+        for i := 0 to FPostCount - 1 do
+          RenderPostItem(P, FPost[i]);
+        if (FViewStyle = lvsReport) and FGridLines and not UseGroupedLayout then
+          RenderGridLines(P, M, AFrame);
+        if not late then
+        begin
+          RenderFrameLast(P, clientBox, AFrame, AGround);
+          FreeAndNil(AGround);
+        end;
+        P.EndPaint;
+      finally
+        P.Free;
+        back.Free;
+      end;
+
+      { 4. owner draw, then the post-paint handlers }
+      itemPost := IsCustomDrawn(dtItem, cdPostPaint);
+      subPost := (FViewStyle = lvsReport) and IsCustomDrawn(dtSubItem, cdPostPaint);
+      for i := 0 to FPostCount - 1 do
+      begin
+        if FPost[i].Owner then
+        begin
+          BeginCall(FPost[i].Cell);
+          try
+            SeedCanvas(ACanvas, PartStyle('TyListViewItem', '', FPost[i].States),
+              ItemGroundColor(PartStyle('TyListViewItem', '', FPost[i].States), FPost[i].States));
+            DrawItem(ACanvas, FPost[i].Item, ToCanvas(FPost[i].Cell),
+              FPost[i].OdState + [odBackgroundPainted]);
+          finally
+            ACanvas.RestoreHandleState;
+          end;
+          Continue;
+        end;
+        { VCL asks for an item's post-paint only when its pre-paint let the control paint }
+        if FPost[i].Tweak.Skip then Continue;
+        if itemPost then
+        begin
+          BeginCall(FPost[i].Cell);
+          try
+            st := PartStyle('TyListViewItem', '', FPost[i].States);
+            SeedCanvas(ACanvas, st, ItemGroundColor(st, FPost[i].States));
+            CustomDrawItem(ACanvas, FPost[i].Item, ToCanvas(FPost[i].Cell),
+              FPost[i].OdState, cdPostPaint);
+          finally
+            ACanvas.RestoreHandleState;
+          end;
+        end;
+        if subPost then
+          for c := 1 to nCols - 1 do
+          begin
+            if (c < Length(FPost[i].Cols)) and FPost[i].Cols[c].Skip then Continue;
+            r := ColumnCellRect(c, FPost[i].Cell);
+            if (r.Right <= r.Left) or (r.Bottom <= r.Top) then Continue;
+            BeginCall(r);
+            try
+              st := PartStyle('TyListViewItem', '', FPost[i].States);
+              SeedCanvas(ACanvas, st, ItemGroundColor(st, FPost[i].States));
+              CustomDrawSubItem(ACanvas, FPost[i].Item, c, ToCanvas(r),
+                FPost[i].OdState, cdPostPaint);
+            finally
+              ACanvas.RestoreHandleState;
+            end;
+          end;
+      end;
+
+      { 5. the item area, after every item }
+      if IsCustomDrawn(dtControl, cdPostPaint) then
+      begin
+        BeginCall(freeR);
+        try
+          SeedCanvas(ACanvas, AFrame, AFrame.Background.Color);
+          CustomDraw(ACanvas, ToCanvas(freeR), cdPostPaint);
+        finally
+          ACanvas.RestoreHandleState;
+        end;
+      end;
+    end;
+
+    { The frame, over whatever the handlers drew -- unless the second layer drew it, being
+      the last thing to paint. }
+    if late or not (defaultAll and shows) then
+    begin
+      P := TTyPainter.Create;
+      back := nil;
+      try
+        back := LvBeginLayer(P, ACanvas, ARect, APPI, RtlLayout);
+        RenderFrameLast(P, clientBox, AFrame, AGround);
+        P.EndPaint;
+      finally
+        P.Free;
+        back.Free;
+      end;
+    end;
+  finally
+    AGround.Free;
+    ACanvas.Font.Assign(savedFont);
+    ACanvas.Brush.Assign(savedBrush);
+    ACanvas.Pen.Assign(savedPen);
+    savedFont.Free;
+    savedBrush.Free;
+    savedPen.Free;
+    for i := 0 to FPostCount - 1 do FPost[i].Cols := nil;
+    FPostCount := 0;
+    FPaintOrigin := Point(0, 0);
+    FPaintSize := Point(0, 0);
+    FPaintPPI := 0;
+  end;
+end;
+
+procedure TTyCustomListView.DefaultDrawItem(ACanvas: TCanvas; AIndex: Integer; ARect: TRect;
+  AState: TOwnerDrawState);
+var
+  P: TTyPainter;
+  states: TTyStateSet;
+  st: TTyStyleSet;
+  bandR, cell, client: TRect;
+  vw, ppi: Integer;
+  back, cut: TBGRABitmap;
+  corners: TTyCorners;
+  behind: Boolean;
+begin
+  if (ACanvas = nil) or (AIndex < 0) or (AIndex >= GetItemCount) then Exit;
+  if (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  states := StatesOfOwnerDraw(AIndex, AState);
+  st := PartStyle('TyListViewItem', '', states);
+  if odBackgroundPainted in AState then Exclude(st.Present, tpBackground);
+  ppi := FPaintPPI;
+  if ppi <= 0 then ppi := Font.PixelsPerInch;
+  { The layer spans the whole width of the item area across ARect's rows: the report view
+    places its columns by the header (client x), so the layer's x must BE client x; only
+    the rows move. ARect is in canvas coordinates -- FPaintOrigin is where the paint in
+    progress put the client's (0,0). }
+  vw := CurrentMetrics.ViewportW;
+  if vw <= 0 then Exit;
+  bandR := Rect(FPaintOrigin.X, ARect.Top, FPaintOrigin.X + vw, ARect.Bottom);
+  cell := Rect(ARect.Left - FPaintOrigin.X, 0, ARect.Right - FPaintOrigin.X, ARect.Bottom - ARect.Top);
+  P := TTyPainter.Create;
+  back := nil;
+  try
+    { On what the canvas shows, where it can be read back: the text then lands on its real
+      ground, as in the one-pass paint (see LvCanReadBack); the frame's last layer cuts the
+      corners after it. On an empty layer this item is cut by the arc here: the canvas's
+      corners are cut already, and only what this layer adds must not poke out of them. }
+    back := LvBeginLayer(P, ACanvas, bandR, ppi, RtlLayout);
+    P.Bitmap.ClipRect := P.Dev(Rect(Max(cell.Left, 0), 0, Min(cell.Right, vw), cell.Bottom));
+    RenderItem(P, AIndex, cell, st, states);
+    if back = nil then
+    begin
+      { the client rect in this band's coordinates: its corners where the frame's are }
+      if FPaintSize.X > 0 then
+        client := Rect(0, FPaintOrigin.Y - ARect.Top, FPaintSize.X,
+          FPaintOrigin.Y - ARect.Top + FPaintSize.Y)
+      else
+        client := Rect(0, -ARect.Top, ClientWidth, ClientHeight - ARect.Top);
+      LvFrameCorners(CurrentStyle, corners, behind);
+      P.Bitmap.ClipRect := P.Dev(Rect(0, 0, vw, cell.Bottom));
+      cut := P.KeepCornerGround(client, corners);
+      try
+        if cut <> nil then
+        begin
+          cut.Fill(BGRAPixelTransparent);
+          P.LayCornerGround(client, corners, cut, behind);
+        end;
+      finally
+        cut.Free;
+      end;
+    end;
+    P.EndPaint;
+  finally
+    P.Free;
+    back.Free;
   end;
 end;
 
@@ -3989,12 +5705,19 @@ var
   cnt, first, last, pos, item, w, h: Integer;
   cell, clientBox, saved: TRect;
   states: TTyStateSet;
+  collect, readBack, behind: Boolean;
+  corners: TTyCorners;
 begin
   if FRefreshing then Exit;
   { During a batch SyncArrays refreshes the group map before sizing the bars. }
   if not BatchActive and (FGroups.UpdateCount = 0) then UpdateScrollBars;
   SyncArrays;
 
+  { #412: custom / owner draw -- the items are collected here and painted by
+    DispatchCustomDraw once the layer is on the canvas. }
+  collect := CustomDrawActive;
+  FPostCount := 0;
+  FCollecting := collect;
   P := TTyPainter.Create;
   try
     { The painter's alignment lever: it resolves every alignment passed below from a
@@ -4025,11 +5748,17 @@ begin
           if item < 0 then Continue;
           cell := TyListItemRect(pos, cnt, m, FOffsetX, FOffsetY);
           states := StatesFor(item);
-          rowStyle := PartStyle('TyListViewItem', '', states);
-          RenderItem(P, item, cell, rowStyle, states);
+          if collect then
+            CollectPost(item, cell, states)
+          else
+          begin
+            rowStyle := PartStyle('TyListViewItem', '', states);
+            RenderItem(P, item, cell, rowStyle, states);
+          end;
         end;
 
-      if (FViewStyle = lvsReport) and FGridLines then
+      { With custom draw the rules go on the second layer, over the items' fills. }
+      if (FViewStyle = lvsReport) and FGridLines and not collect then
         RenderGridLines(P, m, S);
     end;
 
@@ -4038,16 +5767,35 @@ begin
     if (FViewStyle = lvsReport) and (m.HeaderH > 0) then
       RenderHeader(P, m, S);
 
-    if FMarquee then
+    if FMarquee and not collect then
       RenderMarquee(P, S);
 
-    { The header band runs to the control's edges, so the frame goes back over it. }
-    DrawFrameOverContent(P, clientBox, S, ground);
+    { The header band runs to the control's edges, so the frame goes back over it. With
+      custom draw the items come later (DispatchCustomDraw), and the frame has to go over
+      THEM, as it goes over them here: so this pass leaves out the border and the focus
+      ring, and leaves the arc of the corners to the last layer too when that layer starts
+      from the canvas (then it can cut the corners exactly once, after everything, as here);
+      otherwise it cuts them now and the later layers cut only what they add. }
+    if not collect then
+      DrawFrameOverContent(P, clientBox, S, ground)
+    else
+    begin
+      readBack := LvCanReadBack(ACanvas);
+      if not readBack then
+      begin
+        LvFrameCorners(S, corners, behind);
+        P.LayCornerGround(clientBox, corners, ground, behind);
+        FreeAndNil(ground);
+      end;
+    end;
 
     P.EndPaint;
   finally
     P.Free;
+    FCollecting := False;
   end;
+  if collect then
+    DispatchCustomDraw(ACanvas, ARect, APPI, m, S, ground);   { frees ground }
 end;
 
 procedure TTyCustomListView.Paint;
@@ -4273,6 +6021,15 @@ begin
       if TabStop and CanFocus then SetFocus;
     except
     end;
+    { #414: a right press on a column header is OnColumnRightClick's, when the button comes
+      up on the same section (MouseUp), as a header's NM_RCLICK. }
+    FHeaderRPressed := -1;
+    if (FViewStyle = lvsReport) and (CurrentMetrics.HeaderH > 0) and (Y >= 0)
+       and (Y < CurrentMetrics.HeaderH) then
+    begin
+      FHeaderRPressed := FHeader.Columns.ColumnFromPosition(X, ColumnAxis);
+      Exit;
+    end;
     item := GetItemAt(X, Y);
     if (item >= 0) and not IsSelectedItem(item) and not (lisDisabled in GetItemState(item))
       and not ((FViewStyle = lvsReport) and (CurrentMetrics.HeaderH > 0) and (Y < CurrentMetrics.HeaderH)) then
@@ -4448,6 +6205,9 @@ begin
   if (AColumn = FHeader.MainColumn) and (FSmallImages <> nil) then
     iconDev := ScaleI(StyleMetric('--listview-small-icon-size', TyLvSmallIcon))
       + ScaleI(StyleMetric('--listview-icon-gap', TyLvIconGap));
+  { #413: the state image's slot is every item's while the list has state images }
+  if (AColumn = FHeader.MainColumn) and (FStateImages <> nil) then
+    Inc(iconDev, StateIconPx + ScaleI(StyleMetric('--listview-icon-gap', TyLvIconGap)));
 
   bmp := TBGRABitmap.Create(1, 1);
   try
@@ -4462,6 +6222,7 @@ begin
       item := DisplayToItem(i);          { display pos -> item index }
       if item < 0 then Continue;
       w := MeasureTextW(bmp, GetItemText(item, AColumn), rowS) + iconDev;
+      if AColumn = FHeader.MainColumn then Inc(w, IndentPx(item));   { #414 }
       if w > bestDev then bestDev := w;
     end;
   finally
@@ -4574,6 +6335,20 @@ begin
       Invalidate;
     end;
   end;
+  {$IF LCL_FULLVERSION < 4000000}
+  { #414: each item has its own hint (CMHintShow), and LCL 4 asks again by itself when the
+    pointer leaves the cell the last answer named. Before 4.0 it asks again only on reaching
+    another CONTROL: start the hint over when the pointer reaches another item. }
+  if ShowHint and (Application <> nil) and HasItemHints then
+  begin
+    newHot := GetItemAt(X, Y);
+    if newHot <> FHintItem then
+    begin
+      FHintItem := newHot;
+      Application.ActivateHint(Mouse.CursorPos);
+    end;
+  end;
+  {$ENDIF}
 end;
 
 procedure TTyCustomListView.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -4586,6 +6361,16 @@ begin
     From a window message WMLButtonUp has done it already; this is a MouseUp called directly. }
   if Button = mbLeft then PressReleased(X, Y);
   inherited MouseUp(Button, Shift, X, Y);
+  { #414: a right click on a column header -- pressed and released on the same section. }
+  if Button = mbRight then
+  begin
+    upCol := FHeaderRPressed;
+    FHeaderRPressed := -1;
+    if (upCol >= 0) and (FViewStyle = lvsReport) and (Y >= 0) and (Y < CurrentMetrics.HeaderH)
+       and (FHeader.Columns.ColumnFromPosition(X, ColumnAxis) = upCol)
+       and Assigned(FOnColumnRightClick) then
+      FOnColumnRightClick(Self, upCol, Point(X, Y));
+  end;
   if (Button = mbLeft) and (FHeaderPressed >= 0) then
   begin
     col := FHeader.Columns.Items[FHeaderPressed] as TTyColumn;
@@ -4688,7 +6473,7 @@ begin
   { DblClick carries no coordinates, so lean on what the press landed on. Without this a
     double-click in the header band -- including the auto-fit gesture -- activates whatever
     item happens to be focused. }
-  if not (FPressHit in [lhpIcon, lhpLabel]) then Exit;
+  if not (FPressHit in [lhpIcon, lhpLabel, lhpStateIcon]) then Exit;
   if FItemIndex >= 0 then DoItemActivate(FItemIndex);
 end;
 

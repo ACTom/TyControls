@@ -13,6 +13,18 @@ msgstr ""
 msgid "More…"
 msgstr ""
 
+#: tycontrols.strconsts.rscolorgridbackgroundmark
+msgid "BG"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorgridbothmark
+msgid "FB"
+msgstr ""
+
+#: tycontrols.strconsts.rscolorgridforegroundmark
+msgid "FG"
+msgstr ""
+
 #: tycontrols.strconsts.rscolorpaletteautomatic
 msgid "Automatic"
 msgstr ""
@@ -375,14 +387,30 @@ msgctxt "tycontrols.strconsts.rsdlglgeadditem"
 msgid "Add Item"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlglgeaddseparator
+msgid "Add Separator"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlglgedelete
 msgctxt "tycontrols.strconsts.rsdlglgedelete"
 msgid "Delete"
 msgstr ""
 
+#: tycontrols.strconsts.rsdlglgedisabled
+msgid "(disabled)"
+msgstr ""
+
 #: tycontrols.strconsts.rsdlglgedown
 msgctxt "tycontrols.strconsts.rsdlglgedown"
 msgid "Move Down"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlglgehidden
+msgid "(hidden)"
+msgstr ""
+
+#: tycontrols.strconsts.rsdlglgeseparator
+msgid "(separator)"
 msgstr ""
 
 #: tycontrols.strconsts.rsdlglgetitle
@@ -514,6 +542,30 @@ msgstr ""
 msgid ""
 "\"%s\" does not exist.\n"
 "Do you want to create it?"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencansi
+msgid "ANSI (system code page)"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencodinglbl
+msgid "Encoding:"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf16be
+msgid "UTF-16 BE"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf16le
+msgid "UTF-16 LE"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf8
+msgid "UTF-8"
+msgstr ""
+
+#: tycontrols.strconsts.rsfdencutf8bom
+msgid "UTF-8 with BOM"
 msgstr ""
 
 #: tycontrols.strconsts.rsfdfilenamelbl
@@ -680,6 +732,7 @@ msgid "OK"
 msgstr ""
 
 #: tycontrols.strconsts.rsgridfiltersearchhint
+msgctxt "tycontrols.strconsts.rsgridfiltersearchhint"
 msgid "Search"
 msgstr ""
 
@@ -795,6 +848,7 @@ msgid "unreadable @import '%s'"
 msgstr ""
 
 #: tycontrols.strconsts.rsmsgbtnabort
+msgctxt "tycontrols.strconsts.rsmsgbtnabort"
 msgid "Abort"
 msgstr ""
 
@@ -1875,6 +1929,24 @@ msgstr ""
 msgid "Type key chain too deep (more than %d keys) at \"%s\""
 msgstr ""
 
+#: tycontrols.strconsts.rstdbuttoncaption
+#, object-pascal-format
+msgid "Button%d"
+msgstr ""
+
+#: tycontrols.strconsts.rstdhidedetails
+msgid "Hide details"
+msgstr ""
+
+#: tycontrols.strconsts.rstdradiobuttoncaption
+#, object-pascal-format
+msgid "RadioButton%d"
+msgstr ""
+
+#: tycontrols.strconsts.rstdshowdetails
+msgid "Show details"
+msgstr ""
+
 #: tycontrols.strconsts.rsterminalmenuclear
 msgctxt "tycontrols.strconsts.rsterminalmenuclear"
 msgid "Clear"
@@ -1978,6 +2050,11 @@ msgstr ""
 msgid "More commands"
 msgstr ""
 
+#: tycontrols.strconsts.rstycalendarmarkannual
+#, object-pascal-format
+msgid "%s (annual)"
+msgstr ""
+
 #: tycontrols.strconsts.rstydatetimenameslang
 msgid "__locale__"
 msgstr ""
@@ -2010,6 +2087,10 @@ msgid ""
 "content area. Move it into the Surface content container so it stays visible."
 msgstr ""
 
+#: tycontrols.strconsts.rstyhotkeynone
+msgid "None"
+msgstr ""
+
 #: tycontrols.strconsts.rstyimagesneedimagelist
 #, object-pascal-format
 msgid ""
@@ -2018,6 +2099,57 @@ msgid ""
 "%s\n"
 "\n"
 "For each collection add a TTyVirtualImageList, set its Collection to that collection and AutoFill to True, and point the property at the list. Then save the form."
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnabort
+msgctxt "tycontrols.strconsts.rstykindbtnabort"
+msgid "Abort"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnall
+msgid "&All"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtncancel
+msgctxt "tycontrols.strconsts.rstykindbtncancel"
+msgid "Cancel"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnclose
+msgctxt "tycontrols.strconsts.rstykindbtnclose"
+msgid "&Close"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnhelp
+msgid "&Help"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnignore
+msgid "&Ignore"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnno
+msgid "&No"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnnotoall
+msgid "No to all"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnok
+msgid "&OK"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnretry
+msgid "&Retry"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnyes
+msgid "&Yes"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnyestoall
+msgid "Yes to &All"
 msgstr ""
 
 #: tycontrols.strconsts.rstylongday1
@@ -2169,6 +2301,16 @@ msgstr ""
 msgid "Edit %s"
 msgstr ""
 
+#: tycontrols.strconsts.rstysearchboxclear
+msgctxt "tycontrols.strconsts.rstysearchboxclear"
+msgid "Clear"
+msgstr ""
+
+#: tycontrols.strconsts.rstysearchboxhint
+msgctxt "tycontrols.strconsts.rstysearchboxhint"
+msgid "Search"
+msgstr ""
+
 #: tycontrols.strconsts.rstyshortday1
 msgid "Sun"
 msgstr ""
@@ -2290,6 +2432,22 @@ msgstr ""
 msgid "TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: \"Move controls out of the Surface\" on the form's context menu at design time, or scripts/remove-form-surface.py."
 msgstr ""
 
+#: tycontrols.strconsts.rstytaballtabshint
+msgid "All tabs"
+msgstr ""
+
+#: tycontrols.strconsts.rstytabnewtabhint
+msgid "New tab"
+msgstr ""
+
+#: tycontrols.strconsts.rstytoggleswitchoff
+msgid "Off"
+msgstr ""
+
+#: tycontrols.strconsts.rstytoggleswitchon
+msgid "On"
+msgstr ""
+
 #: tycontrols.strconsts.rstytoolwindowactionsextra
 msgid "Unused actions area"
 msgstr ""
@@ -2343,16 +2501,35 @@ msgctxt "tycontrols.strconsts.rstytoolwindowrestore"
 msgid "Restore"
 msgstr ""
 
+#: tycontrols.strconsts.rstytreeloadbadlevel
+#, object-pascal-format
+msgid "Line %d of the tree file is indented by %d tabs, but at most %d are allowed there."
+msgstr ""
+
 #: tycontrols.strconsts.rstyupdownalreadyassociated
 #, object-pascal-format
 msgid "\"%s\" is already associated with the up-down \"%s\"."
+msgstr ""
+
+#: tycontrols.strconsts.rstyvaluelistkeytitle
+msgid "Key"
+msgstr ""
+
+#: tycontrols.strconsts.rstyvaluelistvaluetitle
+msgid "Value"
 msgstr ""
 
 #: tycontrols.strconsts.rstyvirtualimagelistautofillnames
 msgid "Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names."
 msgstr ""
 
+#: tycontrols.strconsts.rstyvolumecaption
+#, object-pascal-format
+msgid "%0:s (%1:s)"
+msgstr ""
+
 #: tycontrols.strconsts.rstywindowmenuclose
+msgctxt "tycontrols.strconsts.rstywindowmenuclose"
 msgid "&Close"
 msgstr ""
 

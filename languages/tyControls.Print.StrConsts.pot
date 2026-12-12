@@ -1,0 +1,198 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8"
+
+#: tycontrols.print.strconsts.rsprncannotuse
+#, object-pascal-format
+msgid "The printer \"%s\" cannot be used. %s"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprncollate
+msgid "Collate"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprncopiessection
+msgid "Copies"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnfilename
+msgid "File name:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnfiletitle
+msgid "Print to File"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnlandscape
+msgid "Landscape"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmarginbottom
+msgid "Bottom:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmarginleft
+msgid "Left:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmarginright
+msgid "Right:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmarginsinsection
+msgid "Margins (inches)"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmarginsmmsection
+msgid "Margins (millimeters)"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnmargintop
+msgid "Top:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnname
+msgid "Name:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnnoprinter
+msgid "No printer is installed."
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnnumcopies
+msgid "Number of copies:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnorientationsection
+msgid "Orientation"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpagerangesection
+msgid "Page range"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpagesetuptitle
+msgid "Page Setup"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpagesizefmt
+#, object-pascal-format
+msgid "%s x %s %s"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpapersection
+msgid "Paper"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpapersize
+msgid "Size:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpapersource
+msgid "Source:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnportrait
+msgid "Portrait"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnpreviewsection
+msgid "Preview"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprintbutton
+msgctxt "tycontrols.print.strconsts.rsprnprintbutton"
+msgid "Print"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprinterbutton
+msgid "Printer..."
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprintersection
+msgid "Printer"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprintersetuptitle
+msgid "Printer Setup"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprinttitle
+msgctxt "tycontrols.print.strconsts.rsprnprinttitle"
+msgid "Print"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnprinttofile
+msgid "Print to file"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnproperties
+msgid "Properties..."
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangeall
+msgid "All"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangecurrent
+msgid "Current page"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangefrom
+msgid "from:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangepages
+msgid "Pages"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangeselection
+msgid "Selection"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnrangeto
+msgid "to:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstateprinting
+msgid "Printing"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstateready
+msgid "Ready"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstaterejecting
+msgid "Not accepting jobs"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstatestopped
+msgid "Stopped"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstateunknown
+msgid "Unknown"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnstatus
+msgid "Status:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprntype
+msgid "Type:"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprntypelocal
+msgid "Local printer"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprntypenetwork
+msgid "Network printer"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnunitin
+msgid "in"
+msgstr ""
+
+#: tycontrols.print.strconsts.rsprnunitmm
+msgid "mm"
+msgstr ""

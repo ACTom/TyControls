@@ -31,6 +31,8 @@ uses tyControls.SpinEdit;
 | `MaxValue` | `Integer` | `0` | 最大值。同 `MinValue`：重新过一遍 setter，动了就通知。**默认 `0`（= `MinValue`）即"不限制"**，与 LCL `spin.pp` 的 `DefMaxValue = 0` 一致——刚拖到窗体上的微调框接受任意整数。**破坏性变更**：早前默认 `100`，于是一个未配置的控件会把用户键入的 250 悄悄改成 100，没有任何提示。 |
 | `Value` | `Integer` | `0` | 当前值。**仅当 `MaxValue > MinValue`（区间非空）时才夹紧到 `[MinValue, MaxValue]`；`MaxValue <= MinValue` 表示"不限制"，任何值原样写入**（与 LCL `spinedit.inc` 的 `GetLimitedValue` 一致）。值真正变化时触发 `OnValueChange`；显示文字随之改写，因此也触发 `OnChange`。 |
 | `Increment` | `Integer` | `1` | 每步步进量。赋值小于 1 时被强制置为 1。 |
+| `LargeStep` | `Integer` | `0` | Page Up / Page Down 每次加减多少，0 表示不响应 |
+| `Wrap` | `Boolean` | `False` | 到头后绕回：在 `MaxValue` 再往上回到 `MinValue`，在 `MinValue` 再往下回到 `MaxValue`。一步会越过端点时先停在端点，下一步才绕回。要有范围(`MaxValue > MinValue`)才起作用 |
 | `ReadOnly` | `Boolean` | `False` | **（API parity 新增）** 为 `True` 时拦截内联文本编辑**与** ± 步进（箭头按钮 / 方向键 / 滚轮）；程序化 `Value :=` 不受限。 |
 | `EditorEnabled` | `Boolean` | `True` | **（API parity 新增）** 为 `False` 时**只锁键盘**：不能键入 / 退格 / 删除，但箭头按钮、方向键、滚轮照常步进——即"只能用箭头选，不许手打"，把值限制在合法刻度（5 的倍数、偶数……）上的标准做法。与 `ReadOnly` 正交（LCL `spin.pp:79`）：`ReadOnly` 锁死整个值，这个只锁输入。 |
 | `ValueEmpty` | `Boolean` | `False` | **（API parity 新增）** 让字段显示**空白**而不是数字——"尚未填写 / 多选混合"这种 `0` 无法诚实表达的状态（LCL `spin.pp:84`）。与 LCL 一样是**程序设置、真实输入清除**的状态：键入数字、删除字符或写入 `Value` 都会让它回到 `False`。 |

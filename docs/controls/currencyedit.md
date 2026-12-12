@@ -27,6 +27,7 @@ uses tyControls.CurrencyEdit;
 |------|------|--------|------|
 | `CurrencySymbol` | `string` | `'$'` | 货币符号(支持多字节如 `¥` / `€`)。 |
 | `SymbolBefore` | `Boolean` | `True` | 符号在数字前(`$1,234.50`)还是后(`1,234.50$`)。 |
+| `AcceptExpressions` / `SmallStep` / `LargeStep` / `Wrap` / `DisplayFormat` / `EmptyAllowed` / `OnInvalidExpression` | | | 和 [TTyNumericEdit](numericedit.md) 的同名属性一样。设置了 `DisplayFormat` 时，失焦显示完全按它来，不再自动加货币符号，需要符号就写进格式里，比如 `"¥"#,##0.00` |
 
 另继承 [TTyCustomNumericEdit](numericedit.md) 的 `Value` / `Decimals`(默认 2)/ `UseThousands` / `MinValue` / `MaxValue`,以及 `TTyCustomEdit` 的全部已发布属性。
 

@@ -131,6 +131,7 @@ TyCaptionButton        { render-style: bevel3d; background: var(--face); color: 
 TyCaptionButton:active { render-style: inset3d; background: var(--face); color: var(--ink); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--ink); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Buttons: raised bevel at rest, sunken (pressed) on :active — the classic push-button feel.
    'render-style: bevel3d' alone gives the outset bevel, square corners and edge colours

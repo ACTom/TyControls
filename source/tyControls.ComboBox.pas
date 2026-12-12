@@ -10,6 +10,12 @@ function TyFilterItemsByPrefix(AItems: TStrings; const APrefix: string): TString
 { Position of AText in AItems, or -1. The case-sensitivity switch is AddHistoryItem's
   (LCL passes it per call), so it lives with the list search rather than in the caller. }
 function TyComboIndexOfText(AItems: TStrings; const AText: string; ACaseSensitive: Boolean): Integer;
+{ #438: the row an inline completion of APrefix takes -- the first one (from the top when
+  AAscending, from the bottom otherwise) whose text starts with APrefix, compared as UTF-8 and
+  without case unless ACaseSensitive; -1 for none, or for an empty prefix. LCL's
+  GetCompleteText (lclproc.pas) asks the same question of the same list. }
+function TyComboCompleteIndex(AItems: TStrings; const APrefix: string;
+  ACaseSensitive, AAscending: Boolean): Integer;
 
 const
   { The classic field height, in logical px -- ONE constant because two places must agree on
@@ -84,8 +90,7 @@ type
     So the canvas is a parameter, which is what the two owner-draw controls already in this
     library do (TTyTreeView.OnDrawNode, and LCL's OWN menu owner-draw, TMenuDrawItemEvent).
     Sender is the combo either way, so Items[Index] reads the same as it would in LCL. }
-  TTyDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas; Index: Integer;
-    ARect: TRect; AState: TOwnerDrawState) of object;
+  TTyDrawItemEvent = tyControls.ListBox.TTyDrawItemEvent;
 
   { How tall ONE drop-down row should be, in LOGICAL px. LCL's TMeasureItemEvent
     (stdctrls.pp:284) with the same shape: AHeight arrives SEEDED with what the row would
@@ -98,8 +103,7 @@ type
     data. A handler that must measure TEXT can reach the combo's Canvas through Sender.
     Index is an index into ITEMS, mapped back for you when the popup is showing the
     autocomplete's filtered subset -- the same guarantee OnDrawItem gives. }
-  TTyMeasureItemEvent = procedure(Sender: TObject; Index: Integer;
-    var AHeight: Integer) of object;
+  TTyMeasureItemEvent = tyControls.ListBox.TTyMeasureItemEvent;
 
   { One collected owner-draw row: the rect the list actually painted it in, the index into
     the COMBO's Items (not the popup list's -- they differ under the autocomplete filter),
@@ -143,6 +147,15 @@ type
     FShowingPopup: Boolean;       // guard: True during the autocomplete first-open focus dance
     FOpen: Boolean;               // a drop-down was opened and not yet closed (#161; headless too)
     FTabStopWanted: Boolean;      // TabStop as the form set it; see SetTabStopWanted (#161)
+    { #438: typing in the field. FAutoFilter: the list drops down filtered to what was typed
+      (the behaviour every editable combo has had). FAutoCompleteText: LCL's set, whose
+      cbactEnabled is AutoComplete. FCompleteArmed: a typed character is on its way into the
+      field -- set as the field hears the character, taken by the change it makes (and dropped
+      by the next key going down or up), so that change and no other is the one completed. }
+    FAutoFilter: Boolean;
+    FAutoCompleteText: TComboBoxAutoCompleteText;
+    FCompleteArmed: Boolean;
+    FAutoDropDown: Boolean;   // #491: typing opens the list; see AutoDropDown
     FOnChange: TNotifyEvent;
     { True while Loaded applies a waiting ItemIndex: reading a form is nobody's edit, so
       neither Change nor OnChange hears of it. }
@@ -182,6 +195,30 @@ type
     procedure SetItemWidth(const AValue: Integer);
     procedure SetTextHint(const AValue: TCaption);
     procedure SetReadOnly(const AValue: Boolean);
+    function  GetAutoComplete: Boolean;
+    procedure SetAutoComplete(AValue: Boolean);
+    procedure SetAutoFilter(AValue: Boolean);
+    { #438: the inline completion of the change a typed character just made. The field holds
+      the typed text with the caret after it; when an item starts with the text up to the caret
+      (and, with cbactEndOfLineComplete, the caret is at the end), the field becomes that item
+      with the part nobody typed selected, so the next character types over it and Backspace or
+      Delete takes it away. True when an item was taken (FItemIndex is then that item's);
+      ATyped is then the text up to the caret -- what the filtered list is filtered by. }
+    function CompleteTypedText(out ATyped: string): Boolean;
+    { #491: does AKey open the list under AutoDropDown? LCL's keys (customcombobox.inc
+      KeyDown): Space, Page Up / Down, Up / Down, the digits and letters, the number pad --
+      with no Alt (Alt+Down is the list's own key), and here with no Ctrl or Cmd either: a
+      shortcut (Ctrl+C, Ctrl+A) types nothing and opens nothing. }
+    function AutoDropDownKey(AKey: Word; AShift: TShiftState): Boolean;
+    { Light row ARow of the open list (-1: none) without picking it: the list's OnChange is
+      detached, as every highlight here is. }
+    procedure HighlightPopupRow(ARow: Integer);
+    { #491: the row the field's text points at in the whole list -- the first item that
+      starts with it, searched as AutoCompleteText says; -1 for an empty field or no match. }
+    function TypedRow: Integer;
+    { #491, the styles with an edit box: open the WHOLE list the way typing opens the filtered
+      one -- without taking the focus from the field, so typing goes on -- with ARow lit. }
+    procedure DropDownTyping(ARow: Integer);
     function  GetDroppedDown: Boolean;
     procedure SetDroppedDown(const AValue: Boolean);
     { The edit portion's selection API. All four route to the embedded TTyEdit and are
@@ -295,7 +332,7 @@ type
       the autocomplete's filtered one differ in exactly one number -- how many rows there
       are -- and because with per-row heights the answer is a SUM, not a multiplication, so
       having two copies of it would mean two places to get the measure calls right. }
-    function PopupHeightFor(ACount, APPI: Integer): Integer;
+    function PopupHeightFor(ACount, APPI: Integer): Integer; virtual;
     { The dropdown's width: the field, widened to ItemWidth when that is larger. Same
       separation as ComputePopupHeight — one formula, exercised headless. }
     function ComputePopupWidth(APPI: Integer): Integer;
@@ -306,6 +343,10 @@ type
       belongs to the application. }
     procedure Change; virtual;
     procedure DoSelect; virtual;
+    { #438: an inline completion took a different row while the user typed -- LCL's
+      DoAutoCompleteSelect. Here DoSelect, as for a pick: OnSelect fires. TTyMRUComboBox
+      overrides it: a row the typing passes through is no entry for its history. }
+    procedure DoAutoCompleteSelect; virtual;
     { #161: what Text holds for row AIndex (in range), and the row a Text names, -1 for none --
       case-insensitively, as LCL's matches. The row's string and a search of it here;
       TTyAdvancedComboBox answers with the title of its two-line rows, TTyOfficeComboBox
@@ -355,6 +396,13 @@ type
     { Places the edit box over the field's text zone; a subclass calls it when its lead inset
       changes. }
     procedure LayoutEditor;
+    { #438: an input method still has a composition open in the field. Nothing is completed
+      while one is: the text the field holds then is not what the user means yet. Win32 asks
+      the input context (a Korean IME delivers one syllable while it composes the next); on the
+      other widgetsets a composition never reaches the field as typed characters -- Cocoa holds
+      the field's change until the session ends, Qt and GTK hand the commit over whole -- so
+      the answer there is False. Virtual so a test can stand in for an input method. }
+    function EditorComposing: Boolean; virtual;
     { #161: room the field keeps before the edit box, in physical px for a field AFieldHeight
       tall at APPI -- TTyComboBoxEx's row image, which the edit box used to cover. 0 here. }
     function EditorLeadInset(AFieldHeight, APPI: Integer): Integer; virtual;
@@ -535,6 +583,46 @@ type
     { MINIMUM dropdown width in logical px. 0 (default) = exactly the field width. Lets a
       list of long paths open wider than the closed combo. }
     property ItemWidth: Integer read FItemWidth write SetItemWidth default 0;
+    { #438, in the styles with an edit box. True (default, as before): while the user types,
+      the list drops down showing only the items that start with the typed text, and closes
+      when none does. False: typing changes the text and nothing else -- the list opens from
+      the arrow, F4 or Alt+Down, whole (and, with AutoDropDown, from the typing itself). }
+    property AutoFilter: Boolean read FAutoFilter write SetAutoFilter default True;
+    { #438, LCL's inline completion, in the styles with an edit box. Typing completes the text
+      with the first item that starts with it and selects the completed part: the next
+      character types over it, Backspace or Delete takes it away (and nothing is completed
+      again until the next character), End or a click keeps it. The item becomes ItemIndex
+      and OnSelect fires when that changes the selection. A paste is not completed, and neither
+      is the text an input method is still composing; what it commits is typed text and is
+      completed (on Win32 as typed characters, elsewhere through TTyComboFieldEdit -- on GTK2
+      every character comes that way).
+
+      AutoComplete is cbactEnabled in AutoCompleteText, the set that is written to the form
+      file (AutoComplete itself is not, so the two cannot disagree in one). The other flags,
+      as LCL's: cbactEndOfLineComplete -- only while the caret is at the end of the text;
+      cbactRetainPrefixCase -- with cbactEndOfLineComplete, the typed part keeps its case
+      instead of taking the item's; cbactSearchCaseSensitive -- 'ap' does not take 'Apple';
+      cbactSearchAscending -- the first matching item from the top, else from the bottom.
+      Default [cbactEndOfLineComplete, cbactSearchAscending], completion off. }
+    property AutoComplete: Boolean read GetAutoComplete write SetAutoComplete stored False;
+    property AutoCompleteText: TComboBoxAutoCompleteText read FAutoCompleteText
+      write FAutoCompleteText default DefaultComboBoxAutoCompleteText;
+    { #491, LCL's (and VCL's) AutoDropDown: the list drops down as soon as the user starts
+      typing. Default False.
+
+      Pick-only styles: a letter, digit, Space, Up / Down or Page Up / Down on the closed field
+      opens the list; the letter's type-ahead then lights its row in the open list instead of
+      picking it, and the other keys only open it (as Up / Down move the highlight once the
+      list is open, the key that opened it does not move it as well).
+
+      Styles with an edit box: Up / Down / Page Up / Down open the list instead of stepping
+      through the items, and so does a typed character -- without taking the focus from the
+      field, so the typing goes on. What the list shows is AutoFilter's: on (the default),
+      the items that start with the typed text, as typing always opened; off, the whole list,
+      the row the text points at lit (the completed one with AutoComplete) -- lit, not picked:
+      Enter or Tab picks it. Backspace and Delete leave the list open and move the light.
+      csSimple has no list to drop. }
+    property AutoDropDown: Boolean read FAutoDropDown write FAutoDropDown default False;
     { The application paints a drop-down row -- and, in csOwnerDrawFixed, the closed field.
       LCL's OnDrawItem (stdctrls.pp:399) plus the canvas its signature leaves implicit; see
       TTyDrawItemEvent for why that one parameter had to be added. Runs only when Style is
@@ -627,6 +715,10 @@ type
     property ItemWidth;
     property TextHint;
     property ReadOnly;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
     property OnDrawItem;
     property OnMeasureItem;
     property OnChange;
@@ -676,10 +768,39 @@ function  TyComboMeasureRowHeight(AList: TTyCustomListBox; ARow, ADefault: Integ
 
 implementation
 uses
-  Math, tyControls.QtWS, tyControls.PlatformWS;
+  Math, LazUTF8, tyControls.QtWS, tyControls.PlatformWS;
+
+{$IFDEF LCLWin32}
+{ IMM32, which FPC's Windows unit does not declare -- the three calls EditorComposing makes
+  (tyControls.RichEdit declares the same ones for its own composition). }
+const
+  GCS_COMPSTR = $0008;
+
+function ImmGetContext(AWnd: THandle): THandle; stdcall; external 'imm32.dll' name 'ImmGetContext';
+function ImmReleaseContext(AWnd, AImc: THandle): LongBool; stdcall;
+  external 'imm32.dll' name 'ImmReleaseContext';
+function ImmGetCompositionStringW(AImc: THandle; AIndex: LongWord; ABuf: Pointer;
+  ALen: LongWord): LongInt; stdcall; external 'imm32.dll' name 'ImmGetCompositionStringW';
+{$ENDIF}
 
 type
   TListBoxAccess = class(TTyListBox);
+
+  { The editable combo's field. A TTyEdit that also tells its combo when text arrives from an
+    input method (#438): on GTK2 the field's own input context takes EVERY key, plain letters
+    too, and hands the text over as a commit -- the OnUTF8KeyPress the combo arms its
+    completion from never fires there; Qt and GTK3 commit composed text the same way, and Cocoa
+    ends a composition with ImeSessionEnd. Each of these is a typed character's change as much
+    as UTF8KeyPress is, so it arms the completion for the change it makes, and disarms it after
+    (a commit the field turns down makes no change, and no key comes up to clear it). Owner is
+    always the combo (Create(Self)). Registered, because a stream whose root is the combo
+    writes the field as a child. }
+  TTyComboFieldEdit = class(TTyEdit)
+  protected
+    procedure HandleImeCommit(const ACommitUtf8: string); override;
+  public
+    procedure ImeSessionEnd; override;
+  end;
 
   { Items' own class: it tells a rename (Items[i] := S) apart from a rebuild, so the selected
     row keeps its selection through one, and only through one (#120). }
@@ -690,6 +811,30 @@ type
   protected
     procedure Put(Index: Integer; const S: string); override;
   end;
+
+procedure TTyComboFieldEdit.HandleImeCommit(const ACommitUtf8: string);
+var c: TTyCustomComboBox;
+begin
+  c := Owner as TTyCustomComboBox;
+  c.FCompleteArmed := True;
+  try
+    inherited HandleImeCommit(ACommitUtf8);
+  finally
+    c.FCompleteArmed := False;
+  end;
+end;
+
+procedure TTyComboFieldEdit.ImeSessionEnd;
+var c: TTyCustomComboBox;
+begin
+  c := Owner as TTyCustomComboBox;
+  c.FCompleteArmed := True;
+  try
+    inherited ImeSessionEnd;
+  finally
+    c.FCompleteArmed := False;
+  end;
+end;
 
 constructor TTyComboItemList.Create;
 begin
@@ -854,6 +999,25 @@ begin
       Exit(i);
 end;
 
+function TyComboCompleteIndex(AItems: TStrings; const APrefix: string;
+  ACaseSensitive, AAscending: Boolean): Integer;
+var
+  n, i, k: Integer;
+  pfx, head: string;
+begin
+  Result := -1;
+  if (AItems = nil) or (APrefix = '') then Exit;
+  n := UTF8Length(APrefix);
+  if ACaseSensitive then pfx := APrefix else pfx := UTF8UpperCase(APrefix);
+  for k := 0 to AItems.Count - 1 do
+  begin
+    if AAscending then i := k else i := AItems.Count - 1 - k;
+    head := UTF8Copy(AItems[i], 1, n);
+    if not ACaseSensitive then head := UTF8UpperCase(head);
+    if head = pfx then Exit(i);
+  end;
+end;
+
 procedure TTyCustomComboBox.DefineProperties(Filer: TFiler);
 begin
   inherited DefineProperties(Filer);
@@ -882,6 +1046,9 @@ begin
   FItemWidth  := 0;   // dropdown exactly as wide as the field
   FTextHint   := '';
   FReadOnly   := False;
+  FAutoFilter := True;                                    // #438: as every editable combo did
+  FAutoCompleteText := DefaultComboBoxAutoCompleteText;   // LCL's: completion off
+  FAutoDropDown := False;                                 // #491: LCL's default
   FItemsStreamed := True;   // the plain combo's Items IS the persisted row set
   FPopup     := nil;
   FPopupList := nil;
@@ -893,7 +1060,7 @@ begin
   FVisibleItems := TStringList.Create;
   FSyncingText := False;
   FShowingPopup := False;
-  FEditor := TTyEdit.Create(Self);
+  FEditor := TTyComboFieldEdit.Create(Self);   // #438: tells us of input-method commits
   FEditor.Parent := Self;
   { The combo has ALREADY drawn the field -- background, border, radius -- and owns the focus
     ring. Without this the editor drew a SECOND rounded frame inside the first, and the drop
@@ -981,6 +1148,11 @@ end;
 procedure TTyCustomComboBox.DoSelect;
 begin
   if Assigned(FOnSelect) then FOnSelect(Self);
+end;
+
+procedure TTyCustomComboBox.DoAutoCompleteSelect;
+begin
+  DoSelect;
 end;
 
 procedure TTyCustomComboBox.DoEditorCommit;
@@ -1264,6 +1436,129 @@ begin
   FReadOnly := AValue;
   if FEditor <> nil then
     FEditor.ReadOnly := AValue;
+end;
+
+function TTyCustomComboBox.GetAutoComplete: Boolean;
+begin
+  Result := cbactEnabled in FAutoCompleteText;
+end;
+
+procedure TTyCustomComboBox.SetAutoComplete(AValue: Boolean);
+begin
+  if AValue then
+    Include(FAutoCompleteText, cbactEnabled)
+  else
+    Exclude(FAutoCompleteText, cbactEnabled);
+end;
+
+procedure TTyCustomComboBox.SetAutoFilter(AValue: Boolean);
+begin
+  if FAutoFilter = AValue then Exit;
+  FAutoFilter := AValue;
+  { The list typing opened is the filtered one, and it is the non-activating popup: turned
+    off, it goes. A list the arrow opened (activating, whole) is not typing's and stays. }
+  if not FAutoFilter and (FStyle <> csSimple) and DroppedDown and FPopup.NoActivate then
+    CloseUp;
+end;
+
+function TTyCustomComboBox.AutoDropDownKey(AKey: Word; AShift: TShiftState): Boolean;
+begin
+  Result := FAutoDropDown and (AShift * [ssAlt, ssCtrl, ssMeta] = [])
+    and ((AKey in [VK_SPACE, VK_PRIOR, VK_NEXT, VK_UP, VK_DOWN, VK_0..VK_Z])
+         or ((AKey >= VK_NUMPAD0) and (AKey <= VK_DIVIDE)));
+end;
+
+procedure TTyCustomComboBox.HighlightPopupRow(ARow: Integer);
+begin
+  if FPopupList = nil then Exit;
+  FPopupList.OnChange := nil;
+  try
+    FPopupList.SelectItem(ARow);
+  finally
+    FPopupList.OnChange := @PopupListChange;
+  end;
+end;
+
+function TTyCustomComboBox.TypedRow: Integer;
+begin
+  Result := TyComboCompleteIndex(FItems, FText, cbactSearchCaseSensitive in FAutoCompleteText,
+    cbactSearchAscending in FAutoCompleteText);
+end;
+
+procedure TTyCustomComboBox.DropDownTyping(ARow: Integer);
+begin
+  FVisibleItems.Assign(FItems);
+  DropDownFiltered;
+  if DroppedDown then HighlightPopupRow(ARow);
+end;
+
+function TTyCustomComboBox.EditorComposing: Boolean;
+{$IFDEF LCLWin32}
+var
+  imc: THandle;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF LCLWin32}
+  if (FEditor = nil) or not FEditor.HandleAllocated then Exit;
+  imc := ImmGetContext(FEditor.Handle);
+  if imc = 0 then Exit;
+  try
+    Result := ImmGetCompositionStringW(imc, GCS_COMPSTR, nil, 0) > 0;
+  finally
+    ImmReleaseContext(FEditor.Handle, imc);
+  end;
+  {$ENDIF}
+end;
+
+function TTyCustomComboBox.CompleteTypedText(out ATyped: string): Boolean;
+var
+  txt, typed, item, done: string;
+  caret, idx: Integer;
+begin
+  Result := False;
+  ATyped := '';
+  if (FEditor = nil) or (FEditor.SelLength <> 0) or EditorComposing then Exit;
+  txt := FEditor.Text;
+  caret := FEditor.SelStart;
+  if (caret = 0) or ((cbactEndOfLineComplete in FAutoCompleteText)
+                     and (caret < UTF8Length(txt))) then Exit;
+  typed := UTF8Copy(txt, 1, caret);
+  idx := TyComboCompleteIndex(FItems, typed, cbactSearchCaseSensitive in FAutoCompleteText,
+    cbactSearchAscending in FAutoCompleteText);
+  if idx < 0 then Exit;
+  item := FItems[idx];
+  { LCL keeps the typed part's case only when it completes at the end of the line too; the
+    rest of the time the field becomes the item -- including what stood after the caret. }
+  if [cbactEndOfLineComplete, cbactRetainPrefixCase] <= FAutoCompleteText then
+    done := typed + UTF8Copy(item, caret + 1, MaxInt)
+  else
+    done := item;
+  if done <> txt then
+  begin
+    { Through SelText, not Text: a write to Text is where the field's undo starts again and
+      clears Modified, and this is the user's typing -- one more undo step, as a paste is.
+      SelText also holds the result to MaxLength and CharCase. Under the guard: this change is
+      the completion's own, not one to filter, complete or report again. }
+    FSyncingText := True;
+    try
+      FEditor.SelStart := 0;
+      FEditor.SelLength := UTF8Length(txt);
+      FEditor.SelText := done;
+      FEditor.SelStart := caret;
+      FEditor.SelLength := UTF8Length(FEditor.Text) - caret;
+    finally
+      FSyncingText := False;
+    end;
+    FText := FEditor.Text;
+  end;
+  { The item, unless MaxLength cut it short of being one. }
+  if UTF8CompareText(FText, item) = 0 then
+    FItemIndex := idx
+  else
+    FItemIndex := FItems.IndexOf(FText);
+  ATyped := typed;
+  Result := True;
 end;
 
 function TTyCustomComboBox.GetDroppedDown: Boolean;
@@ -1790,11 +2085,31 @@ begin
 end;
 
 procedure TTyCustomComboBox.EditorChange(Sender: TObject);
-var filtered: TStringList;
+var
+  filtered: TStringList;
+  oldIndex, row: Integer;
+  armed, completed: Boolean;
+  prefix: string;
 begin
   if FSyncingText then Exit;
+  { #438: only the change a typed character made is completed -- not Backspace's, Delete's,
+    a cut's, an undo's or a paste's. Taken once: the next change is not that character's. }
+  armed := FCompleteArmed;
+  FCompleteArmed := False;
+  oldIndex := FItemIndex;
   FText := FEditor.Text;
   FItemIndex := FItems.IndexOf(FText);   // -1 if not a member; do NOT blank FText
+  { #491: a typed character is about to open the whole list (AutoDropDown, the filter off):
+    OnGetItems first, as on every other opening -- and before the completion looks through the
+    items, as LCL's opens the list on the key going down, ahead of the character. }
+  if armed and FAutoDropDown and not FAutoFilter and (FStyle <> csSimple) and not DroppedDown
+     and Assigned(FOnGetItems) then
+  begin
+    FOnGetItems(Self);
+    FItemIndex := FItems.IndexOf(FText);
+  end;
+  completed := armed and AutoComplete and CompleteTypedText(prefix);
+  if not completed then prefix := FText;   // what the list is filtered by
   { csSimple: typing NEVER filters and never pops a suggestion list -- the docked list
     always shows every row, as the OS one does (CBS_SIMPLE has no autocomplete of its
     own). What typing does move is the SELECTION, to the exact-text match just computed
@@ -1803,17 +2118,42 @@ begin
   begin
     SyncEmbeddedSelection;
     Change;
+    if completed and (FItemIndex <> oldIndex) then DoAutoCompleteSelect;
     Exit;
   end;
-  filtered := TyFilterItemsByPrefix(FItems, FText);
-  try
-    FVisibleItems.Assign(filtered);
-  finally filtered.Free; end;
-  if FVisibleItems.Count = 0 then
-    CloseUp
-  else
-    DropDownFiltered;
+  { #438: AutoFilter off -- typing opens nothing. The list stays as it is: closed, or the
+    whole list the arrow opened. }
+  if FAutoFilter then
+  begin
+    { Filtered by what was TYPED: after a completion the field holds the whole item, and
+      filtering by that would leave the one row the field already shows. }
+    filtered := TyFilterItemsByPrefix(FItems, prefix);
+    try
+      FVisibleItems.Assign(filtered);
+    finally filtered.Free; end;
+    if FVisibleItems.Count = 0 then
+      CloseUp
+    else
+    begin
+      DropDownFiltered;
+      { The row the completion took is the one lit, so Enter or Tab picks what the field
+        shows. A highlight, not a pick: no OnChange from the list. }
+      if completed then HighlightPopupRow(FVisibleItems.IndexOf(FText));
+    end;
+  end
+  { #491: AutoDropDown without the filter -- a typed character opens the WHOLE list, and while
+    that list is open every change of the field moves its light (Backspace too). A list the
+    arrow opened is no typing's: a change made while it shows (by code: the focus is in the
+    list) only lights its row if a character made it. }
+  else if FAutoDropDown and (armed or (DroppedDown and FPopup.NoActivate)) then
+  begin
+    { The row the text points at -- after a completion that is the completed row, found by
+      the same search; with MaxLength cutting it short, still the row it was cut from. }
+    row := TypedRow;
+    if DroppedDown then HighlightPopupRow(row) else DropDownTyping(row);
+  end;
   Change;
+  if completed and (FItemIndex <> oldIndex) then DoAutoCompleteSelect;
 end;
 
 procedure TTyCustomComboBox.EditorExit(Sender: TObject);
@@ -1838,6 +2178,9 @@ end;
 
 procedure TTyCustomComboBox.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  { #438: a key going down is not a character yet. Backspace, Delete, Ctrl+X, Ctrl+V change
+    the text from here, and their change is not completed. }
+  FCompleteArmed := False;
   { #161: the application hears the field's keys as the combo's. }
   if Assigned(OnKeyDown) then OnKeyDown(Self, Key, Shift);
   if Key = 0 then Exit;
@@ -1875,6 +2218,21 @@ begin
     if DroppedDown then CloseUp else DropDown;
     Key := 0;
     Exit;
+  end;
+  { #491: AutoDropDown -- the keys that move through the list open it instead, the field
+    keeping the focus. The key only opens: it lights the selected row and moves nothing.
+    (A character opens it from EditorChange, once it is in the field.) As on any open,
+    OnGetItems first. }
+  if not DroppedDown and (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT])
+     and AutoDropDownKey(Key, Shift) then
+  begin
+    if Assigned(FOnGetItems) then FOnGetItems(Self);
+    DropDownTyping(FItemIndex);
+    if DroppedDown then
+    begin
+      Key := 0;
+      Exit;
+    end;
   end;
   if DroppedDown then
   begin
@@ -1918,6 +2276,9 @@ end;
 
 procedure TTyCustomComboBox.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  { #438: a character the field turned down (MaxLength, ReadOnly, OnKeyPress) made no change;
+    it must not lie in wait for the next one, a paste from the menu say. }
+  FCompleteArmed := False;
   if Assigned(OnKeyUp) then OnKeyUp(Self, Key, Shift);
 end;
 
@@ -1929,6 +2290,11 @@ end;
 procedure TTyCustomComboBox.EditorUTF8KeyPress(Sender: TObject; var UTF8Key: TUTF8Char);
 begin
   if Assigned(OnUTF8KeyPress) then OnUTF8KeyPress(Self, UTF8Key);
+  { #438: a character on its way into the field: the change it makes is the one a completion
+    answers. One the field turns down -- taken by a handler, a control character such as
+    Backspace's #8 arriving after its key already deleted -- makes no change, and the key coming
+    up disarms it. }
+  FCompleteArmed := True;
 end;
 
 procedure TTyCustomComboBox.EditorEditingDone(Sender: TObject);
@@ -2408,6 +2774,18 @@ begin
       if DroppedDown then CloseUp else DropDown;
       Key := 0; Exit;
     end;
+    { #491: AutoDropDown -- a typing key opens the list. A letter or digit goes on to the
+      type-ahead (UTF8KeyPress), which lights its row in the open list; the other keys only
+      open it. A list that does not open (nothing in it) leaves the key as it was. }
+    if not DroppedDown and AutoDropDownKey(Key, Shift) then
+    begin
+      DropDown;
+      if DroppedDown and (Key in [VK_SPACE, VK_PRIOR, VK_NEXT, VK_UP, VK_DOWN]) then
+      begin
+        Key := 0;
+        Exit;
+      end;
+    end;
   end;
   Cnt := FItems.Count;
   if Cnt = 0 then Exit;
@@ -2446,7 +2824,13 @@ begin
     hit := TyComboTypeAheadMatch(FItems, FItemIndex - 1, FTypeAhead)
   else
     hit := TyComboTypeAheadMatch(FItems, FItemIndex, FTypeAhead);
-  if hit >= 0 then FieldKeySelect(hit);
+  if hit < 0 then Exit;
+  { #491: the list is open -- AutoDropDown opened it with this very key: the row is lit there,
+    as the arrows light one, and Enter picks it. }
+  if DroppedDown then
+    HighlightPopupRow(hit)
+  else
+    FieldKeySelect(hit);
 end;
 
 { Popup event handlers }
@@ -2725,5 +3109,10 @@ procedure TTyCustomComboBox.Paint;
 begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
 end;
+
+initialization
+  { A stream whose root is a combo writes its field as a child: reading it back finds the class
+    by name. }
+  RegisterClass(TTyComboFieldEdit);
 
 end.

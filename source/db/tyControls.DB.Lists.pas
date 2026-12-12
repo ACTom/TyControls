@@ -25,14 +25,48 @@ unit tyControls.DB.Lists;
   the selected row's key; setting it selects a row without editing the field -- it is for a
   lookup control used as a plain list, with no DataSource. EmptyValue / DisplayEmpty put a
   first row that stands for EmptyValue. The default Style of the lookup combo box is the
-  library's csDropDownList (LCL's is csDropDown): a lookup can only hold a value of the list. }
+  library's csDropDownList (LCL's is csDropDown): a lookup can only hold a value of the list.
+
+  SEVERAL LIST FIELDS (#465). ListField may name several fields of the list dataset, separated by
+  ';' ('Name;City'). The rows then show every one of them side by side, as VCL's lookup controls
+  do: in the list box, and in the combo box's drop-down; the combo box's field shows the one
+  ListFieldIndex picks, which is also the text a row has in Items (and the one typed text is
+  matched against). Each column is the field's DisplayWidth characters wide (the width of a '0'
+  in the row's font, and a little room either side); the last one takes the rest of the row. A
+  field's Alignment places its text (numbers to the right), and a line in the theme's
+  '--grid-line-color' parts two columns. Right-to-left, the columns run from the right. For a
+  lookup field (fkLookup) the columns are the field's LookupResultField and then the ListField
+  fields of its lookup dataset. ListColumnCount, ListColumns[] and ListColumnText[] tell an
+  owner-drawn list what there is to draw; DefaultDrawItem draws the columns.
+
+  DROP-DOWN ALIGNMENT (#465). A combo box's drop-down is as wide as the field, or ItemWidth
+  (VCL's DropDownWidth) when that is wider; DropDownAlign says which edges line up then: the left
+  ones (daLeft, the default), the right ones (daRight), or the middle (daCenter) -- VCL's
+  TDropDownAlign. Right-to-left, left and right change places, as in VCL. The drop-down stays on
+  its monitor's work area. }
 interface
 
 uses
-  Classes, SysUtils, Controls, LCLType, LMessages, Variants, DB, DBCtrls,
-  tyControls.ComboBox, tyControls.ListBox, tyControls.DB.Common;
+  Classes, SysUtils, Types, Controls, Graphics, LCLType, LMessages, Variants, DB, DBCtrls,
+  tyControls.Types, tyControls.Painter, tyControls.ComboBox, tyControls.ListBox,
+  tyControls.DB.Common;
 
 type
+  { #465: which edges of a lookup combo box's drop-down line up with the field's when the
+    drop-down is wider (ItemWidth): left, right, or the middles. VCL's TDropDownAlign values. }
+  TTyDropDownAlign = (daLeft, daRight, daCenter);
+
+  { #465: one column of a lookup's rows -- a field the ListField names: its name, its title
+    (DisplayLabel), its width in characters (DisplayWidth) and where its text goes in the column
+    (Alignment). }
+  TTyLookupColumn = record
+    FieldName: string;
+    Title: string;
+    DisplayWidth: Integer;
+    Alignment: TAlignment;
+  end;
+  TTyLookupColumns = array of TTyLookupColumn;
+
   { A combo box bound to a text field (Field.Text in, Text out). }
   TTyCustomDBComboBox = class(TTyCustomComboBox)
   private
@@ -160,6 +194,10 @@ type
     property Anchors;
     property DataField;
     property DataSource;
+    property AutoFilter;
+    property AutoComplete;
+    property AutoCompleteText;
+    property AutoDropDown;
   end;
 
   { A list box bound to a text field: the item whose text is Field.Text is selected; the
@@ -189,6 +227,10 @@ type
     procedure DoSelectionChange(AUser: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure DoExit; override;
+    { No virtual mode: Items are the values the field is chosen among, and the field's text is
+      found in them -- a list of OnData rows has none to find it in. lbVirtual acts as
+      lbStandard, lbVirtualOwnerDraw as lbOwnerDrawFixed. }
+    function AllowsVirtualStyle: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -255,6 +297,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -264,8 +307,12 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property DataField;
@@ -283,6 +330,19 @@ type
     { The row DataChange selected: two rows may show the same text, so a pick of the other
       one is told by its index. }
     FLoadedIndex: Integer;
+    { #465: the rows TDBLookup fills -- with each row's column texts kept beside it -- and Items
+      shows. }
+    FRows: TStringList;
+    FDropDownAlign: TTyDropDownAlign;
+    FShowColumnHeaders: Boolean;
+    function GetListColumnCount: Integer;
+    function GetListColumn(AColumn: Integer): TTyLookupColumn;
+    function GetListColumnText(AIndex, AColumn: Integer): string;
+    procedure SetShowColumnHeaders(AValue: Boolean);
+    procedure RowsChanged(Sender: TObject);
+    procedure RowsResolve(AFields: TList);
+    procedure AlignDropDown;
+    procedure DeferredAlignDropDown(Data: PtrInt);
     function GetKeyField: string;
     function GetListField: string;
     function GetListFieldIndex: Integer;
@@ -315,8 +375,14 @@ type
     procedure DoSelect; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Loaded; override;
+    { #465: the drop-down's rows draw the columns. }
+    function CreatePopupList: TTyCustomListBox; override;
+    function PopupHeightFor(ACount, APPI: Integer): Integer; override;
+    { #465: the drop-down, once open, lines up as DropDownAlign says. }
+    procedure DoDropDown; override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     property KeyValue: Variant read GetKeyValue write SetKeyValue;
     property KeyField: string read GetKeyField write SetKeyField;
     property ListField: string read GetListField write SetListField;
@@ -329,6 +395,15 @@ type
     property ScrollListDataset: Boolean read GetScrollListDataset write SetScrollListDataset default False;
     { The rows come from ListSource, not from the form file. }
     property Items stored False;
+    { #465: the fields the rows show (one for a single ListField; then the rows are plain text),
+      each field's column, and the text row AIndex (of Items) shows in column AColumn. }
+    property ListColumnCount: Integer read GetListColumnCount;
+    property ListColumns[AColumn: Integer]: TTyLookupColumn read GetListColumn;
+    property ListColumnText[AIndex, AColumn: Integer]: string read GetListColumnText;
+    property DropDownAlign: TTyDropDownAlign read FDropDownAlign write FDropDownAlign
+      default daLeft;
+    property ShowColumnHeaders: Boolean read FShowColumnHeaders write SetShowColumnHeaders
+      default False;
   end;
 
   { TTyDBLookupComboBox publishes TTyCustomDBLookupComboBox's properties; everything lives in TTyCustomDBLookupComboBox. }
@@ -416,6 +491,8 @@ type
     property EmptyValue;
     property DisplayEmpty;
     property ScrollListDataset;
+    property DropDownAlign;
+    property ShowColumnHeaders;
   end;
 
   { A list box that picks a row of ListSource: TTyDBLookupComboBox's mapping as a list. }
@@ -423,6 +500,15 @@ type
   private
     FLookup: TDBLookup;
     FLookupField: TField;
+    { #465: see TTyCustomDBLookupComboBox.FRows. }
+    FRows: TStringList;
+    FShowColumnHeaders: Boolean;
+    function GetListColumnCount: Integer;
+    function GetListColumn(AColumn: Integer): TTyLookupColumn;
+    function GetListColumnText(AIndex, AColumn: Integer): string;
+    procedure SetShowColumnHeaders(AValue: Boolean);
+    procedure RowsChanged(Sender: TObject);
+    procedure RowsResolve(AFields: TList);
     function GetKeyField: string;
     function GetListField: string;
     function GetListFieldIndex: Integer;
@@ -455,8 +541,14 @@ type
     { #192: MultiSelect and ExtendedSelect -- a lookup list holds one key, and LCL does not publish
       them either. 4.0 does not publish them; a value a form saved by 3.x holds is read past. }
     procedure DefineProperties(Filer: TFiler); override;
+    { #465: a row of several list fields is drawn as columns. }
+    procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
+      const AStyle: TTyStyleSet); override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
     property KeyValue: Variant read GetKeyValue write SetKeyValue;
     property KeyField: string read GetKeyField write SetKeyField;
     property ListField: string read GetListField write SetListField;
@@ -468,6 +560,12 @@ type
     property DisplayEmpty: string read GetDisplayEmpty write SetDisplayEmpty;
     property ScrollListDataset: Boolean read GetScrollListDataset write SetScrollListDataset default False;
     property Items stored False;
+    { #465: as TTyCustomDBLookupComboBox's. }
+    property ListColumnCount: Integer read GetListColumnCount;
+    property ListColumns[AColumn: Integer]: TTyLookupColumn read GetListColumn;
+    property ListColumnText[AIndex, AColumn: Integer]: string read GetListColumnText;
+    property ShowColumnHeaders: Boolean read FShowColumnHeaders write SetShowColumnHeaders
+      default False;
   end;
 
   { TTyDBLookupListBox publishes TTyCustomDBLookupListBox's properties; everything lives in TTyCustomDBLookupListBox. }
@@ -546,12 +644,335 @@ type
     property DisplayEmpty;
     property ReadOnly;
     property ScrollListDataset;
+    property ShowColumnHeaders;
   end;
+
+{ #465: where a drop-down APopupWidth wide goes, left edge in screen px, below a field AAnchor
+  (screen rect): AAlign's edges together (ARightToLeft swaps left and right, as VCL's), then
+  moved sideways to stay inside AWorkArea. }
+function TyLookupDropDownLeft(const AAnchor: TRect; APopupWidth: Integer;
+  AAlign: TTyDropDownAlign; ARightToLeft: Boolean; const AWorkArea: TRect): Integer;
 
 implementation
 
 uses
-  tyControls.StyleModel, tyControls.Types;
+  Math, Forms, tyControls.StyleModel, tyControls.Base, tyControls.Popup;
+
+type
+  TLookupResolve = procedure(AFields: TList) of object;
+
+  { #465: the rows TDBLookup fills (it is given this list as its control items): each row added
+    is read off the list dataset's record it is added from, so every list field's text is kept
+    beside it, in the same place -- also where a sorted list puts the row, and not at all for a
+    duplicate a sorted list drops. Items mirrors this list. }
+  TLookupRows = class(TStringList)
+  private
+    FResolve: TLookupResolve;
+    FFields: TList;         // the list fields, resolved at the first row after a Clear
+    FResolved: Boolean;
+    FCols: TTyLookupColumns;
+    FTexts: array of TStringArray;
+    FMainColumn: Integer;   // the column whose text is the row's (ListFieldIndex's)
+    { The next row added is the EmptyValue row (TDBLookup adds it first): it has no record. }
+    FExpectEmpty: Boolean;
+    FEmptyPending: Boolean;
+    procedure Resolve;
+  protected
+    procedure InsertItem(Index: Integer; const S: string; O: TObject); override;
+  public
+    constructor Create(AResolve: TLookupResolve);
+    destructor Destroy; override;
+    procedure Clear; override;
+    procedure Delete(Index: Integer); override;
+    function ColumnCount: Integer;
+    function Text(AIndex, AColumn: Integer): string;
+  end;
+
+constructor TLookupRows.Create(AResolve: TLookupResolve);
+begin
+  inherited Create;
+  FResolve := AResolve;
+  FFields := TList.Create;
+end;
+
+destructor TLookupRows.Destroy;
+begin
+  FreeAndNil(FFields);
+  inherited Destroy;
+end;
+
+procedure TLookupRows.Resolve;
+var
+  i: Integer;
+  f: TField;
+begin
+  FResolved := True;
+  FFields.Clear;
+  if Assigned(FResolve) then FResolve(FFields);
+  SetLength(FCols, FFields.Count);
+  for i := 0 to FFields.Count - 1 do
+  begin
+    f := TField(FFields[i]);
+    FCols[i].FieldName := f.FieldName;
+    FCols[i].Title := f.DisplayLabel;
+    FCols[i].DisplayWidth := f.DisplayWidth;
+    FCols[i].Alignment := f.Alignment;
+  end;
+end;
+
+procedure TLookupRows.Clear;
+begin
+  inherited Clear;
+  FTexts := nil;
+  FResolved := False;
+  FEmptyPending := FExpectEmpty;
+end;
+
+procedure TLookupRows.InsertItem(Index: Integer; const S: string; O: TObject);
+var
+  row: TStringArray;
+  i, n: Integer;
+begin
+  if not FResolved then Resolve;
+  row := nil;
+  SetLength(row, Length(FCols));
+  if FEmptyPending then
+  begin
+    { The EmptyValue row: DisplayEmpty in the row's column, nothing in the others. }
+    FEmptyPending := False;
+    if (FMainColumn >= 0) and (FMainColumn < Length(row)) then row[FMainColumn] := S;
+  end
+  else
+    for i := 0 to FFields.Count - 1 do
+      row[i] := TField(FFields[i]).DisplayText;
+  inherited InsertItem(Index, S, O);
+  n := Length(FTexts);
+  SetLength(FTexts, n + 1);
+  for i := n downto Index + 1 do
+    FTexts[i] := FTexts[i - 1];
+  FTexts[Index] := row;
+end;
+
+procedure TLookupRows.Delete(Index: Integer);
+var
+  i: Integer;
+begin
+  inherited Delete(Index);
+  if (Index >= 0) and (Index < Length(FTexts)) then
+  begin
+    for i := Index to High(FTexts) - 1 do
+      FTexts[i] := FTexts[i + 1];
+    SetLength(FTexts, Length(FTexts) - 1);
+  end;
+end;
+
+function TLookupRows.ColumnCount: Integer;
+begin
+  Result := Length(FCols);
+end;
+
+function TLookupRows.Text(AIndex, AColumn: Integer): string;
+begin
+  Result := '';
+  if (AIndex < 0) or (AIndex >= Length(FTexts)) then Exit;
+  if (AColumn < 0) or (AColumn >= Length(FTexts[AIndex])) then Exit;
+  Result := FTexts[AIndex][AColumn];
+end;
+
+{ The list fields of a lookup control, as VCL's TDBLookupControl lists them: for a lookup field,
+  the ListField fields of its lookup dataset with its LookupResultField first; otherwise the
+  ListField fields of ListSource's dataset, or the first key field when ListField names none.
+  Nothing while the dataset is closed. }
+procedure ResolveListFields(ALink: TFieldDataLink; ALookup: TDBLookup; AFields: TList);
+var
+  ds: TDataSet;
+  f: TField;
+  keys: TList;
+begin
+  AFields.Clear;
+  if (ALink.Field <> nil) and (ALink.Field.FieldKind = fkLookup) then
+  begin
+    ds := ALink.Field.LookupDataSet;
+    if (ds = nil) or not ds.Active then Exit;
+    if ALookup.ListField <> '' then ds.GetFieldList(AFields, ALookup.ListField);
+    f := ds.FindField(ALink.Field.LookupResultField);
+    if (f <> nil) and (AFields.IndexOf(f) < 0) then AFields.Insert(0, f);
+    Exit;
+  end;
+  if ALookup.ListSource = nil then Exit;
+  ds := ALookup.ListSource.DataSet;
+  if (ds = nil) or not ds.Active then Exit;
+  if ALookup.ListField <> '' then ds.GetFieldList(AFields, ALookup.ListField);
+  if (AFields.Count = 0) and (ALookup.KeyField <> '') then
+  begin
+    keys := TList.Create;
+    try
+      ds.GetFieldList(keys, ALookup.KeyField);
+      if keys.Count > 0 then AFields.Add(keys[0]);
+    finally
+      keys.Free;
+    end;
+  end;
+end;
+
+{ The column a lookup's rows show their own text in: ListFieldIndex's, the first for a lookup
+  field (TDBLookup's FListField). }
+function MainColumnOf(ALink: TFieldDataLink; ALookup: TDBLookup): Integer;
+begin
+  if (ALink.Field <> nil) and (ALink.Field.FieldKind = fkLookup) then
+    Result := 0
+  else
+    Result := ALookup.ListFieldIndex;
+end;
+
+{ #465: one row of columns in ARect (layout px): ARows' texts of row ARow, each column its
+  field's DisplayWidth characters of a '0' in the row's font and AGap either side, the last to
+  the row's end; a ALine-coloured line between two; the row's padding at its two ends. ARtl
+  runs the columns from the right, their alignment mirrored. }
+procedure PaintLookupColumns(P: TTyPainter; const ARect: TRect; ARows: TLookupRows; ARow: Integer;
+  const AStyle: TTyStyleSet; AFontPx: Integer; ARtl: Boolean; ALine: TTyColor);
+var
+  n, j, charW, gap, x, w, lead, trail, rowEnd: Integer;
+  colR, textR: TRect;
+  al: TAlignment;
+  CellText: string;
+begin
+  n := ARows.ColumnCount;
+  if n = 0 then Exit;
+  charW := P.MeasureText('0', AStyle.FontName, AFontPx, AStyle.FontWeight).cx;
+  gap := P.Scale(2);
+  lead := P.Scale(AStyle.Padding.Left);
+  trail := P.Scale(AStyle.Padding.Right);
+  x := 0;                                 // from the row's leading edge
+  rowEnd := ARect.Right - ARect.Left;
+  for j := 0 to n - 1 do
+  begin
+    if x >= rowEnd then Break;
+    if j < n - 1 then
+      w := ARows.FCols[j].DisplayWidth * charW + 2 * gap
+    else
+      w := rowEnd - x;
+    if (j = 0) and (j < n - 1) then Inc(w, lead);
+    if x + w > rowEnd then w := rowEnd - x;
+    if ARtl then
+      colR := Rect(ARect.Right - x - w, ARect.Top, ARect.Right - x, ARect.Bottom)
+    else
+      colR := Rect(ARect.Left + x, ARect.Top, ARect.Left + x + w, ARect.Bottom);
+    textR := colR;
+    InflateRect(textR, -gap, 0);
+    { the row's own padding at its two ends }
+    if j = 0 then
+      if ARtl then Dec(textR.Right, lead) else Inc(textR.Left, lead);
+    if j = n - 1 then
+      if ARtl then Inc(textR.Left, trail) else Dec(textR.Right, trail);
+    al := ARows.FCols[j].Alignment;
+    if ARtl then
+      case al of
+        taLeftJustify: al := taRightJustify;
+        taRightJustify: al := taLeftJustify;
+      end;
+    if ARow < 0 then CellText := ARows.FCols[j].Title
+    else CellText := ARows.Text(ARow, j);
+    if textR.Right > textR.Left then
+      P.DrawText(textR, CellText, AStyle.FontName, AFontPx, AStyle.FontWeight,
+        AStyle.TextColor, al, tlCenter, True);
+    x := x + w;
+    if j < n - 1 then
+    begin
+      if ARtl then
+        P.DrawRule(ARect.Right - x - 1, ARect.Top, ARect.Right - x - 1, ARect.Bottom,
+          TyColorToBGRA(ALine))
+      else
+        P.DrawRule(ARect.Left + x, ARect.Top, ARect.Left + x, ARect.Bottom, TyColorToBGRA(ALine));
+      Inc(x);   // the line's own pixel
+    end;
+  end;
+end;
+
+procedure PaintLookupHeader(P: TTyPainter; const ARect: TRect; ARows: TLookupRows;
+  const AHeader, ARow: TTyStyleSet; AFontPx: Integer; ARtl: Boolean; ALine: TTyColor);
+var
+  TextStyle: TTyStyleSet;
+begin
+  P.FillBackground(ARect, AHeader.Background, TyCorners(0, 0, 0, 0));
+  TextStyle := ARow;
+  TextStyle.TextColor := AHeader.TextColor;
+  PaintLookupColumns(P, ARect, ARows, -1, TextStyle, AFontPx, ARtl, ALine);
+  P.DrawRule(ARect.Left, ARect.Bottom - 1, ARect.Right, ARect.Bottom - 1, TyColorToBGRA(ALine));
+end;
+
+function TyLookupDropDownLeft(const AAnchor: TRect; APopupWidth: Integer;
+  AAlign: TTyDropDownAlign; ARightToLeft: Boolean; const AWorkArea: TRect): Integer;
+begin
+  if ARightToLeft then
+    case AAlign of
+      daLeft: AAlign := daRight;
+      daRight: AAlign := daLeft;
+    end;
+  case AAlign of
+    daRight: Result := AAnchor.Right - APopupWidth;
+    daCenter: Result := AAnchor.Left - (APopupWidth - (AAnchor.Right - AAnchor.Left)) div 2;
+  else
+    Result := AAnchor.Left;
+  end;
+  if Result + APopupWidth > AWorkArea.Right then Result := AWorkArea.Right - APopupWidth;
+  if Result < AWorkArea.Left then Result := AWorkArea.Left;
+end;
+
+type
+  { #465: the lookup combo box's drop-down list: a row of several list fields is drawn as
+    columns. Its Owner is the combo box (CreatePopupList), as every popup list's is. }
+  TTyDBLookupPopupList = class(TTyComboPopupList)
+  protected
+    procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
+      const AStyle: TTyStyleSet); override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
+  end;
+
+function TTyDBLookupPopupList.HeaderHeightAt(APPI: Integer): Integer;
+var
+  Combo: TTyCustomDBLookupComboBox;
+begin
+  Combo := Owner as TTyCustomDBLookupComboBox;
+  Result := 0;
+  if Combo.ShowColumnHeaders and (Combo.ListColumnCount > 0) then
+    Result := MulDiv(ItemHeight, APPI, TyDesignPPI);
+end;
+
+procedure TTyDBLookupPopupList.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  RowStyle, HeaderStyle: TTyStyleSet;
+begin
+  RowStyle := PartStyle(GetItemStyleTypeKey, '', []);
+  HeaderStyle := PartStyle('TyGridHeader', StyleClass, []);
+  PaintLookupHeader(P, ARect, TLookupRows(TTyCustomDBLookupComboBox(Owner).FRows),
+    HeaderStyle, RowStyle, ResolveFontSize(RowStyle), RtlRowLayout,
+    StyleColor('--grid-line-color', HeaderStyle.BorderColor));
+end;
+
+procedure TTyDBLookupPopupList.PaintItemDefault(P: TTyPainter; const ARect: TRect;
+  AIndex: Integer; const AStyle: TTyStyleSet);
+var
+  combo: TTyCustomDBLookupComboBox;
+  rows: TLookupRows;
+  src: Integer;
+begin
+  combo := nil;
+  if Owner is TTyCustomDBLookupComboBox then combo := TTyCustomDBLookupComboBox(Owner);
+  if (combo = nil) or (combo.ListColumnCount < 2) then
+  begin
+    inherited PaintItemDefault(P, ARect, AIndex, AStyle);
+    Exit;
+  end;
+  { The row of the combo box's Items: the same index while the drop-down shows them all, found
+    by its text while it shows the typed prefix's rows (the combo box's own RowSourceIndex). }
+  src := AIndex;
+  if Items.Count <> combo.Items.Count then src := combo.Items.IndexOf(Items[AIndex]);
+  rows := TLookupRows(combo.FRows);
+  PaintLookupColumns(P, ARect, rows, src, AStyle, ResolveFontSize(AStyle), RtlRowLayout,
+    StyleColor('--grid-line-color', AStyle.BorderColor));
+end;
 
 { NullValueKey: AKey with AShift is the shortcut. Clears the field (for a lookup field, its key
   fields) when editing can begin -- what LCL's TDBLookup.HandleNullKey does, which it keeps
@@ -816,6 +1237,11 @@ begin
   Result := 'TyDBListBox';
 end;
 
+function TTyCustomDBListBox.AllowsVirtualStyle: Boolean;
+begin
+  Result := False;
+end;
+
 function TTyCustomDBListBox.GetDataField: string;
 begin
   Result := FDataLink.FieldName;
@@ -945,6 +1371,103 @@ constructor TTyCustomDBLookupComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FLookup := TDBLookup.Create(Self);
+  FRows := TLookupRows.Create(@RowsResolve);
+  FRows.OnChange := @RowsChanged;
+end;
+
+destructor TTyCustomDBLookupComboBox.Destroy;
+begin
+  Application.RemoveAsyncCalls(Self);
+  inherited Destroy;   // frees TDBLookup, which holds the rows: they go after it
+  FreeAndNil(FRows);
+end;
+
+procedure TTyCustomDBLookupComboBox.RowsResolve(AFields: TList);
+begin
+  ResolveListFields(FDataLink, FLookup, AFields);
+  TLookupRows(FRows).FMainColumn := MainColumnOf(FDataLink, FLookup);
+end;
+
+procedure TTyCustomDBLookupComboBox.RowsChanged(Sender: TObject);
+begin
+  { TDBLookup filled (or emptied) the rows: Items shows them, in the same order -- the keys
+    TDBLookup keeps are counted in it. }
+  Items.Assign(FRows);
+end;
+
+function TTyCustomDBLookupComboBox.GetListColumnCount: Integer;
+begin
+  Result := TLookupRows(FRows).ColumnCount;
+end;
+
+function TTyCustomDBLookupComboBox.GetListColumn(AColumn: Integer): TTyLookupColumn;
+begin
+  Result := TLookupRows(FRows).FCols[AColumn];
+end;
+
+function TTyCustomDBLookupComboBox.GetListColumnText(AIndex, AColumn: Integer): string;
+begin
+  Result := TLookupRows(FRows).Text(AIndex, AColumn);
+end;
+
+function TTyCustomDBLookupComboBox.CreatePopupList: TTyCustomListBox;
+begin
+  Result := TTyDBLookupPopupList.Create(Self);
+end;
+
+procedure TTyCustomDBLookupComboBox.SetShowColumnHeaders(AValue: Boolean);
+begin
+  if FShowColumnHeaders = AValue then Exit;
+  FShowColumnHeaders := AValue;
+  if PopupList <> nil then PopupList.Invalidate;
+end;
+
+function TTyCustomDBLookupComboBox.PopupHeightFor(ACount, APPI: Integer): Integer;
+var
+  HeaderHeight: Integer;
+begin
+  Result := inherited PopupHeightFor(ACount, APPI);
+  if not FShowColumnHeaders or (ListColumnCount = 0) then Exit;
+  if PopupList <> nil then
+    HeaderHeight := PopupList.ItemHeight
+  else if ItemHeight > 0 then
+    HeaderHeight := ItemHeight
+  else
+    HeaderHeight := ActiveController.Metric('--item-height', 24);
+  Inc(Result, MulDiv(HeaderHeight, APPI, TyDesignPPI));
+end;
+
+procedure TTyCustomDBLookupComboBox.AlignDropDown;
+var
+  f: TCustomForm;
+  anchor: TRect;
+  tl: TPoint;
+  x: Integer;
+begin
+  if not DroppedDown or (PopupList = nil) or not (PopupList.Parent is TCustomForm) then Exit;
+  f := TCustomForm(PopupList.Parent);
+  if f.Width <= Width then Exit;   // no wider than the field: nothing to line up
+  tl := ClientToScreen(Point(0, 0));
+  anchor := Rect(tl.X, tl.Y, tl.X + Width, tl.Y + Height);
+  x := TyLookupDropDownLeft(anchor, f.Width, FDropDownAlign, IsRightToLeft,
+    TyPopupWorkArea(anchor));
+  if f.Left <> x then f.Left := x;
+end;
+
+procedure TTyCustomDBLookupComboBox.DeferredAlignDropDown(Data: PtrInt);
+begin
+  AlignDropDown;
+end;
+
+procedure TTyCustomDBLookupComboBox.DoDropDown;
+begin
+  { The drop-down was placed with its leading edge on the field's (the combo box's rule);
+    DropDownAlign moves it now, and again once the popup has re-asserted its place a turn of
+    the loop later (some widgetsets move a frameless window as it is mapped). }
+  AlignDropDown;
+  if FDropDownAlign <> daLeft then
+    Application.QueueAsyncCall(@DeferredAlignDropDown, 0);
+  inherited DoDropDown;
 end;
 
 function TTyCustomDBLookupComboBox.GetStyleTypeKey: string;
@@ -1070,7 +1593,15 @@ end;
 procedure TTyCustomDBLookupComboBox.UpdateLookup;
 begin
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
-  FLookup.Initialize(FDataLink, Items);
+  { The rows sort as Items does, so Items shows them in TDBLookup's order. A sort in place
+    would move the rows away from their column texts: they are emptied first. }
+  if FRows.Sorted <> Items.Sorted then
+  begin
+    FRows.Clear;
+    FRows.Sorted := Items.Sorted;
+  end;
+  TLookupRows(FRows).FExpectEmpty := FLookup.EmptyValue <> '';
+  FLookup.Initialize(FDataLink, FRows);
   FLookupField := FDataLink.Field;
   DataChange(Self);
 end;
@@ -1081,9 +1612,11 @@ var
   i: Integer;
 begin
   if FInUserEdit then Exit;
-  if FDataLink.Field <> FLookupField then
+  { A new field (or none), or Items sorted since the rows were built (Sorted set): build the
+    list again, which loads it too. }
+  if (FDataLink.Field <> FLookupField) or (FRows.Sorted <> Items.Sorted) then
   begin
-    UpdateLookup;   // a new field (or none): build the list for it, which loads it too
+    UpdateLookup;
     Exit;
   end;
   was := FLoading;
@@ -1128,6 +1661,9 @@ end;
 
 procedure TTyCustomDBLookupComboBox.Change;
 begin
+  { Typing in an editable field resizes an open drop-down in place, on its leading edge. }
+  if DroppedDown and (FDropDownAlign <> daLeft) then
+    Application.QueueAsyncCall(@DeferredAlignDropDown, 0);
   inherited Change;   // a pick that shows another text is an edit there
   if FLoading or FInUserEdit or TyComboStyleHasEditBox(Style) or (FDataLink = nil) then Exit;
   if (FDataLink.Field <> nil) and (Text = FLoaded.Text) and (ItemIndex <> FLoadedIndex) then
@@ -1170,6 +1706,78 @@ constructor TTyCustomDBLookupListBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FLookup := TDBLookup.Create(Self);
+  FRows := TLookupRows.Create(@RowsResolve);
+  FRows.OnChange := @RowsChanged;
+end;
+
+destructor TTyCustomDBLookupListBox.Destroy;
+begin
+  inherited Destroy;   // frees TDBLookup, which holds the rows: they go after it
+  FreeAndNil(FRows);
+end;
+
+procedure TTyCustomDBLookupListBox.RowsResolve(AFields: TList);
+begin
+  ResolveListFields(FDataLink, FLookup, AFields);
+  TLookupRows(FRows).FMainColumn := MainColumnOf(FDataLink, FLookup);
+end;
+
+procedure TTyCustomDBLookupListBox.RowsChanged(Sender: TObject);
+begin
+  Items.Assign(FRows);
+end;
+
+function TTyCustomDBLookupListBox.GetListColumnCount: Integer;
+begin
+  Result := TLookupRows(FRows).ColumnCount;
+end;
+
+function TTyCustomDBLookupListBox.GetListColumn(AColumn: Integer): TTyLookupColumn;
+begin
+  Result := TLookupRows(FRows).FCols[AColumn];
+end;
+
+function TTyCustomDBLookupListBox.GetListColumnText(AIndex, AColumn: Integer): string;
+begin
+  Result := TLookupRows(FRows).Text(AIndex, AColumn);
+end;
+
+procedure TTyCustomDBLookupListBox.SetShowColumnHeaders(AValue: Boolean);
+begin
+  if FShowColumnHeaders = AValue then Exit;
+  FShowColumnHeaders := AValue;
+  AdjustSize;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+function TTyCustomDBLookupListBox.HeaderHeightAt(APPI: Integer): Integer;
+begin
+  Result := 0;
+  if FShowColumnHeaders and (ListColumnCount > 0) then
+    Result := MulDiv(ItemHeight, APPI, TyDesignPPI);
+end;
+
+procedure TTyCustomDBLookupListBox.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  RowStyle, HeaderStyle: TTyStyleSet;
+begin
+  RowStyle := PartStyle(GetItemStyleTypeKey, '', []);
+  HeaderStyle := PartStyle('TyGridHeader', StyleClass, []);
+  PaintLookupHeader(P, ARect, TLookupRows(FRows), HeaderStyle, RowStyle,
+    ResolveFontSize(RowStyle), RtlRowLayout, StyleColor('--grid-line-color', HeaderStyle.BorderColor));
+end;
+
+procedure TTyCustomDBLookupListBox.PaintItemDefault(P: TTyPainter; const ARect: TRect;
+  AIndex: Integer; const AStyle: TTyStyleSet);
+begin
+  if ListColumnCount < 2 then
+  begin
+    inherited PaintItemDefault(P, ARect, AIndex, AStyle);
+    Exit;
+  end;
+  PaintLookupColumns(P, ARect, TLookupRows(FRows), AIndex, AStyle, ResolveFontSize(AStyle),
+    RtlRowLayout, StyleColor('--grid-line-color', AStyle.BorderColor));
 end;
 
 function TTyCustomDBLookupListBox.GetStyleTypeKey: string;
@@ -1287,7 +1895,13 @@ end;
 procedure TTyCustomDBLookupListBox.UpdateLookup;
 begin
   if [csLoading, csDestroying] * ComponentState <> [] then Exit;
-  FLookup.Initialize(FDataLink, Items);
+  if FRows.Sorted <> ItemsList.Sorted then
+  begin
+    FRows.Clear;
+    FRows.Sorted := ItemsList.Sorted;
+  end;
+  TLookupRows(FRows).FExpectEmpty := FLookup.EmptyValue <> '';
+  FLookup.Initialize(FDataLink, FRows);
   FLookupField := FDataLink.Field;
   DataChange(Self);
 end;
@@ -1295,7 +1909,7 @@ end;
 procedure TTyCustomDBLookupListBox.DataChange(Sender: TObject);
 begin
   if FInUserEdit then Exit;
-  if FDataLink.Field <> FLookupField then
+  if (FDataLink.Field <> FLookupField) or (FRows.Sorted <> ItemsList.Sorted) then
   begin
     UpdateLookup;
     Exit;

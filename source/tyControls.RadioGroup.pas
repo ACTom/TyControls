@@ -39,6 +39,7 @@ type
     FItems: TStrings;
     FColumns: Integer;
     FColumnLayout: TColumnLayout;
+    FWordWrap: Boolean;
     FButtons: array of TTyRadioButton;
     FOnSelectionChanged: TNotifyEvent;
     FOnItemEnter: TNotifyEvent;
@@ -54,6 +55,7 @@ type
     procedure ItemsChanged(Sender: TObject);
     procedure SetColumns(AValue: Integer);
     procedure SetColumnLayout(AValue: TColumnLayout);
+    procedure SetWordWrap(AValue: Boolean);
     function GetItemIndex: Integer;
     procedure SetItemIndex(AValue: Integer);
     function GetButton(AIndex: Integer): TTyRadioButton;
@@ -174,6 +176,11 @@ type
       user can SEE. }
     property ColumnLayout: TColumnLayout read FColumnLayout write SetColumnLayout
       default clHorizontalThenVertical;
+    { #422: every item's caption wraps in its column (TTyRadioButton.WordWrap, set on each
+      hosted radio) and a row is as tall as its tallest item needs -- never shorter than the
+      row pitch, so a group whose items all fit on one line is laid out exactly as without it.
+      VCL: TCustomRadioGroup.WordWrap. }
+    property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
     { -1 = nothing selected. Read = the checked child's index; write = check that child
       (out-of-range clears the selection). Setting it programmatically does NOT fire
       OnSelectionChanged (that is reserved for user clicks); the property setter's own
@@ -260,6 +267,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -466,6 +474,18 @@ begin
   Invalidate;
 end;
 
+procedure TTyCustomRadioGroup.SetWordWrap(AValue: Boolean);
+var
+  i: Integer;
+begin
+  if FWordWrap = AValue then Exit;
+  FWordWrap := AValue;
+  for i := 0 to High(FButtons) do
+    if FButtons[i] <> nil then FButtons[i].WordWrap := AValue;
+  LayoutButtons;   // the rows change height
+  Invalidate;
+end;
+
 procedure TTyCustomRadioGroup.RaiseIndexOutOfBounds(AIndex: Integer);
 begin
   { Same message shape as TTyCheckGroup's and as LCL's rsIndexOutOfBounds, so the two read
@@ -570,6 +590,7 @@ begin
       rb.Parent := Self;
       rb.GroupIndex := 0;                   // same parent + group => auto-exclusive
       rb.Caption := FItems[i];
+      rb.WordWrap := FWordWrap;
       rb.OnChange := @ChildChanged;         // routes selection back to us
       { Focus lives on the child, never on the group, so the group's own key and focus
         events can only ever fire through these relays. ItemKeyDown is also where arrow
@@ -617,8 +638,9 @@ end;
 
 procedure TTyCustomRadioGroup.LayoutButtons;
 var
-  i, n: Integer;
+  i, n, pitch, rows, row, gridH, y: Integer;
   client, cell: TRect;
+  rowH, rowTop: array of Integer;
 begin
   n := Length(FButtons);
   if n = 0 then Exit;
@@ -627,6 +649,47 @@ begin
   // below the caption band (else they paint over the group caption).
   client := ClientRect;
   AdjustClientRect(client);             // TTyGroupBox insets Top below the caption band
+  { A client with no area gets the uniform branch's empty cells: no width to wrap in. }
+  if FWordWrap and (client.Right > client.Left) and (client.Bottom > client.Top) then
+  begin
+    { #422: rows of their own heights. The columns come from TyRadioGroupCellRect as always;
+      each row is as tall as the tallest of its items needs in its column (never less than the
+      pitch), and the rows stack, the whole grid centred as the uniform one is. }
+    pitch := RowPitch;
+    rows := (n + FColumns - 1) div FColumns;
+    SetLength(rowH, rows);
+    SetLength(rowTop, rows);
+    for row := 0 to rows - 1 do rowH[row] := pitch;
+    for i := 0 to n - 1 do
+    begin
+      if FButtons[i] = nil then Continue;
+      if FColumnLayout = clVerticalThenHorizontal then row := i mod rows
+      else row := i div FColumns;
+      cell := TyRadioGroupCellRect(client, n, FColumns, i, pitch, FColumnLayout, IsRightToLeft);
+      y := FButtons[i].PreferredHeightAt(cell.Right - cell.Left);
+      if y > rowH[row] then rowH[row] := y;
+    end;
+    gridH := 0;
+    for row := 0 to rows - 1 do Inc(gridH, rowH[row]);
+    if gridH < client.Bottom - client.Top then
+      y := client.Top + (client.Bottom - client.Top - gridH) div 2
+    else
+      y := client.Top;
+    for row := 0 to rows - 1 do
+    begin
+      rowTop[row] := y;
+      Inc(y, rowH[row]);
+    end;
+    for i := 0 to n - 1 do
+    begin
+      if FButtons[i] = nil then Continue;
+      if FColumnLayout = clVerticalThenHorizontal then row := i mod rows
+      else row := i div FColumns;
+      cell := TyRadioGroupCellRect(client, n, FColumns, i, pitch, FColumnLayout, IsRightToLeft);
+      FButtons[i].SetBounds(cell.Left, rowTop[row], cell.Right - cell.Left, rowH[row]);
+    end;
+    Exit;
+  end;
   for i := 0 to n - 1 do
   begin
     if FButtons[i] = nil then Continue;

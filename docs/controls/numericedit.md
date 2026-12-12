@@ -30,14 +30,28 @@ uses tyControls.NumericEdit;
 | `UseThousands` | `Boolean` | `True` | 是否用千分位分组显示。 |
 | `MinValue` | `Double` | `0` | 下限(仅当 `MaxValue > MinValue` 时启用夹紧)。 |
 | `MaxValue` | `Double` | `0` | 上限。 |
+| `AcceptExpressions` | `Boolean` | `False` | 允许输入算式:`+ - * /` 和括号，比如 `12*3+4`、`(1+2)/3`。按回车或离开输入框时算出结果，换成数字显示；输入过程中读 `Value` 得到的也是算出来的结果。算不出来(括号不配对、除以零、`2(3)` 这类缺运算符的写法)时保留原来的值，并触发 `OnInvalidExpression` |
+| `SmallStep` | `Double` | `0` | 上下方向键和鼠标滚轮每次加减多少。0 表示不响应，这是普通数值框的默认值 |
+| `LargeStep` | `Double` | `0` | Page Up / Page Down 每次加减多少。0 表示不响应 |
+| `Wrap` | `Boolean` | `False` | 步进到头后绕回：在 `MaxValue` 再往上走回到 `MinValue`，在 `MinValue` 再往下走回到 `MaxValue`。一步会越过端点时先停在端点，下一步才绕回(和 VCL 的 `TNumberBox` 一样)。要有范围(`MaxValue > MinValue`)才起作用 |
+| `DisplayFormat` | `string` | 空 | 失去焦点时的显示格式，写法同 `FormatFloat`,比如 `#,##0.00 "kg"`、`0.0%`、`#,##0.00;(#,##0.00)`。获得焦点后显示普通数字供编辑。空表示按 `Decimals`、`UseThousands` 显示。格式里的文字只用来显示,`Value` 始终是显示的那个数 |
+| `EmptyAllowed` | `Boolean` | `False` | 为 `True` 时输入框可以留空，表示"没有值":离开时不会补成 0,`IsEmpty` 返回 `True`,`Value` 读到 0 |
 
 另继承 [TTyCustomEdit](edit.md) 的全部已发布属性(`Text` / `Alignment` / `ReadOnly` / `MaxLength` / `OnChange` …)与 `Modified` 脏标记。构造时默认 `Alignment = taRightJustify`(数字右对齐)。
 
 ---
 
-## 4. 事件
+## 4. 事件与方法
 
-复用 `TTyEdit` 事件(`OnChange` 等)。见 [../events.md](../events.md)。
+复用 `TTyEdit` 事件(`OnChange` 等)。见 [../events.md](../events.md)。另外：
+
+| 成员 | 说明 |
+|------|------|
+| `OnInvalidExpression` | `AcceptExpressions` 打开时，回车或离开输入框而输入的内容算不出数值时触发。此时输入框已经恢复成原来的值 |
+| `StepValue(ADelta)` | 像用户操作一样加减 `ADelta`:只读时不动，会把 `Modified` 置为 `True`,`Wrap` 打开时在两端绕回。方向键、滚轮和数字微调框的按钮都走这里 |
+| `IsEmpty` | 输入框里没有数字(`EmptyAllowed` 的"没有值")时返回 `True` |
+
+派生类可以重写受保护的虚方法 `EvaluateExpression`(换成自己的算式求值，比如支持函数或单位)和 `WheelSteps`(滚轮什么时候步进，默认只在输入框有焦点时，免得滚动窗体时误改数值)。
 
 ---
 
@@ -47,6 +61,8 @@ uses tyControls.NumericEdit;
 - **聚焦**(`DoEnter`):去掉千分位,显示原始数字,方便编辑。
 - **失焦**(`DoExit`):解析当前文本 → 夹紧到 `[MinValue,MaxValue]` → 重新分组格式化。
 - **重新格式化不清 `Modified`:** 上面这三种重排(失焦分组、聚焦去分组、改 `Decimals`/`UseThousands`/`MinValue`/`MaxValue` 触发的重排)都只是控件按**同一个值**重新推导显示,不是程序覆盖用户的输入,因此 `Modified` 原样保留(原来是 `True` 就还是 `True`,原来是 `False` 也不会被凭空置脏)。只有程序写 `Value` / `Text` 才把它清成 `False`。跟 [TTySpinEdit](spinedit.md) 提交时的处理一致——同一个库里两个"数值输入框"必须对"用户碰过没有"给同一个答案。
+- **步进**(`KeyDown` / `DoMouseWheel`):上下方向键按 `SmallStep`、Page Up / Page Down 按 `LargeStep` 加减；应用的 `OnKeyDown` 先运行，把 `Key` 清零就不会步进。滚轮只在输入框有焦点时按 `SmallStep` 步进，没有焦点或步长为 0 时把滚轮留给外层的滚动容器。
+- **显示格式**(`DisplayFormat`):控件记住失焦时显示的文字和它代表的值，所以 `(1,234.50)`、`1.2E+03` 这类读回来不是原数的文字，`Value` 仍然是原来的数。
 - 视觉全部来自 `'TyEdit'`。
 
 ---

@@ -13,7 +13,37 @@ uses
 function TyToggleKnobX(ATrackWidthDev, AMarginDev, AKnobSideDev: Integer;
   AProgress: Single): Integer;
 
+const
+  { #424: the theme key of the state text (StateCaptions) beside a switch. }
+  TyToggleSwitchStateKey = 'TyToggleSwitchState';
+
 type
+  TTyCustomToggleSwitch = class;
+
+  { #424: the two texts a switch shows beside itself while ShowStateCaption is on -- VCL's
+    TToggleSwitchStateCaptions. Their defaults are the resourcestrings rsTyToggleSwitchOn /
+    rsTyToggleSwitchOff ('On' / 'Off', translated with the rest of the library), and a text is
+    only written to the form when it differs from that default -- so a form made in one language
+    shows the other language's words. }
+  TTyToggleSwitchStateCaptions = class(TPersistent)
+  private
+    FOwner: TTyCustomToggleSwitch;
+    FCaptionOn: string;
+    FCaptionOff: string;
+    procedure SetCaptionOn(const AValue: string);
+    procedure SetCaptionOff(const AValue: string);
+    function IsCaptionOnStored: Boolean;
+    function IsCaptionOffStored: Boolean;
+  protected
+    function GetOwner: TPersistent; override;
+  public
+    constructor Create(AOwner: TTyCustomToggleSwitch);
+    procedure Assign(Source: TPersistent); override;
+  published
+    property CaptionOn: string read FCaptionOn write SetCaptionOn stored IsCaptionOnStored;
+    property CaptionOff: string read FCaptionOff write SetCaptionOff stored IsCaptionOffStored;
+  end;
+
   TTyCustomToggleSwitch = class(TTyCustomControl, ITyActionCheckable)
   private
     FSpaceDown: Boolean;   // Space held down on it; it toggles on the key-up (#151)
@@ -23,11 +53,29 @@ type
     FAnimationsEnabled: Boolean;
     FTimer: TTimer;
     FRefitting: Boolean;   // guards the AutoSize re-fit in Invalidate against re-entry
+    FStateCaptions: TTyToggleSwitchStateCaptions;
+    FShowStateCaption: Boolean;
+    FAlignment: TLeftRight;
+    FReadOnly: Boolean;
     procedure SetChecked(const AValue: Boolean);
     procedure EnsureTimer;
     procedure HandleTimer(Sender: TObject);
     function GetKnobAnimProgress: Single;
+    procedure SetStateCaptions(AValue: TTyToggleSwitchStateCaptions);
+    procedure SetShowStateCaption(AValue: Boolean);
+    procedure SetAlignment(AValue: TLeftRight);
   protected
+    { #424: the style the state text is drawn with: TyToggleSwitchState in the switch's class and
+      states (on = tysActive), with the switch's font and StyleOverride laid over it (PartStyle);
+      what that rule leaves out -- the ink, a font -- is the switch's own, so a switch on the
+      title bar keeps its title-bar ink without a rule of its own. Measure with what you draw. }
+    function StateStyle: TTyStyleSet;
+    { #424: the room the state text takes beside the switch, device px at APPI: AWidth the wider
+      of the two texts, so the caption after it does not move when the switch flips, AHeight its
+      line ('Ag'). Both 0 while ShowStateCaption is off. }
+    procedure MeasureStateCaption(APPI: Integer; out AWidth, AHeight: Integer);
+    { #424: the state text shown now -- CaptionOn or CaptionOff. }
+    function StateText: string;
     { Every change of Checked -- a click, a key, Toggle, code -- ends here, AValue differing
       from Checked: the knob moves, then OnChange fires. A descendant that must ask before the
       switch flips, or act after it, overrides this (the data-aware switch writes its field). }
@@ -113,9 +161,26 @@ type
       to match is what lets a host turn it OFF in the .lfm — against the inherited
       `default False` that value is dropped as "already the default". }
     property TabStop default True;
-    // Optional text label drawn to the RIGHT of the switch (TToggleBox parity).
+    // Optional text label drawn beside the switch -- to its RIGHT by default (Alignment).
     // Empty (the default) renders the bare switch unchanged.
     property Caption;
+    { #424: VCL's StateCaptions -- the On / Off texts shown while ShowStateCaption is on. }
+    property StateCaptions: TTyToggleSwitchStateCaptions read FStateCaptions write SetStateCaptions;
+    { #424: show CaptionOn or CaptionOff right beside the switch, the Caption (if any) after it.
+      The slot is as wide as the wider of the two, so nothing moves when the switch flips; the
+      text is drawn as TyToggleSwitchState (tysActive while on). OFF by default -- VCL's is on,
+      but a switch already on a form must not grow a text. }
+    property ShowStateCaption: Boolean read FShowStateCaption write SetShowStateCaption default False;
+    { #424: which side the texts are on -- VCL's (and the check box's) TLeftRight.
+      taRightJustify (the default, as always): the switch at the left edge, the texts after it.
+      taLeftJustify: the switch at the RIGHT edge, the state text beside it and the Caption from
+      the left edge -- the settings-page row, 'Wi-Fi ........ On [switch]'. }
+    property Alignment: TLeftRight read FAlignment write SetAlignment default taRightJustify;
+    { #424: the user cannot flip it -- a click, Space and the accelerator do nothing (no
+      OnChange, no OnClick) -- yet it looks as it always does, not disabled, and keeps the focus
+      and the Tab order. Code still sets Checked and calls Toggle; an action still drives it.
+      VCL: TToggleSwitch.ReadOnly. }
+    property ReadOnly: Boolean read FReadOnly write FReadOnly default False;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   protected
     property Checked: Boolean read FChecked write SetChecked default False;
@@ -184,9 +249,68 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
+    property ReadOnly;
   end;
 
 implementation
+
+uses
+  tyControls.StrConsts;
+
+{ TTyToggleSwitchStateCaptions }
+
+constructor TTyToggleSwitchStateCaptions.Create(AOwner: TTyCustomToggleSwitch);
+begin
+  inherited Create;
+  FOwner := AOwner;
+  FCaptionOn := rsTyToggleSwitchOn;
+  FCaptionOff := rsTyToggleSwitchOff;
+end;
+
+function TTyToggleSwitchStateCaptions.GetOwner: TPersistent;
+begin
+  Result := FOwner;
+end;
+
+procedure TTyToggleSwitchStateCaptions.Assign(Source: TPersistent);
+begin
+  if Source is TTyToggleSwitchStateCaptions then
+  begin
+    FCaptionOn := TTyToggleSwitchStateCaptions(Source).FCaptionOn;
+    FCaptionOff := TTyToggleSwitchStateCaptions(Source).FCaptionOff;
+    if FOwner <> nil then FOwner.Invalidate;
+  end
+  else
+    inherited Assign(Source);
+end;
+
+procedure TTyToggleSwitchStateCaptions.SetCaptionOn(const AValue: string);
+begin
+  if FCaptionOn = AValue then Exit;
+  FCaptionOn := AValue;
+  { The slot is the wider text: AutoSize and the floor follow (the switch's Invalidate). }
+  if FOwner <> nil then FOwner.Invalidate;
+end;
+
+procedure TTyToggleSwitchStateCaptions.SetCaptionOff(const AValue: string);
+begin
+  if FCaptionOff = AValue then Exit;
+  FCaptionOff := AValue;
+  if FOwner <> nil then FOwner.Invalidate;
+end;
+
+function TTyToggleSwitchStateCaptions.IsCaptionOnStored: Boolean;
+begin
+  Result := FCaptionOn <> rsTyToggleSwitchOn;
+end;
+
+function TTyToggleSwitchStateCaptions.IsCaptionOffStored: Boolean;
+begin
+  Result := FCaptionOff <> rsTyToggleSwitchOff;
+end;
 
 function TyToggleKnobX(ATrackWidthDev, AMarginDev, AKnobSideDev: Integer;
   AProgress: Single): Integer;
@@ -216,6 +340,8 @@ begin
   FKnobAnim.Target := 0;
   FKnobAnim.DurationMs := 120;
   FKnobAnim.Easing := teEaseOutCubic;
+  FStateCaptions := TTyToggleSwitchStateCaptions.Create(Self);
+  FAlignment := taRightJustify;   // the texts to the right of the switch, as always
   Height := TyDensityHeight(ActiveController, 24);   { classic 24 / modern --control-height }
   Width := MulDiv(Height, 44, 24);                   { keep the 44:24 pill aspect at any density }
   TyAccelRegister(Self);   // repaint when Alt shows the underline
@@ -228,6 +354,78 @@ begin
   FreeAndNil(FTimer);
   TyAccelUnregister(Self);
   inherited Destroy;
+  FreeAndNil(FStateCaptions);   // after inherited: a last Invalidate may still measure it
+end;
+
+procedure TTyCustomToggleSwitch.SetStateCaptions(AValue: TTyToggleSwitchStateCaptions);
+begin
+  FStateCaptions.Assign(AValue);
+end;
+
+procedure TTyCustomToggleSwitch.SetShowStateCaption(AValue: Boolean);
+begin
+  if FShowStateCaption = AValue then Exit;
+  FShowStateCaption := AValue;
+  Invalidate;   // a strip more or less: the floor and AutoSize follow (see Invalidate)
+end;
+
+procedure TTyCustomToggleSwitch.SetAlignment(AValue: TLeftRight);
+begin
+  if FAlignment = AValue then Exit;
+  FAlignment := AValue;
+  Invalidate;   // the same parts, the other way round: no size changes
+end;
+
+function TTyCustomToggleSwitch.StateText: string;
+begin
+  if FChecked then
+    Result := FStateCaptions.CaptionOn
+  else
+    Result := FStateCaptions.CaptionOff;
+end;
+
+function TTyCustomToggleSwitch.StateStyle: TTyStyleSet;
+var
+  S: TTyStyleSet;
+begin
+  S := CurrentStyle;
+  Result := PartStyle(TyToggleSwitchStateKey, StyleClass, CurrentStates);
+  if not (tpTextColor in Result.Present) then
+  begin
+    Result.TextColor := S.TextColor;
+    Include(Result.Present, tpTextColor);
+  end;
+  if not (tpFontName in Result.Present) then Result.FontName := S.FontName;
+  if not (tpFontSize in Result.Present) then Result.FontSize := S.FontSize;
+  if not (tpFontWeight in Result.Present) then Result.FontWeight := S.FontWeight;
+end;
+
+procedure TTyCustomToggleSwitch.MeasureStateCaption(APPI: Integer; out AWidth, AHeight: Integer);
+var
+  P: TTyPainter;
+  S: TTyStyleSet;
+  fs, w: Integer;
+begin
+  AWidth := 0;
+  AHeight := 0;
+  if not FShowStateCaption or (FStateCaptions = nil) then Exit;
+  S := StateStyle;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(nil, Rect(0, 0, 1, 1), APPI);   // measure only (see MeasureCaption)
+    fs := ResolveFontSize(S);
+    AHeight := P.MeasureText('Ag', S.FontName, fs, S.FontWeight).cy;
+    if FStateCaptions.CaptionOn <> '' then
+      AWidth := P.MeasureText(FStateCaptions.CaptionOn, S.FontName, fs, S.FontWeight).cx;
+    if FStateCaptions.CaptionOff <> '' then
+    begin
+      w := P.MeasureText(FStateCaptions.CaptionOff, S.FontName, fs, S.FontWeight).cx;
+      if w > AWidth then AWidth := w;
+    end;
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
 end;
 
 function TTyCustomToggleSwitch.DisplayCaption: string;
@@ -359,7 +557,7 @@ end;
 procedure TTyCustomToggleSwitch.CalculatePreferredSize(var PreferredWidth,
   PreferredHeight: Integer; WithThemeSpace: Boolean);
 var
-  ppi, devH, switchW, tw, th: Integer;
+  ppi, devH, switchW, tw, th, sw, sh: Integer;
 begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
@@ -377,6 +575,12 @@ begin
     padding:预留必须等于绘制,多算和少算一样是撒谎。) }
   if Caption <> '' then
     Inc(PreferredWidth, MulDiv(TyCheckBoxGap, ppi, 96) + tw);
+  { #424: the state text's slot (the wider of the two texts) and its gap, either side. }
+  if FShowStateCaption then
+  begin
+    MeasureStateCaption(ppi, sw, sh);
+    Inc(PreferredWidth, MulDiv(TyCheckBoxGap, ppi, 96) + sw);
+  end;
   if PreferredWidth < 1 then PreferredWidth := 1;
   { 只管宽度 —— 0 是 LCL 的"这个轴上没有意见",高度就留给排版方。开关同时提议高度,就会和
     任何钉死高度的容器打架(TTyToolBar 把每个子控件都压到 ButtonHeight),两边来回弹到 LCL
@@ -387,10 +591,10 @@ end;
 
 procedure TTyCustomToggleSwitch.DoUpdateSizeConstraints;
 var
-  ppi, tw, th, prefW, prefH: Integer;
+  ppi, tw, th, prefW, prefH, sw, sh: Integer;
 begin
   if csDestroying in ComponentState then Exit;
-  if Caption = '' then
+  if (Caption = '') and not FShowStateCaption then
   begin
     { 没有标题就没有会被裁掉的墨迹:药丸是照客户区画的(RenderTo 里 R = FullR),给多大画
       多大,滑块也是从高度推的 —— 一个 20x14 的裸开关画出来仍然是一个完整的小开关,没有
@@ -411,7 +615,10 @@ begin
   MeasureCaption(ppi, tw, th);
   Constraints.MinWidth := prefW;
   { 高度就是标题的墨迹本身:这条绘制路径不用 padding 令牌(主题也没给它),而药丸和滑块
-    都是按高度推出来的 —— 只有标题的墨迹是字体定死的、不会跟着盒子缩。 }
+    都是按高度推出来的 —— 只有标题的墨迹是字体定死的、不会跟着盒子缩。
+    #424: the state text's line too, which a theme may give a font of its own. }
+  MeasureStateCaption(ppi, sw, sh);
+  if sh > th then th := sh;
   Constraints.MinHeight := th;
 end;
 
@@ -457,6 +664,10 @@ end;
 procedure TTyCustomToggleSwitch.Click;
 begin
   if not IsEnabled then Exit;
+  { #424: read-only, the user's click -- the mouse, Space's key-up, the accelerator, all of
+    which come here -- changes nothing and so reports nothing, as the data-aware switch refuses
+    a flip its dataset will not take. }
+  if FReadOnly then Exit;
   Toggle;
   inherited Click;
 end;
@@ -466,8 +677,9 @@ begin
   if not IsEnabled then Exit;
   inherited KeyDown(Key, Shift);
   { #144: Space only. Enter goes on to the form's default button, as a native check box lets
-    it; it toggled the switch and was swallowed. }
-  if Key = VK_SPACE then
+    it; it toggled the switch and was swallowed. #424: read-only, Space is not armed (and is
+    left to go on, as any key the switch does not use). }
+  if (Key = VK_SPACE) and not FReadOnly then
   begin
     FSpaceDown := True;   // the key-up toggles
     Key := 0;
@@ -507,11 +719,13 @@ var
   R, FullR, CaptionRect: TRect;
   TrackRadius: Integer;
   DevH, Margin, KnobSide, KnobLogical, KnobX, KnobRadiusLogical: Integer;
-  SwitchW, Gap: Integer;
-  KnobRect: TRect;
+  SwitchW, Gap, stateW, stateH: Integer;
+  KnobRect, StripR, StateR: TRect;
   KnobFill: TTyFill;
+  StS: TTyStyleSet;
   dispCap: string;
   mp: Integer;
+  hasText: Boolean;
 begin
   P := TTyPainter.Create;
   try
@@ -533,14 +747,21 @@ begin
     TyFillParentBg(Self, P, FullR, S);
 
     DevH := R.Bottom - R.Top;
-    if Caption <> '' then
+    { #424: the state text counts as text too -- with either, the switch keeps its own zone. }
+    hasText := (Caption <> '') or FShowStateCaption;
+    if hasText then
     begin
       // Natural switch width keeps the default 44:24 aspect (→ exactly 44 dev-px
       // at the 24px default height), purely height-derived so it is theme-safe.
       SwitchW := MulDiv(DevH, 44, 24);
       if SwitchW > (FullR.Right - FullR.Left) then
         SwitchW := FullR.Right - FullR.Left;
-      R.Right := R.Left + SwitchW;
+      { #424: Alignment = taLeftJustify puts the texts on the left, so the switch goes to the
+        right edge; the default keeps it at the left edge, where it always was. }
+      if FAlignment = taLeftJustify then
+        R.Left := R.Right - SwitchW
+      else
+        R.Right := R.Left + SwitchW;
     end;
 
     // Build a track style with a pill border-radius.
@@ -568,6 +789,9 @@ begin
     KnobX := TyToggleKnobX(R.Right - R.Left, Margin, KnobSide, FKnobAnim.Eased);
 
     KnobRect := Rect(KnobX, Margin, KnobX + KnobSide, Margin + KnobSide);
+    { The knob rides the switch zone: from its left edge, which is 0 unless the zone is at the
+      right (#424). }
+    OffsetRect(KnobRect, R.Left, 0);
 
     // Knob is its own sub-element typeKey (TyToggleKnob): both its fill color and
     // its border-radius come from there, not the parent's TextColor/BorderRadius.
@@ -592,19 +816,55 @@ begin
     Include(KnobStyle.Present, tpBackground);
     TyFillSubElement(P, KnobRect, KnobStyle, TyUniformCorners(KnobRadiusLogical));
 
-    // Caption: drawn to the RIGHT of the switch zone, vertically centred, using
-    // the same style tokens captioned controls use (font/size/weight/text-color).
-    if Caption <> '' then
+    // Caption: drawn to the RIGHT of the switch zone (LEFT with Alignment = taLeftJustify),
+    // vertically centred, using the same style tokens captioned controls use
+    // (font/size/weight/text-color).
+    if hasText then
     begin
       // The caption strip sits OUTSIDE the narrowed track rect, so DrawFrame never
       // composited a backdrop there. On an image theme fill it with the form's photo
       // (no-op off-image/headless) so it is not a solid gap beside the switch.
-      FillSharpBackdrop(P, Rect(R.Right, FullR.Top, FullR.Right, FullR.Bottom));
+      if FAlignment = taLeftJustify then
+        StripR := Rect(FullR.Left, FullR.Top, R.Left, FullR.Bottom)
+      else
+        StripR := Rect(R.Right, FullR.Top, FullR.Right, FullR.Bottom);
+      FillSharpBackdrop(P, StripR);
       Gap := P.Scale(TyCheckBoxGap);
-      CaptionRect := Rect(R.Right + Gap, FullR.Top, FullR.Right, FullR.Bottom);
-      TyParseMnemonic(Caption, dispCap, mp);
-      P.DrawText(CaptionRect, dispCap, S.FontName, ResolveFontSize(S),
-        S.FontWeight, S.TextColor, taLeftJustify, tlCenter, True, TyAccelGatePos(mp));
+      if FAlignment = taLeftJustify then
+        CaptionRect := Rect(FullR.Left, FullR.Top, R.Left - Gap, FullR.Bottom)
+      else
+        CaptionRect := Rect(R.Right + Gap, FullR.Top, FullR.Right, FullR.Bottom);
+      if FShowStateCaption then
+      begin
+        { #424: the state text right beside the switch, in a slot as wide as the wider of the
+          two texts and hugging the switch; the caption takes what is left beyond it. }
+        StS := StateStyle;
+        MeasureStateCaption(APPI, stateW, stateH);
+        if FAlignment = taLeftJustify then
+        begin
+          StateR := Rect(CaptionRect.Right - stateW, CaptionRect.Top, CaptionRect.Right,
+            CaptionRect.Bottom);
+          if StateR.Left < CaptionRect.Left then StateR.Left := CaptionRect.Left;
+          P.DrawText(StateR, StateText, StS.FontName, ResolveFontSize(StS), StS.FontWeight,
+            StS.TextColor, taRightJustify, tlCenter, True);
+          CaptionRect.Right := StateR.Left - Gap;
+        end
+        else
+        begin
+          StateR := Rect(CaptionRect.Left, CaptionRect.Top, CaptionRect.Left + stateW,
+            CaptionRect.Bottom);
+          if StateR.Right > CaptionRect.Right then StateR.Right := CaptionRect.Right;
+          P.DrawText(StateR, StateText, StS.FontName, ResolveFontSize(StS), StS.FontWeight,
+            StS.TextColor, taLeftJustify, tlCenter, True);
+          CaptionRect.Left := StateR.Right + Gap;
+        end;
+      end;
+      if Caption <> '' then
+      begin
+        TyParseMnemonic(Caption, dispCap, mp);
+        P.DrawText(CaptionRect, dispCap, S.FontName, ResolveFontSize(S),
+          S.FontWeight, S.TextColor, taLeftJustify, tlCenter, True, TyAccelGatePos(mp));
+      end;
     end;
 
     P.EndPaint;

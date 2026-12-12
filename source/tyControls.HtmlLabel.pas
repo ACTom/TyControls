@@ -15,7 +15,7 @@ unit tyControls.HtmlLabel;
   measurement and a live window). }
 interface
 uses
-  Classes, SysUtils, StrUtils, Types, Math, Controls, Graphics, LCLType, LMessages, LazUTF8,
+  Classes, SysUtils, StrUtils, Types, Math, Controls, Graphics, LCLType, LCLIntf, LMessages, LazUTF8,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Painter, tyControls.Base,
   tyControls.Controller, tyControls.StyleModel;
@@ -35,10 +35,14 @@ type
   end;
   TTyHtmlRunArray = array of TTyHtmlRun;
 
-  { A laid-out fragment: a run plus the client-space rectangle it occupies. }
+  { A laid-out fragment: a run plus the client-space rectangle it occupies. Link is the
+    index of the link it belongs to (#426: the label's links in reading order -- runs with
+    the same href one after another, a <br> inside them included, are one link), -1 for
+    plain text. }
   TTyHtmlFrag = record
     Run: TTyHtmlRun;
     Rect: TRect;
+    Link: Integer;
   end;
   TTyHtmlFragArray = array of TTyHtmlFrag;
 
@@ -53,7 +57,18 @@ type
     FOnLinkClick: TTyHtmlLinkEvent;
     FOverLink: Boolean;      { hovering a link -> Cursor forced to crHandPoint }
     FSavedCursor: TCursor;   { the app's Cursor, saved on link-enter, restored on leave }
+    { #426: the links (see TTyHtmlFrag.Link): each run's link, each link's href, and the one
+      that has the keyboard (-1 = none). }
+    FRunLink: array of Integer;
+    FLinkHref: array of string;
+    FFocusLink: Integer;
+    FSpaceDown: Boolean;     { Space held on a link: it is opened on the key-up }
     procedure SetHtml(const AValue: string);
+    procedure IndexLinks;
+    procedure SetFocusedLink(AValue: Integer);
+    { The link the keyboard goes to next (AForward) or before, from FocusedLink; -1 = none. }
+    function NextLink(AForward: Boolean): Integer;
+    procedure ActivateLink(AIndex: Integer);
     procedure SetWordWrap(AValue: Boolean);
     { Wrap FRuns into positioned fragments within [AContentLeft .. AContentLeft+AContentWidth],
       filling FLayout; returns the used extents (device px). AContentWidth is only honored
@@ -79,8 +94,44 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #426: a press on a link gives it the keyboard (the ring goes where the click went). }
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { #426, the keyboard on the links (TabStop on): Tab and Shift+Tab step through them before
+      leaving the label, the arrows step without leaving (Left / Up back, Right / Down on; Left
+      and Right the other way under a right-to-left layout), Enter opens the link at once and
+      Space on its key-up -- OnLinkClick, as a click. }
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    procedure KeyUp(var Key: Word; Shift: TShiftState); override;
+    { Tab is asked for only while there is a link to go to that way, so after the last one
+      (before the first) the form's Tab takes the focus on. }
+    procedure CMWantSpecialKey(var Message: TLMKey); message CM_WANTSPECIALKEY;
+    { Coming in by Tab: the first link (Shift+Tab: the last); by a click: the press decides;
+      from code: the link it had, or the first. }
+    procedure DoEnter; override;
+    procedure DoExit; override;
+    { The modifier keys and buttons held now, and whether Tab is down -- what CM_ENTER does not
+      carry; virtual so a test can hold them (as TTyMultiTrackBarBase's). }
+    function KeyShiftState: TShiftState; virtual;
+    function TabHeld: Boolean; virtual;
+    { The focus ring is drawn while this is True -- Focused; virtual so a test can draw it
+      without a window that has the focus. }
+    function LinkHasFocus: Boolean; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    { #426: only a tab stop takes the focus -- see TTyLinkLabel.CanFocus: the arrow keys reached
+      a label with TabStop off, put its first link under the keyboard, and Enter fired
+      OnLinkClick. A click on a link still fires it. }
+    function CanFocus: Boolean; override;
+    { #426: how many links the markup has. }
+    function LinkCount: Integer;
+    { #426: the index of the link under client point (X, Y) -- what a click there opens --
+      or -1. }
+    function LinkIndexAt(X, Y: Integer): Integer;
+    { #426: link AIndex's href; out of range raises EListError. }
+    function LinkHref(AIndex: Integer): string;
+    { #426: the link the keyboard is on -- its ring shows while the label has the focus, and
+      Enter or Space opens it; -1 = none. Out of range sets -1. }
+    property FocusedLink: Integer read FFocusLink write SetFocusedLink;
   protected
     property Html: string read FHtml write SetHtml;
     property WordWrap: Boolean read FWordWrap write SetWordWrap default True;
@@ -425,8 +476,209 @@ constructor TTyCustomHtmlLabel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FWordWrap := True;
+  FFocusLink := -1;
   TabStop := False;   // a label is not a tab stop by default
   SetInitialBounds(0, 0, 120, 20);
+end;
+
+procedure TTyCustomHtmlLabel.IndexLinks;
+var
+  i, prev: Integer;
+begin
+  SetLength(FRunLink, Length(FRuns));
+  SetLength(FLinkHref, 0);
+  prev := -1;   // the last run with text: its link carries on into an equal href
+  for i := 0 to High(FRuns) do
+  begin
+    FRunLink[i] := -1;
+    if FRuns[i].LineBreak then
+      Continue;   // a <br> belongs to no link, and does not end the one around it
+    if FRuns[i].Href <> '' then
+    begin
+      if (prev >= 0) and (FRunLink[prev] >= 0) and (FRuns[prev].Href = FRuns[i].Href) then
+        FRunLink[i] := FRunLink[prev]
+      else
+      begin
+        SetLength(FLinkHref, Length(FLinkHref) + 1);
+        FLinkHref[High(FLinkHref)] := FRuns[i].Href;
+        FRunLink[i] := High(FLinkHref);
+      end;
+    end;
+    prev := i;
+  end;
+  if FFocusLink > High(FLinkHref) then FFocusLink := -1;
+end;
+
+function TTyCustomHtmlLabel.CanFocus: Boolean;
+begin
+  Result := TabStop and inherited CanFocus;
+end;
+
+function TTyCustomHtmlLabel.LinkCount: Integer;
+begin
+  Result := Length(FLinkHref);
+end;
+
+function TTyCustomHtmlLabel.LinkHref(AIndex: Integer): string;
+begin
+  if (AIndex < 0) or (AIndex > High(FLinkHref)) then
+    raise EListError.CreateFmt('%s link %d out of bounds 0 .. %d',
+      [ClassName, AIndex, High(FLinkHref)]);
+  Result := FLinkHref[AIndex];
+end;
+
+procedure TTyCustomHtmlLabel.SetFocusedLink(AValue: Integer);
+begin
+  if (AValue < 0) or (AValue > High(FLinkHref)) then AValue := -1;
+  if FFocusLink = AValue then Exit;
+  FFocusLink := AValue;
+  Invalidate;
+end;
+
+function TTyCustomHtmlLabel.NextLink(AForward: Boolean): Integer;
+begin
+  Result := -1;
+  if Length(FLinkHref) = 0 then Exit;
+  if FFocusLink < 0 then
+  begin
+    if AForward then Result := 0 else Result := High(FLinkHref);
+    Exit;
+  end;
+  if AForward then Result := FFocusLink + 1 else Result := FFocusLink - 1;
+  if (Result < 0) or (Result > High(FLinkHref)) then Result := -1;
+end;
+
+procedure TTyCustomHtmlLabel.ActivateLink(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(FLinkHref)) then Exit;
+  if Assigned(FOnLinkClick) then FOnLinkClick(Self, FLinkHref[AIndex]);
+end;
+
+function TTyCustomHtmlLabel.KeyShiftState: TShiftState;
+begin
+  Result := GetKeyShiftState;
+  if GetKeyState(VK_LBUTTON) < 0 then Include(Result, ssLeft);
+  if GetKeyState(VK_RBUTTON) < 0 then Include(Result, ssRight);
+  if GetKeyState(VK_MBUTTON) < 0 then Include(Result, ssMiddle);
+end;
+
+function TTyCustomHtmlLabel.TabHeld: Boolean;
+begin
+  Result := GetKeyState(VK_TAB) < 0;
+end;
+
+function TTyCustomHtmlLabel.LinkHasFocus: Boolean;
+begin
+  Result := Focused;
+end;
+
+procedure TTyCustomHtmlLabel.CMWantSpecialKey(var Message: TLMKey);
+var
+  sh: TShiftState;
+begin
+  if (Message.CharCode = VK_TAB) and Enabled and (FFocusLink >= 0) then
+  begin
+    sh := KeyShiftState;
+    if (sh * [ssCtrl, ssAlt, ssMeta] = []) and (NextLink(not (ssShift in sh)) >= 0) then
+    begin
+      Message.Result := 1;
+      Exit;
+    end;
+  end;
+  inherited;
+end;
+
+procedure TTyCustomHtmlLabel.DoEnter;
+var
+  sh: TShiftState;
+begin
+  sh := KeyShiftState;
+  if (Length(FLinkHref) > 0) and (sh * [ssLeft, ssRight, ssMiddle] = []) then
+  begin
+    if TabHeld then
+    begin
+      if ssShift in sh then FocusedLink := High(FLinkHref) else FocusedLink := 0;
+    end
+    else if FFocusLink < 0 then
+      FocusedLink := 0;
+  end;
+  inherited DoEnter;
+end;
+
+procedure TTyCustomHtmlLabel.DoExit;
+begin
+  FSpaceDown := False;
+  inherited DoExit;
+end;
+
+procedure TTyCustomHtmlLabel.KeyDown(var Key: Word; Shift: TShiftState);
+var
+  back, fwd: Word;
+  n: Integer;
+begin
+  inherited KeyDown(Key, Shift);
+  if (Key = 0) or not IsEnabled or (Length(FLinkHref) = 0) then Exit;
+  if Shift * [ssCtrl, ssAlt, ssMeta] <> [] then Exit;
+  if IsRightToLeft then
+  begin
+    back := VK_RIGHT;
+    fwd := VK_LEFT;
+  end
+  else
+  begin
+    back := VK_LEFT;
+    fwd := VK_RIGHT;
+  end;
+  if Key = VK_TAB then
+  begin
+    { Here only when CMWantSpecialKey asked for it: there is a link that way. }
+    n := NextLink(not (ssShift in Shift));
+    if n >= 0 then
+    begin
+      FocusedLink := n;
+      Key := 0;
+    end;
+  end
+  else if (Key = back) or (Key = VK_UP) or (Key = fwd) or (Key = VK_DOWN) then
+  begin
+    n := NextLink((Key = fwd) or (Key = VK_DOWN));
+    if n >= 0 then FocusedLink := n;
+    Key := 0;   // the arrows stay in the label, at the ends too
+  end
+  else if (Key = VK_RETURN) and (FFocusLink >= 0) then
+  begin
+    Key := 0;
+    ActivateLink(FFocusLink);
+  end
+  else if (Key = VK_SPACE) and (FFocusLink >= 0) then
+  begin
+    FSpaceDown := True;
+    Key := 0;
+  end;
+end;
+
+procedure TTyCustomHtmlLabel.KeyUp(var Key: Word; Shift: TShiftState);
+begin
+  inherited KeyUp(Key, Shift);
+  if (Key = VK_SPACE) and FSpaceDown then
+  begin
+    FSpaceDown := False;
+    Key := 0;
+    if IsEnabled then ActivateLink(FFocusLink);
+  end;
+end;
+
+procedure TTyCustomHtmlLabel.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  i: Integer;
+begin
+  if Button = mbLeft then
+  begin
+    EnsureLayout;
+    i := LinkIndexAt(X, Y);
+    if i >= 0 then FocusedLink := i;
+  end;
+  inherited MouseDown(Button, Shift, X, Y);
 end;
 
 function TTyCustomHtmlLabel.GetStyleTypeKey: string;
@@ -442,6 +694,7 @@ begin
   if FHtml = AValue then Exit;
   FHtml := AValue;
   FRuns := TyHtmlParse(FHtml);
+  IndexLinks;
   SetLength(FLayout, 0);   // force a re-layout
   if AutoSize then
   begin
@@ -533,6 +786,7 @@ var
     end;
     frags[nf].Run := run;
     frags[nf].Run.Text := ATok;
+    if ii <= High(FRunLink) then frags[nf].Link := FRunLink[ii] else frags[nf].Link := -1;
     frags[nf].Rect := Rect(penX, 0, penX + w, rh);   // Rect.Bottom carries the height for now
     fragLine[nf] := curLine;
     Inc(nf);
@@ -688,6 +942,19 @@ begin
   BuildLayout(cl, ct, cw, ppi, ew, eh);
 end;
 
+function TTyCustomHtmlLabel.LinkIndexAt(X, Y: Integer): Integer;
+var
+  ii: Integer;
+  pt: TPoint;
+begin
+  Result := -1;
+  EnsureLayout;   // public: a caller may ask before the first paint
+  pt := Point(X, Y);
+  for ii := 0 to High(FLayout) do
+    if (FLayout[ii].Link >= 0) and PtInRect(FLayout[ii].Rect, pt) then
+      Exit(FLayout[ii].Link);
+end;
+
 function TTyCustomHtmlLabel.LinkAt(X, Y: Integer): string;
 var
   ii: Integer;
@@ -750,7 +1017,9 @@ end;
 procedure TTyCustomHtmlLabel.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
-  S, ov: TTyStyleSet;
+  S, ov, FrameS, FocS: TTyStyleSet;
+  ring: TRect;
+  off, jj: Integer;
   fb: TBGRABitmap;
   contentRect: TRect;
   cl, ct, cw, ew, eh, baseSize, ii, th, ly, thd: Integer;
@@ -767,7 +1036,13 @@ begin
     // Fill the (transparent-fill) label background + honor disabled opacity, and
     // composite the parent backdrop behind this windowed control.
     contentRect := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
-    DrawFrame(P, contentRect, S);
+    { #426: the :focus outline is drawn below -- round the focused LINK, or round the whole
+      label when no link has the keyboard (no links, or the focus came by a click on plain
+      text). Not by DrawFrame: the rule's outline-offset is negative (the ring stands out from
+      the link), and round the control that put it outside the window, where nothing shows. }
+    FrameS := S;
+    Exclude(FrameS.Present, tpOutline);
+    DrawFrame(P, contentRect, FrameS);
 
     cl := P.Scale(S.Padding.Left);
     ct := P.Scale(S.Padding.Top);
@@ -812,6 +1087,41 @@ begin
         ly := (rr.Top + rr.Bottom) div 2;
         fb.FillRect(rr.Left, ly, rr.Right, ly + thd,
           TyColorToBGRA(col), dmDrawWithTransparency);
+      end;
+    end;
+    { #426: the focus ring round the link the keyboard is on -- one ring per line it runs over
+      (its fragments on that line, side by side), outline-offset from them (negative = out),
+      kept inside the label so the window does not cut it off. }
+    if LinkHasFocus then FocS := StyleInState(CurrentStates + [tysFocused]);
+    if LinkHasFocus and (FFocusLink < 0) and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
+      { No link has the keyboard: the ring round the label, inside it. }
+      P.StrokeBorder(contentRect, TyEffectiveCorners(FocS), FocS.OutlineWidth, FocS.OutlineColor)
+    else if LinkHasFocus and (tpOutline in FocS.Present) and (FocS.OutlineWidth > 0) then
+    begin
+      off := P.Scale(FocS.OutlineOffset);
+      ii := 0;
+      while ii <= High(FLayout) do
+      begin
+        if FLayout[ii].Link <> FFocusLink then
+        begin
+          Inc(ii);
+          Continue;
+        end;
+        ring := FLayout[ii].Rect;
+        jj := ii + 1;
+        while (jj <= High(FLayout)) and (FLayout[jj].Link = FFocusLink) and
+              (FLayout[jj].Rect.Top = FLayout[ii].Rect.Top) do
+        begin
+          UnionRect(ring, ring, FLayout[jj].Rect);
+          Inc(jj);
+        end;
+        InflateRect(ring, -off, -off);
+        if ring.Left < contentRect.Left then ring.Left := contentRect.Left;
+        if ring.Top < contentRect.Top then ring.Top := contentRect.Top;
+        if ring.Right > contentRect.Right then ring.Right := contentRect.Right;
+        if ring.Bottom > contentRect.Bottom then ring.Bottom := contentRect.Bottom;
+        P.StrokeBorder(ring, TyEffectiveCorners(FocS), FocS.OutlineWidth, FocS.OutlineColor);
+        ii := jj;
       end;
     end;
     P.EndPaint;

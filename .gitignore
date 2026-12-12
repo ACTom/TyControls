@@ -31,6 +31,7 @@ backup/
 /tycontrols.pas
 /tycontrols_dt.pas
 /tycontrols_db.pas
+/tycontrols_print.pas
 
 # Lazarus IDE 全局包链接缓存（机器相关，lazbuild --pcp 写出，不应入库）
 packagefiles.xml

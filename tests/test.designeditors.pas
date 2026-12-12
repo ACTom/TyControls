@@ -24,7 +24,7 @@ unit test.designeditors;
 interface
 
 uses
-  Classes, SysUtils, StrUtils, TypInfo, fpcunit, testregistry,
+  Classes, SysUtils, StrUtils, TypInfo, fpcunit, testregistry, Menus,
   test.designregistry,
   { The classes the registrations name. Resolved by NAME through the class registry (the
     initialization block below), the same trick test.version.pas uses. }
@@ -37,9 +37,9 @@ uses
   tyControls.ImageCollection, tyControls.ToolWindows, tyControls.Icons.Lucide,
   tyControls.DB.Lists, tyControls.NumericEdit, tyControls.AdvancedComboBox,
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
-  tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
-  tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
-  tyControls.EditButton,
+  tyControls.BalloonHint, tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
+  tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
+  tyControls.EditButton, tyControls.UpDown, tyControls.ExPanel, tyControls.CoolBar, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
 
 type
@@ -606,7 +606,12 @@ end;
 { #334 review: the edit button's ImageName / ImageIndex had no editor -- only the glyph buttons'
   were registered -- so the inspector showed a bare edit box where every other control lists the
   list's names and pictures. Every palette class that publishes the pair has to be covered by a
-  registration on itself or an ancestor (the IDE matches by InheritsFrom). }
+  registration on itself or an ancestor (the IDE matches by InheritsFrom).
+  #451: a menu item (TTyMenuItem) is LCL's TMenuItem with two more properties; its ImageIndex is
+  TMenuItem's, picked from the menu's Images by the editor LCL registers for every ImageIndex
+  (graphpropedits: TImageIndexPropertyEditor on TPersistent), which knows menu items. The
+  library's editor speaks the Images + ImageName model of its own controls, so it is not
+  asked for there. }
 procedure TDesignEditorsTest.TestEveryImageNameAndIndexHasItsEditor;
 var
   regs, pop, gaps: TStringList;
@@ -642,8 +647,14 @@ begin
     begin
       cls := TClass(pop.Objects[i]);
       if cls = nil then Continue;
+      if cls.InheritsFrom(TMenuItem) then Continue;   // LCL's editor (see above)
       Check('ImageName', 'TTyImageNamePropertyEditor');
       Check('ImageIndex', 'TTyImageIndexPropertyEditor');
+      { #440: the task dialog's custom icons are the same pair under other names. }
+      Check('CustomMainIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomFooterIconName', 'TTyImageNamePropertyEditor');
+      Check('CustomMainIconIndex', 'TTyImageIndexPropertyEditor');
+      Check('CustomFooterIconIndex', 'TTyImageIndexPropertyEditor');
     end;
     j := gaps.Count;
     AssertEquals('palette classes whose ImageName / ImageIndex no editor covers:' + LineEnding +
@@ -660,11 +671,14 @@ initialization
     test: TestEveryRegistrationTargetsARealProperty fails (with the name) when it falls behind
     designtime/tyControls.Design.pas. }
   {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302), still registered
+  { Both ListView and ListGroupPanel declare TTyListGroup. The registration
+    spells out the unit so the designer always targets the list view's group. }
+  RegisterClassAlias(tyControls.ListView.TTyListGroup, 'tyControls.ListView.TTyListGroup');
   RegisterClasses([
     TTyGraphicControl, TTyCustomControl, TTyComponent, TTyStyleController, TTyForm,
     TTyFrame,
     TTyFormSurface, TTyPopupMenu, TTyPopover, TTyIconFont, TTyCharImage, TTyGlyphButtonBase,
-    TTyCustomEditButton,
+    TTyCustomEditButton, TTyEditSecondButton, TTyCustomUpDown,
     TTyRibbonPage, TTyCustomFileDialog, TTyFilterComboBox, TTySelectPathDialog,
     TTyShellComboBox, TTyShellListView, TTyShellTreeView,
     { 4.0: property editors registered on the custom classes, LCL style. }
@@ -685,8 +699,14 @@ initialization
     TTyImageItem,
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
-    TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
-    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem]);
+    TTyCustomBalloonHint, TTyCustomControlListButton, TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem, TTyNavigationViewItem,
+    { the header control's section, a collection item since 4.0 }
+    TTyHeaderSection,
+    { #440: the task dialog's custom icon names and indices. }
+    TTyCustomTaskDialog,
+    { #480 / #478: a collapsible panel's header icon, a cool bar band's icon. }
+    TTyCustomExPanel, TTyCoolBand]);
   {$POP}
   RegisterTest(TDesignEditorsTest);
 

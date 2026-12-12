@@ -33,11 +33,9 @@ type
     TToolButtonStyle members shadowed by these; qualify (`tyControls.ToolBar.tbsButton`) if a
     form really needs both.
 
-    All six are BUILT. Two of LCL's other properties are not, and for a reason worth recording:
-    TToolButton.Marked and TToolButton.Indeterminate are stored, invalidate, and are then read
-    by NOTHING in LCL's own Paint or GetButtonDrawDetail — they are lying properties in the
-    reference implementation, so copying them would import the defect this pass exists to
-    remove. TToolButton.MenuItem is absent too, but only for scope: it copies caption/enabled/
+    All six are BUILT. TToolButton.Marked and TToolButton.Indeterminate are stored and then read
+    by NOTHING in LCL's own Paint; here they are drawn (#449, VCL's meaning: see the
+    properties). TToolButton.MenuItem is absent, but only for scope: it copies caption/enabled/
     image/checked off a TMenuItem and pops it, which is a second menu model on top of
     DropdownMenu. }
   TTyToolButtonStyle = (
@@ -131,9 +129,13 @@ type
     existing lend-Images / adopt-ShowCaptions machinery reaches it with no new code.
 
     NOT from TTySpeedButton, deliberately — see Grouped. }
-  TTyCustomToolButton = class(TTyGlyphButtonBase, ITyPopoverObserver, ITyComponentReferrer)
+  TTyCustomToolButton = class(TTyGlyphButtonBase, ITyPopoverObserver, ITyComponentReferrer,
+    ITyActionCheckable)
   private
     FStyle: TTyToolButtonStyle;
+    { #449. VCL's TToolButton.Marked / Indeterminate. }
+    FMarked: Boolean;
+    FIndeterminate: Boolean;
     { #296. The popover dropped instead of a menu, not owned; and whether it was up when the
       left button went down -- the press that closes it must not open it again. }
     FDropdownPopover: TTyCustomPopover;
@@ -171,6 +173,17 @@ type
       group's own bookkeeping. (TTySpeedButton carries the same guard for the same reason.) }
     FInGroupUpdate: Boolean;
     procedure SetStyle(AValue: TTyToolButtonStyle);
+    procedure SetMarked(AValue: Boolean);
+    procedure SetIndeterminate(AValue: Boolean);
+    { #449. The marked look's fill, over the box inside the border, before the content. }
+    procedure PaintMarked(APainter: TTyPainter; const AStyle: TTyStyleSet);
+    { #449. The content as DrawContent draws it, with no indeterminate fade. }
+    procedure DrawContentParts(APainter: TTyPainter; const AContentRect: TRect;
+      const AStyle: TTyStyleSet);
+    { #296 / #449 review. The pressed background of a tbsDropDown's arrow zone while its popover
+      is up -- background, so DrawContent lays it before the content and outside the fade. }
+    procedure PaintPressedArrowZone(APainter: TTyPainter; const AContentRect: TRect;
+      const AStyle: TTyStyleSet);
     procedure SetGrouped(AValue: Boolean);
     procedure SetAllowAllUp(AValue: Boolean);
     procedure SetWrap(AValue: Boolean);
@@ -275,8 +288,23 @@ type
       as on a combo box. Space and Enter stay the button's click. }
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     { #296. A tbsButtonDrop is drawn pressed (:active) while its DropdownPopover is up; a
-      tbsDropDown only in its arrow zone (DrawContent). }
+      tbsDropDown only in its arrow zone (DrawContent). #449: an Indeterminate button is never
+      drawn down (:selected), whatever Down says. }
     function CurrentStates: TTyStateSet; override;
+    { #449: ITyActionCheckable -- a linked action's Checked is Down, as LCL's and VCL's
+      TToolButtonActionLink: on every style but the two space holders, and with no condition
+      on the group. TTySpeedButton links only when GroupIndex <> 0 and AllowAllUp, because a
+      speed button outside a group cannot stay down and one in a group without AllowAllUp
+      cannot come up; a tool button's Down is a resting state on every style, and a grouped
+      tbsCheck that the action would release is refused by its group (SetDown), as a release
+      from code is. The tool button has no GroupIndex (Grouped is its grouping model). }
+    function ActionCheckable: Boolean;
+    function GetActionChecked: Boolean;
+    procedure SetActionChecked(AValue: Boolean);
+    function HasActionGroupIndex: Boolean;
+    function GetActionGroupIndex: Integer;
+    procedure SetActionGroupIndex(AValue: Integer);
+    procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
     { #296. Put DropdownPopover up for this button: DropdownPopover.ShowFor(Self), once the
       button has a window -- the seam CheckMenuDropdown has, so a headless caller learns the
       decision with nothing popped on a screen. Override to place it some other way. }
@@ -410,6 +438,19 @@ type
       is drawn pressed (a tbsDropDown in its arrow zone). Not owned: FreeNotification-tracked
       both ways, and the popover's OnShow / OnHide stay the host's. A tbsButton ignores it. }
     property DropdownPopover: TTyCustomPopover read FDropdownPopover write SetDropdownPopover;
+    { #449. VCL's TToolButton.Marked: a highlight the application puts on the button to draw
+      the eye to it. Drawn as the token '--toolbar-marked-background' (the theme's selection
+      colour by default) laid over the box inside the border, under the glyph and caption, in
+      every state but disabled; the hover and pressed looks still show through it. Changes
+      nothing else: the button clicks, groups and drops as before. }
+    property Marked: Boolean read FMarked write SetMarked default False;
+    { #449. VCL's TToolButton.Indeterminate: the button shows a mixed state, neither up nor
+      down -- "Bold" over a selection that is partly bold. Setting it True sets Down False
+      first, as VCL's does. While it is True the button is never drawn down, and its glyph,
+      caption and arrow are drawn at the token '--toolbar-indeterminate-opacity' (the theme's
+      disabled opacity by default) over its own background. It stays enabled: it hovers,
+      presses and clicks; the application clears it, as in VCL (a click does not). }
+    property Indeterminate: Boolean read FIndeterminate write SetIndeterminate default False;
   end;
 
   { TTyToolButton publishes TTyCustomToolButton's properties; everything lives in TTyCustomToolButton. }
@@ -502,6 +543,8 @@ type
     property ShowColorBar;
     property ColorBarColor;
     property DropdownPopover;
+    property Marked;
+    property Indeterminate;
   end;
 
   { LCL's TToolBarOnPaintButton (comctrls.pp:2253), member for member: the button, and the
@@ -1046,6 +1089,7 @@ procedure TyDrawToolSeparatorInk(P: TTyPainter; AWidth, AHeight: Integer;
 implementation
 
 uses
+  BGRABitmap, BGRABitmapTypes,  // #449: the indeterminate fade works on the painter's layer
   tyControls.ImageDraw;   // name <-> index on any list, the wrong-class guard (#308)
 
 { The break-free entry point is a pure DELEGATION, not a second copy of the loop: there is one
@@ -1294,6 +1338,60 @@ begin
   RequestBarRelayout;
 end;
 
+procedure TTyCustomToolButton.SetMarked(AValue: Boolean);
+begin
+  if FMarked = AValue then Exit;
+  FMarked := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomToolButton.SetIndeterminate(AValue: Boolean);
+begin
+  if FIndeterminate = AValue then Exit;
+  { VCL's order: the button comes up first. A grouped radio its group will not release stays
+    down (SetDown's rule) and is drawn indeterminate all the same (CurrentStates). }
+  if AValue then Down := False;
+  FIndeterminate := AValue;
+  Invalidate;
+end;
+
+{ #449: the action link, as LCL's and VCL's TToolButtonActionLink. }
+function TTyCustomToolButton.ActionCheckable: Boolean;
+begin
+  Result := not (FStyle in [tbsSeparator, tbsDivider]);
+end;
+
+function TTyCustomToolButton.GetActionChecked: Boolean;
+begin
+  Result := Down;
+end;
+
+procedure TTyCustomToolButton.SetActionChecked(AValue: Boolean);
+begin
+  Down := AValue;   { Down does not click }
+end;
+
+function TTyCustomToolButton.HasActionGroupIndex: Boolean;
+begin
+  Result := False;
+end;
+
+function TTyCustomToolButton.GetActionGroupIndex: Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomToolButton.SetActionGroupIndex(AValue: Integer);
+begin
+  { No GroupIndex here: Grouped is the tool button's grouping model. }
+end;
+
+procedure TTyCustomToolButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+begin
+  inherited ActionChange(Sender, CheckDefaults);
+  TyApplyActionChecked(Self, Sender, CheckDefaults);
+end;
+
 function TTyCustomToolButton.SpaceHolderWidth: Integer;
 begin
   case FStyle of
@@ -1407,6 +1505,13 @@ function TTyCustomToolButton.CurrentStates: TTyStateSet;
 begin
   Result := inherited CurrentStates;
   if tysDisabled in Result then Exit;   // disabled is all a disabled button is
+  { #449: indeterminate is neither up nor down -- the :selected look Down gives is not drawn.
+    Hover and pressed stay: the button still answers the pointer. }
+  if FIndeterminate and (tysSelected in Result) then
+  begin
+    Exclude(Result, tysSelected);
+    if Result * [tysHover, tysActive, tysFocused] = [] then Include(Result, tysNormal);
+  end;
   // A tbsButtonDrop -- one target -- while the popover it dropped is up.
   if (FStyle = tbsButtonDrop) and PopoverDropped then
   begin
@@ -1894,13 +1999,159 @@ begin
   if PreferredWidth < 1 then PreferredWidth := 1;
 end;
 
+{ #449. A token read as a fraction: '0.4', '.4' or '40%'. ADefault when it is missing or is
+  not a number in 0..1. }
+function TyToolTokenFraction(const AText: string; ADefault: Single): Single;
+var
+  s: string;
+  v: Double;
+  code: Integer;
+  pct: Boolean;
+begin
+  Result := ADefault;
+  s := Trim(AText);
+  pct := (s <> '') and (s[Length(s)] = '%');
+  if pct then s := Trim(Copy(s, 1, Length(s) - 1));
+  if s = '' then Exit;
+  Val(s, v, code);   // Val reads '.' as the separator whatever the locale says
+  if code <> 0 then Exit;
+  if pct then v := v / 100;
+  if (v < 0) or (v > 1) then Exit;
+  Result := v;
+end;
+
+{ #449. Every pixel of ALayer moved from its value in ABefore toward its value now by AFrac
+  (0 = as before, 1 = as now), in premultiplied colour so a pixel whose alpha changed is not
+  tinted. The two are the same size. }
+procedure TyToolFadeTowards(ALayer, ABefore: TBGRABitmap; AFrac: Single);
+var
+  i, n: Integer;
+  pa, pb: PBGRAPixel;
+  t, aa, ab, ra: Single;
+begin
+  if (ALayer = nil) or (ABefore = nil) then Exit;
+  if (ALayer.Width <> ABefore.Width) or (ALayer.Height <> ABefore.Height) then Exit;
+  n := ALayer.NbPixels;
+  pa := ALayer.Data;
+  pb := ABefore.Data;
+  t := AFrac;
+  for i := 0 to n - 1 do
+  begin
+    if PLongWord(pa)^ <> PLongWord(pb)^ then
+    begin
+      aa := pa^.alpha;
+      ab := pb^.alpha;
+      ra := ab + (aa - ab) * t;
+      if ra <= 0 then
+        pa^ := BGRAPixelTransparent
+      else
+      begin
+        pa^.red := Round((pb^.red * ab + (pa^.red * aa - pb^.red * ab) * t) / ra);
+        pa^.green := Round((pb^.green * ab + (pa^.green * aa - pb^.green * ab) * t) / ra);
+        pa^.blue := Round((pb^.blue * ab + (pa^.blue * aa - pb^.blue * ab) * t) / ra);
+        pa^.alpha := Round(ra);
+      end;
+    end;
+    Inc(pa);
+    Inc(pb);
+  end;
+  ALayer.InvalidateBitmap;
+end;
+
+procedure TTyCustomToolButton.PaintMarked(APainter: TTyPainter; const AStyle: TTyStyleSet);
+var
+  bw: Integer;
+  ink: TTyColor;
+begin
+  bw := 0;
+  if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
+  { The theme's token, through StyleColor: one button's StyleOverride can set it too. A theme
+    without it falls back to its selection colour, and one without that to the text colour
+    at the separators' ghost alpha (TyToolRuleInk's rule for a skin that states no ink). }
+  ink := StyleColor('--toolbar-marked-background',
+    ActiveController.Model.ResolveColorToken('--selection',
+      TyRGBA(TyRedOf(AStyle.TextColor), TyGreenOf(AStyle.TextColor),
+        TyBlueOf(AStyle.TextColor), TyToolRuleGhostAlpha)));
+  APainter.FillBackground(Rect(bw, bw, ClientWidth - bw, ClientHeight - bw),
+    TyToolRuleFill(ink), TyEffectiveCorners(AStyle));
+end;
+
 procedure TTyCustomToolButton.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
+  const AStyle: TTyStyleSet);
+var
+  disabled: Boolean;
+  before: TBGRABitmap;
+  frac: Single;
+begin
+  disabled := tysDisabled in CurrentStates;
+  { #449. Marked lies under the content; disabled is all a disabled button is. The pressed arrow
+    zone (#296) is background too, laid here, before the content and outside the fade below. }
+  if FMarked and not disabled then PaintMarked(APainter, AStyle);
+  PaintPressedArrowZone(APainter, AContentRect, AStyle);
+  if not FIndeterminate or disabled then
+  begin
+    DrawContentParts(APainter, AContentRect, AStyle);
+    Exit;
+  end;
+  { #449. Indeterminate: the content -- glyph, caption, colour bar, arrow and divider -- at the
+    token's opacity over what the button has drawn under it. The layer is taken before and
+    each pixel the content changed is moved back toward it, so the background, border and
+    marked fill stay as they are and only the content fades. }
+  frac := TyToolTokenFraction(StyleToken('--toolbar-indeterminate-opacity', ''), 0.5);
+  before := APainter.Bitmap.Duplicate as TBGRABitmap;
+  try
+    DrawContentParts(APainter, AContentRect, AStyle);
+    TyToolFadeTowards(APainter.Bitmap, before, frac);
+  finally
+    before.Free;
+  end;
+end;
+
+procedure TTyCustomToolButton.PaintPressedArrowZone(APainter: TTyPainter;
+  const AContentRect: TRect; const AStyle: TTyStyleSet);
+var
+  bw, w, padR: Integer;
+  part, mainRect, zone: TRect;
+  pressed: TTyStyleSet;
+  corners: TTyCorners;
+begin
+  { #296. While the popover it dropped is up, a split button's ARROW ZONE is drawn pressed --
+    the half that dropped it -- in the style the button has when pressed, from the divider to
+    the frame's inner edge. The main area stays as it is. The geometry is DrawContentParts':
+    SplitParts over the box RenderTo painted, the arrow part inside the border. }
+  if (FStyle <> tbsDropDown) or not PopoverDropped or (tysDisabled in CurrentStates) then Exit;
+  padR := TyButtonPaddingPx(AStyle, APainter.PPI).Right;   // #331: the inset RenderTo took
+  w := AContentRect.Right + padR;
+  if not SplitParts(w, APainter.PPI, AContentRect.Left, padR, part, mainRect) then Exit;
+  bw := 0;
+  if TyBorderVisible(AStyle) then bw := APainter.Scale(AStyle.BorderWidth);
+  zone := Rect(part.Left, bw, part.Right, ClientHeight - bw);
+  if zone.Left < bw then zone.Left := bw;
+  if zone.Right > w - bw then zone.Right := w - bw;
+  pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
+  corners := TyEffectiveCorners(AStyle);
+  { The arrow part, from its inner edge to the frame's inner edge; its corners at the divider
+    are square. }
+  if IsRightToLeft then
+  begin
+    corners.TR := 0;
+    corners.BR := 0;
+  end
+  else
+  begin
+    corners.TL := 0;
+    corners.BL := 0;
+  end;
+  if tpBackground in pressed.Present then
+    APainter.FillBackground(zone, pressed.Background, corners);
+end;
+
+procedure TTyCustomToolButton.DrawContentParts(APainter: TTyPainter; const AContentRect: TRect;
   const AStyle: TTyStyleSet);
 var
   divX, bw, w, padR: Integer;
   mainRect, arrowRect, part, chevRect: TRect;
   pressed: TTyStyleSet;
-  corners: TTyCorners;
   arrowInk: TTyColor;
 begin
   if not (FStyle in [tbsDropDown, tbsButtonDrop]) then
@@ -1947,23 +2198,9 @@ begin
     the frame's inner edge. The main area stays as it is. }
   if (FStyle = tbsDropDown) and PopoverDropped and not (tysDisabled in CurrentStates) then
   begin
+    { Its BACKGROUND is PaintPressedArrowZone's, laid by DrawContent before the content (an
+      Indeterminate button fades its content only); here only its ink. }
     pressed := StyleInState(CurrentStates + [tysActive] - [tysNormal]);
-    corners := TyEffectiveCorners(AStyle);
-    { The arrow part, from its inner edge to the frame's inner edge; its corners at the
-      divider are square. }
-    if IsRightToLeft then
-    begin
-      corners.TR := 0;
-      corners.BR := 0;
-    end
-    else
-    begin
-      corners.TL := 0;
-      corners.BL := 0;
-    end;
-    if tpBackground in pressed.Present then
-      APainter.FillBackground(Rect(chevRect.Left, bw, chevRect.Right, ClientHeight - bw),
-        pressed.Background, corners);
     arrowInk := pressed.TextColor;
   end
   else

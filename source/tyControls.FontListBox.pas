@@ -27,6 +27,8 @@ type
     procedure PaintItemContent(P: TTyPainter; const ARowRect: TRect; AIndex: Integer;
       const AStyle: TTyStyleSet); override;
     procedure Loaded; override;
+    { No virtual mode: the list fills Items with the installed families itself. }
+    function AllowsVirtualStyle: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     procedure RefreshFonts;
@@ -117,6 +119,11 @@ begin
   { This machine's fonts are not written into the form file -- see TTyCustomFontComboBox.Create. }
   FItemsStreamed := False;
   RefreshFonts;
+end;
+
+function TTyCustomFontListBox.AllowsVirtualStyle: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TTyCustomFontListBox.Loaded;

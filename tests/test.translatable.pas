@@ -22,7 +22,7 @@ uses
   LResources, Translations, LCLTranslator,
   tyControls.Alert, tyControls.Dialogs, tyControls.Dialogs.About, tyControls.CoolBar,
   tyControls.FileNameEdit, tyControls.DirectoryEdit, tyControls.Dialogs.FileDialog,
-  tyControls.FilterComboBox,
+  tyControls.FilterComboBox, tyControls.ListView, tyControls.Button, tyControls.TabSet,
   test.designregistry;
 
 type
@@ -189,6 +189,8 @@ const
     'msgstr "ENTER A NAME:"' + LineEnding + LineEnding +
     '#: test.band' + LineEnding + 'msgid "Standard"' + LineEnding +
     'msgstr "STANDARD"' + LineEnding + LineEnding +
+    '#: test.listitem' + LineEnding + 'msgid "Open record"' + LineEnding +
+    'msgstr "OPEN RECORD"' + LineEnding + LineEnding +
     '#: test.about' + LineEnding + 'msgid "About detail"' + LineEnding +
     'msgstr "ABOUT DETAIL"' + LineEnding;
 var
@@ -198,6 +200,9 @@ var
   about: TTyAboutDialog;
   bar: TTyCoolBar;
   band: TTyCoolBand;
+  list: TTyListView;
+  link: TTyButton;
+  tabs: TTyTabSet;
   ss: TStringStream;
   tr: TPOTranslator;
   old: TAbstractTranslator;
@@ -225,10 +230,27 @@ begin
     bar.Parent := form;
     band := bar.Bands.Add;
     band.Text := 'Standard';
+    list := TTyListView.Create(form);
+    list.Name := 'List1';
+    list.Parent := form;
+    list.Items.Add.Hint := 'Open record';
+    link := TTyButton.Create(form);
+    link.Name := 'Link1';
+    link.Parent := form;
+    link.CommandLinkHint := 'Open record';
+    tabs := TTyTabSet.Create(form);
+    tabs.Name := 'Tabs1';
+    tabs.Parent := form;
+    tabs.Tabs.Add('Standard');
+    tabs.TabItems[0].Hint := 'Open record';
     tr.UpdateTranslation(form);
     AssertEquals('a control''s prose', 'DISK ALMOST FULL', alert.Description);
     AssertEquals('a non-visual component''s prose', 'ENTER A NAME:', dlg.Prompt);
     AssertEquals('a collection item''s prose', 'STANDARD', band.Text);
+    AssertEquals('list item hint', 'OPEN RECORD', list.Items[0].Hint);
+    AssertEquals('command link note', 'OPEN RECORD', link.CommandLinkHint);
+    AssertEquals('tab caption', 'STANDARD', tabs.Tabs[0]);
+    AssertEquals('tab hint', 'OPEN RECORD', tabs.TabItems[0].Hint);
     AssertEquals('About release notes', 'ABOUT DETAIL', about.ReleaseNotes);
     AssertEquals('About credits', 'ABOUT DETAIL', about.Credits);
     AssertEquals('About license text', 'ABOUT DETAIL', about.LicenseText);

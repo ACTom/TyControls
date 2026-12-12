@@ -16,8 +16,86 @@ type
     "I am updating" boolean at every call site. }
   TTySelectionChangeEvent = procedure(Sender: TObject; AUser: Boolean) of object;
 
+  { How the rows are drawn and where their text comes from -- VCL's TListBoxStyle, whose five
+    values are LCL's four (stdctrls.pp:527) plus lbVirtualOwnerDraw:
+
+      lbStandard          the box draws every row from Items.
+      lbOwnerDrawFixed    OnDrawItem draws each row; every row is ItemHeight tall.
+      lbOwnerDrawVariable the same, and OnMeasureItem gives each row its own height.
+      lbVirtual           no Items: Count says how many rows there are, OnData gives a row's
+                          text when the box needs it (to paint it, to copy it), OnDataFind
+                          finds the row type-to-find asks for. The box draws the rows.
+      lbVirtualOwnerDraw  virtual, and OnDrawItem draws the rows (one height, as Fixed).
+
+    An owner-draw style with no OnDrawItem draws the rows itself, as LCL's DrawItem does; a
+    variable style with no OnMeasureItem keeps ItemHeight. So setting Style alone never blanks
+    or collapses a list. }
+  TTyListBoxStyle = (lbStandard, lbOwnerDrawFixed, lbOwnerDrawVariable, lbVirtual,
+                     lbVirtualOwnerDraw);
+
+  { The application paints one row. The combo box re-exports this type so a single
+    handler serves the list and the drop-down. See the combo box for the canvas parameter.
+
+    The handler runs after the box has drawn its frame and the row's background (hover,
+    selection -- odBackgroundPainted says so), on the canvas the box was composited onto,
+    clipped to the row. The canvas comes prepared: Font is the row's font and ink, Brush the
+    row's ground, so `ACanvas.TextOut(ARect.Left + 2, ARect.Top, Items[Index])` reads right in
+    every skin, selected or not. DefaultDrawItem paints the row as the box would have, for a
+    handler that only adds to it. }
+  TTyDrawItemEvent = procedure(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+    ARect: TRect; AState: TOwnerDrawState) of object;
+
+  { How tall row Index is, in logical px, for lbOwnerDrawVariable. AHeight arrives seeded with
+    ItemHeight; a handler that leaves it alone keeps that, an answer below 1 is ignored. The
+    same shape as tyControls.ComboBox's TTyMeasureItemEvent (see TTyDrawItemEvent). }
+  TTyMeasureItemEvent = procedure(Sender: TObject; Index: Integer;
+    var AHeight: Integer) of object;
+
+  { Virtual mode (lbVirtual, lbVirtualOwnerDraw): the text of row Index, the object of row
+    Index, and the row a typed prefix finds (-1 for none). VCL's OnData / OnDataObject /
+    OnDataFind, with Sender first as everywhere in this library. }
+  TTyListBoxDataEvent = procedure(Sender: TObject; Index: Integer;
+    var Data: string) of object;
+  TTyListBoxDataObjectEvent = procedure(Sender: TObject; Index: Integer;
+    var DataObject: TObject) of object;
+  TTyListBoxDataFindEvent = function(Sender: TObject;
+    const FindString: string): Integer of object;
+
   TTyCustomListBox = class(TTyCustomControl, ITyScrollBarFrameHost)
+  private type
+    { One owner-drawn row, collected while RenderTo paints and handed to DrawItem once the
+      painter has been composited onto the canvas: the rect (painter-local), the row, its
+      state, and what the canvas is prepared with. }
+    TOwnerDrawRow = record
+      R: TRect;
+      Index: Integer;
+      State: TOwnerDrawState;
+      FontName: string;
+      FontSize, FontWeight: Integer;   // the row style's, as the painter takes them
+      Ink, Ground: TColor;
+    end;
   private
+    FStyle: TTyListBoxStyle;
+    FColumns: Integer;
+    FTabWidth: Integer;
+    FVirtualCount: Integer;
+    FOnDrawItem: TTyDrawItemEvent;
+    FOnMeasureItem: TTyMeasureItemEvent;
+    FOnData: TTyListBoxDataEvent;
+    FOnDataObject: TTyListBoxDataObjectEvent;
+    FOnDataFind: TTyListBoxDataFindEvent;
+    FDrawQueue: array of TOwnerDrawRow;
+    FDrawQueueCount: Integer;
+    FDrawQueueing: Boolean;
+    FDrawGround: TColor;
+    FDrawPPI: Integer;
+    { The box's own dimming in this paint (its style's opacity, :disabled's) and the colour it
+      dims towards: what the handler's canvas colours are dimmed by, as the box's rows are. }
+    FDrawOpacity: Single;
+    FDrawDimBase: TTyColor;
+    { The control's word per row, beside Items -- see RowTag. Shorter than Items when the rows
+      at the end were never given one (they read 0). }
+    FRowTags: array of PtrInt;
     FItems: TStringList;
     FItemIndex: Integer;
     FItemHeight: Integer;
@@ -137,6 +215,38 @@ type
     procedure RowInserting(AIndex: Integer);
     procedure RowDeleting(AIndex: Integer);
     procedure RowsClearing;
+    function GetRowTag(AIndex: Integer): PtrInt;
+    procedure SetRowTag(AIndex: Integer; AValue: PtrInt);
+    { Items swapped two rows: their tags go with them. }
+    procedure RowsExchanged(AIndex1, AIndex2: Integer);
+    function GetCount: Integer;
+    procedure SetCount(AValue: Integer);
+    procedure SetColumns(AValue: Integer);
+    procedure SetTabWidth(AValue: Integer);
+    procedure SetOnDrawItem(const AValue: TTyDrawItemEvent);
+    procedure SetOnMeasureItem(const AValue: TTyMeasureItemEvent);
+    { Virtual mode: what OnData / OnDataObject say for row AIndex ('' / nil without a handler). }
+    function DoGetData(AIndex: Integer): string;
+    function DoGetDataObject(AIndex: Integer): TObject;
+    { --- Columns ---------------------------------------------------------------------------
+      With Columns > 0 the rows run top to bottom and then on into the next column, Columns of
+      them side by side, and the list scrolls sideways a whole column at a time -- a Win32
+      multi-column list box (LBS_MULTICOLUMN), which is what VCL's Columns is. TopIndex is then
+      the first row of the leftmost column shown, so always a multiple of RowsPerColumn.
+      Every row has the one height: as in Win32, OnMeasureItem is not asked in columns. }
+    { How many whole rows one column holds (at least one). }
+    function RowsPerColumn: Integer;
+    { One column's width in device px, for a box AWidth wide: the row area split Columns ways. }
+    function ColumnWidthPx(AWidth, APPI: Integer): Integer;
+    { How many columns the rows fill. }
+    function ColumnTotal: Integer;
+    { The bottom bar, created the first time it is needed (the ScrollWidth and Columns cases). }
+    procedure EnsureHScrollBar;
+    { Owner draw: note a row for DrawItem, and hand the noted rows to it after the composite. }
+    procedure QueueOwnerDraw(const ARect: TRect; AIndex: Integer; const AStyle: TTyStyleSet);
+    procedure DispatchOwnerDraw(ACanvas: TCanvas; const AOrigin: TPoint; const AClip: TRect);
+    { The state DrawItem is told for row AIndex, read from the box (selection, hover, caret). }
+    function OwnerDrawStateOf(AIndex: Integer): TOwnerDrawState;
   protected
     { False = do not write Items into the .lfm, the switch TTyCustomComboBox has (FItemsStreamed
       there too). A subclass whose rows are BUILT rather than authored clears it:
@@ -222,9 +332,9 @@ type
     // Row index at client device Y (or -1 if outside any item). For subclasses that
     // hit-test rows, e.g. TTyCheckListBox's checkbox column.
     function RowAtY(AY: Integer): Integer;
-    { Device-Y offset where row 0 begins = the listbox padding-top, scaled. Row hit-tests
-      (MouseDown/MouseMove/RowAtY) subtract it so clicks agree with the painted row positions
-      (RenderTo draws the first row at ContentRect.Top = padding-top, not at Y=0). }
+    { Fixed space above the scrolling rows, in device pixels, inside the style padding. }
+    function HeaderHeightAt(APPI: Integer): Integer; virtual;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); virtual;
     function ContentTopOffset: Integer;
     { Re-pin the selected index WITHOUT firing OnChange — for a subclass that keeps the same
       logical selection across a structural rebuild (only positions shifted, selection set
@@ -282,6 +392,54 @@ type
       ATarget itself; -1 from FocusTarget means there is nowhere to go. }
     function RowSelectable(AIndex: Integer): Boolean; virtual;
     function FocusTarget(ATarget: Integer): Integer; virtual;
+    { The selectable row nearest ATarget in the direction the caret is travelling (from
+      ItemIndex towards ATarget), turning back at the end of the list; -1 when no row is
+      selectable. For a FocusTarget whose rows are not all selectable. }
+    function NearestSelectable(ATarget: Integer): Integer;
+    { The first selectable row at or after ATarget, else the last one before it; -1 when no
+      row is selectable. What ItemIndex lands on when code points it at a row that cannot be
+      selected (a header): the group under it, whichever way the selection was. }
+    function SelectableFrom(ATarget: Integer): Integer;
+    { One word per row that belongs to the CONTROL -- Items.Objects[] is the application's.
+      It goes with its row through everything Items can do to the rows: an insert or a delete
+      above it, Exchange, Move, a sort (Sorted, Sort, CustomSort). A row added by Add, Insert or
+      Assign, or after Clear, has 0. TTyCheckListBox keeps its header flag here. }
+    property RowTag[AIndex: Integer]: PtrInt read GetRowTag write SetRowTag;
+    { --- the parts of one row ----------------------------------------------------------
+      RenderTo fills a row's background and calls PaintItemContent, which is these three in
+      turn: PaintItemChrome paints what the box keeps for itself even when the row is
+      owner-drawn (TTyCheckListBox: the check box, a header's band) and returns the rect left
+      for the rest; ItemContentStyle is the style the rest is drawn in; PaintItemDefault draws
+      it. In an owner-draw Style with a handler the last step is DrawItem instead, run after
+      the composite. A descendant overrides the step it changes; one that overrides
+      PaintItemContent itself keeps its rows out of owner draw. }
+    function PaintItemChrome(P: TTyPainter; const ARowRect: TRect; AIndex: Integer;
+      const AStyle: TTyStyleSet): TRect; virtual;
+    function ItemContentStyle(AIndex: Integer; const AStyle: TTyStyleSet): TTyStyleSet; virtual;
+    procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
+      const AStyle: TTyStyleSet); virtual;
+    { One line of item text in ARect, leading-aligned, its tab characters set at the TabWidth
+      stops (counted from ARect's leading edge). Without TabWidth the text is drawn as it is. }
+    procedure DrawItemText(P: TTyPainter; const ARect: TRect; const AText: string;
+      const AStyle: TTyStyleSet);
+    { The rect PaintItemContent is handed for row AIndex, in client coordinates: the row
+      between the content bounds, or its cell with Columns. }
+    function ItemContentRect(AIndex: Integer): TRect;
+    { Whether the rows go to DrawItem: an owner-draw Style and an OnDrawItem. A descendant
+      that overrides DrawItem to draw without the event answers True here too. }
+    function OwnerDrawsItems: Boolean; virtual;
+    { Paint one owner-drawn row: OnDrawItem, or DefaultDrawItem without one. LCL's DrawItem
+      (stdctrls.pp:604) with the canvas as a parameter. }
+    procedure DrawItem(ACanvas: TCanvas; Index: Integer; ARect: TRect;
+      AState: TOwnerDrawState); virtual;
+    { False = this list has no virtual mode: lbVirtual and lbVirtualOwnerDraw set on it act as
+      lbStandard and lbOwnerDrawFixed. For a list whose rows carry state of their own in Items
+      (TTyCheckListBox's checks) or whose Items are what it chooses among (TTyDBListBox). }
+    function AllowsVirtualStyle: Boolean; virtual;
+    { Style's writer, virtual as LCL's is (stdctrls.pp:603). }
+    procedure SetStyle(AValue: TTyListBoxStyle); virtual;
+    { Style is lbVirtual or lbVirtualOwnerDraw. }
+    function IsVirtual: Boolean;
   public
     { Whether ItemHeight was set, or follows the theme's --item-height; and the way back to the
       theme. For a host that pins the height and later lets it go -- the combo box's ItemHeight
@@ -304,13 +462,33 @@ type
       reset ItemIndex and the multi-select bitmap too. }
     procedure Clear;
     procedure AddItem(const AItem: string; AnObject: TObject);
-    function Count: Integer;
     { Row geometry, published as the paint sees it. ItemRect is the device-px rect row
       AIndex is painted in (empty when the row is scrolled out of view), GetIndexAtY the
       inverse. Both route through the same RowAtY/ScaledItemHeight the painter uses, so a
-      caller placing an editor or a popup over a row lands where the row actually is. }
+      caller placing an editor or a popup over a row lands where the row actually is.
+      With Columns, ItemRect is the row's cell and GetIndexAtY cannot tell the columns apart:
+      GetIndexAtXY can. }
     function ItemRect(AIndex: Integer): TRect;
     function GetIndexAtY(AY: Integer): Integer;
+    { The row at client point (X, Y), or -1. LCL's GetIndexAtXY. }
+    function GetIndexAtXY(X, Y: Integer): Integer;
+    { The row at APos, VCL's and LCL's ItemAtPos: -1 off every row, except that with
+      AExisting False a point inside the box but past the last row answers Count. }
+    function ItemAtPos(const APos: TPoint; AExisting: Boolean): Integer;
+    { How tall row Index is (lbOwnerDrawVariable): asks OnMeasureItem. LCL's MeasureItem
+      (stdctrls.pp:627), virtual for a descendant that measures without the event. }
+    procedure MeasureItem(Index: Integer; var TheHeight: Integer); virtual;
+    { Paint row Index as the box would have, into ARect of ACanvas -- for an OnDrawItem that
+      adds to the default row instead of replacing it. Without odBackgroundPainted in AState
+      the row's background is painted first; the rest of AState picks the look (odSelected the
+      selected row's, odHotLight the hovered one's). }
+    procedure DefaultDrawItem(ACanvas: TCanvas; Index: Integer; ARect: TRect;
+      AState: TOwnerDrawState);
+    { How many rows there are. Read it always; WRITE it only in virtual mode (lbVirtual,
+      lbVirtualOwnerDraw), where it is the row count OnData serves -- a million rows cost no
+      strings until they are painted. Writing it in another Style raises EListError, as VCL's
+      does: there the rows are Items. }
+    property Count: Integer read GetCount write SetCount;
     { Delete every selected row (multi-select aware, back-to-front so the indices behind
       the cursor stay valid) and return the number removed. }
     function DeleteSelected: Integer;
@@ -381,6 +559,30 @@ type
       OnChange, never instead of it, so nothing that already listens has to move. }
     property OnSelectionChange: TTySelectionChangeEvent
       read FOnSelectionChange write FOnSelectionChange;
+    { How the rows are drawn and where they come from; see TTyListBoxStyle. Entering a
+      virtual style empties Items and turns Sorted off (the rows are the application's, in
+      its order), as VCL's does; assigning Items in one goes back to lbStandard /
+      lbOwnerDrawFixed. }
+    property Style: TTyListBoxStyle read FStyle write SetStyle default lbStandard;
+    { 0 = one column. N > 0 = the rows flow top to bottom into N columns that share the
+      width, and the list scrolls sideways by whole columns (VCL's Columns, a Win32
+      multi-column list). In columns the arrow keys Left / Right step a column, the wheel
+      scrolls a column, ScrollWidth is not used, and every row is ItemHeight tall. }
+    property Columns: Integer read FColumns write SetColumns default 0;
+    { The distance between tab stops in item text, in quarters of the font's average
+      character width -- VCL's TabWidth, and the unit Win32's list box sets its stops in, so a
+      value carried over from a .dfm lands where it did. 0 = no tab stops (a tab is drawn as
+      the font draws it). The stops follow the font, so they keep their place in every skin
+      and at every scale. }
+    property TabWidth: Integer read FTabWidth write SetTabWidth default 0;
+    property OnDrawItem: TTyDrawItemEvent read FOnDrawItem write SetOnDrawItem;
+    property OnMeasureItem: TTyMeasureItemEvent read FOnMeasureItem write SetOnMeasureItem;
+    property OnData: TTyListBoxDataEvent read FOnData write FOnData;
+    property OnDataObject: TTyListBoxDataObjectEvent read FOnDataObject write FOnDataObject;
+    { Type-to-find in virtual mode: called with the typed prefix, answers the row to select
+      or -1. Without it a virtual list does no type-to-find -- it would otherwise have to ask
+      OnData for every row. }
+    property OnDataFind: TTyListBoxDataFindEvent read FOnDataFind write FOnDataFind;
   end;
 
   { TTyListBox publishes TTyCustomListBox's properties; everything lives in TTyCustomListBox. }
@@ -436,6 +638,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -445,8 +648,15 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
+    property OnData;
+    property OnDataObject;
+    property OnDataFind;
     property Align;
     property Anchors;
   end;
@@ -454,7 +664,7 @@ type
 implementation
 
 uses
-  LazUTF8;
+  LazUTF8, LCLIntf;
 
 function IfThenIdx(ACond: Boolean; ATrue, AFalse: Integer): Integer;
 begin if ACond then Result := ATrue else Result := AFalse; end;
@@ -465,12 +675,35 @@ type
   TTyListBoxItems = class(TStringList)
   private
     FBox: TTyCustomListBox;
+    FExchanged: Boolean;   // ExchangeItems ran inside Exchange (see Exchange)
+    procedure RefuseVirtual;
   protected
+    { VIRTUAL MODE reads through here. In lbVirtual / lbVirtualOwnerDraw Items is a view of
+      the application's rows: Count is the box's Count, a row's text is OnData's answer and its
+      object OnDataObject's. So every reader -- the box itself, a descendant painting
+      Items[AIndex], the selection text -- works unchanged, and a row's string exists only for
+      as long as someone is reading it. The stored list stays empty underneath; a change to
+      it is refused, because the rows are not the box's to change (Clear is Count := 0). }
+    function Get(Index: Integer): string; override;
+    function GetCount: Integer; override;
+    function GetObject(Index: Integer): TObject; override;
+    procedure Put(Index: Integer; const S: string); override;
+    procedure PutObject(Index: Integer; AObject: TObject); override;
     procedure InsertItem(Index: Integer; const S: string; O: TObject); override;
+    { The swap a sort makes (QuickSort calls it when it is overridden): the box's row tags
+      are swapped with the rows. }
+    procedure ExchangeItems(Index1, Index2: Integer); override;
   public
     constructor Create(ABox: TTyCustomListBox);
     procedure Delete(Index: Integer); override;
     procedure Clear; override;
+    procedure Exchange(Index1, Index2: Integer); override;
+    { TStrings.Move is a delete and an insert: the row's tag is carried across them. }
+    procedure Move(CurIndex, NewIndex: Integer); override;
+    { In virtual mode a row is found by the application, as VCL's TListBoxStrings.IndexOf
+      finds it (DoFindData): OnDataFind, or -1 without one -- never a walk asking OnData for
+      every row. }
+    function IndexOf(const S: string): Integer; override;
   end;
 
 constructor TTyListBoxItems.Create(ABox: TTyCustomListBox);
@@ -479,14 +712,58 @@ begin
   FBox := ABox;
 end;
 
+procedure TTyListBoxItems.RefuseVirtual;
+begin
+  raise EListError.Create(FBox.Name + ': a virtual list box (Style lbVirtual or ' +
+    'lbVirtualOwnerDraw) has no Items to change -- its rows come from OnData; set Count.');
+end;
+
+function TTyListBoxItems.Get(Index: Integer): string;
+begin
+  if FBox.IsVirtual and (Index >= 0) and (Index < FBox.FVirtualCount) then
+    Result := FBox.DoGetData(Index)
+  else
+    Result := inherited Get(Index);
+end;
+
+function TTyListBoxItems.GetCount: Integer;
+begin
+  if FBox.IsVirtual then
+    Result := FBox.FVirtualCount
+  else
+    Result := inherited GetCount;
+end;
+
+function TTyListBoxItems.GetObject(Index: Integer): TObject;
+begin
+  if FBox.IsVirtual and (Index >= 0) and (Index < FBox.FVirtualCount) then
+    Result := FBox.DoGetDataObject(Index)
+  else
+    Result := inherited GetObject(Index);
+end;
+
+procedure TTyListBoxItems.Put(Index: Integer; const S: string);
+begin
+  if FBox.IsVirtual then RefuseVirtual;
+  inherited Put(Index, S);
+end;
+
+procedure TTyListBoxItems.PutObject(Index: Integer; AObject: TObject);
+begin
+  if FBox.IsVirtual then RefuseVirtual;
+  inherited PutObject(Index, AObject);
+end;
+
 procedure TTyListBoxItems.InsertItem(Index: Integer; const S: string; O: TObject);
 begin
+  if FBox.IsVirtual then RefuseVirtual;
   FBox.RowInserting(Index);
   inherited InsertItem(Index, S, O);
 end;
 
 procedure TTyListBoxItems.Delete(Index: Integer);
 begin
+  if FBox.IsVirtual then RefuseVirtual;
   if (Index >= 0) and (Index < Count) then
     FBox.RowDeleting(Index);
   inherited Delete(Index);
@@ -494,9 +771,52 @@ end;
 
 procedure TTyListBoxItems.Clear;
 begin
+  if FBox.IsVirtual then
+  begin
+    FBox.SetCount(0);
+    Exit;
+  end;
   if Count > 0 then
     FBox.RowsClearing;
   inherited Clear;
+end;
+
+procedure TTyListBoxItems.Exchange(Index1, Index2: Integer);
+begin
+  if FBox.IsVirtual then RefuseVirtual;
+  { FPC 3.2's Exchange swaps through the private ExchangeItemsInt, not ExchangeItems; a
+    version that goes through ExchangeItems has swapped the tags already. }
+  FExchanged := False;
+  inherited Exchange(Index1, Index2);
+  if not FExchanged then FBox.RowsExchanged(Index1, Index2);
+end;
+
+procedure TTyListBoxItems.ExchangeItems(Index1, Index2: Integer);
+begin
+  FExchanged := True;
+  FBox.RowsExchanged(Index1, Index2);
+  inherited ExchangeItems(Index1, Index2);
+end;
+
+procedure TTyListBoxItems.Move(CurIndex, NewIndex: Integer);
+var
+  tag: PtrInt;
+begin
+  if FBox.IsVirtual then RefuseVirtual;
+  tag := FBox.GetRowTag(CurIndex);
+  inherited Move(CurIndex, NewIndex);
+  if (tag <> 0) and (NewIndex >= 0) and (NewIndex < Count) then FBox.SetRowTag(NewIndex, tag);
+end;
+
+function TTyListBoxItems.IndexOf(const S: string): Integer;
+begin
+  if not FBox.IsVirtual then Exit(inherited IndexOf(S));
+  Result := -1;
+  if Assigned(FBox.FOnDataFind) then
+  begin
+    Result := FBox.FOnDataFind(FBox, S);
+    if (Result < 0) or (Result >= FBox.FVirtualCount) then Result := -1;
+  end;
 end;
 
 { TTyCustomListBox }
@@ -527,6 +847,10 @@ begin
   FUserAction := 0;
   FTypeToFind := True;
   FDragSelect := True;
+  FStyle := lbStandard;           { the published defaults }
+  FColumns := 0;
+  FTabWidth := 0;
+  FVirtualCount := 0;
   TabStop := True;
   Width := 160;
   Height := 120;
@@ -572,6 +896,10 @@ procedure TTyCustomListBox.SetItems(const AValue: TStrings);
 var
   wasIndex: Integer;
 begin
+  { Rows handed over as Items are not virtual rows: back to the non-virtual twin of the
+    Style, as VCL's SetItems does, and the assignment below fills the list. }
+  if FStyle = lbVirtual then SetStyle(lbStandard)
+  else if FStyle = lbVirtualOwnerDraw then SetStyle(lbOwnerDrawFixed);
   wasIndex := FItemIndex;
   // Drive the assignment ourselves; suppress the per-mutation ItemsChanged hook
   // so we do the clamping/selection bookkeeping exactly once below.
@@ -601,6 +929,9 @@ var
   SelTexts: TStringList;
 begin
   if FSorted = AValue then Exit;
+  { A virtual list's rows are the application's, in its order: there is nothing here to sort
+    (VCL's SetSorted exits the same way). Entering a virtual Style turns Sorted off. }
+  if AValue and IsVirtual then Exit;
   FSorted := AValue;
   // Snapshot the selected item text(s) BEFORE the reorder so we can re-pin the
   // SAME logical selection afterwards (indices shift, the selection set does not).
@@ -696,6 +1027,8 @@ begin
 end;
 
 procedure TTyCustomListBox.SetItemIndex(const AValue: Integer);
+var
+  v: Integer;
 begin
   { A form file can hold ItemIndex ahead of Items: a third party's TTyCustomListBox publishes
     in whatever order it likes (the library's own list boxes publish Items first). Read then,
@@ -712,7 +1045,16 @@ begin
     end;
     FItemIndexWaits := False;   // a value that could be applied replaces a waiting one
   end;
-  SelectItem(AValue);
+  { Code pointing ItemIndex at a row that cannot be selected (a header) gets the first item
+    under it -- the group it heads -- wherever the selection was; the keys, which go through
+    SelectItem directly, keep going the way they travel. No item at all: nothing changes. }
+  v := AValue;
+  if (v >= 0) and (v < FItems.Count) and not RowSelectable(v) then
+  begin
+    v := SelectableFrom(v);
+    if v < 0 then Exit;
+  end;
+  SelectItem(v);
 end;
 
 procedure TTyCustomListBox.WriteTopIndex(const AValue: Integer);
@@ -802,20 +1144,42 @@ begin
     heights the two stop agreeing, because the rows at the end of the list need not be the
     same size as the ones under the cursor -- and it is the ones at the end that decide how
     far down the list can go. }
+  if FColumns > 0 then
+  begin
+    { In columns: the first row of the column that leaves the last Columns of them showing. }
+    Result := (ColumnTotal - FColumns) * RowsPerColumn;
+    if Result < 0 then Result := 0;
+    Exit;
+  end;
   Result := FItems.Count - RowsFittingBackIn(FItems.Count - 1, ViewportHeight);
   if Result < 0 then Result := 0;
 end;
 
 procedure TTyCustomListBox.SetTopIndex(const AValue: Integer);
 var
-  Clamped: Integer;
+  Clamped, rpc: Integer;
 begin
   Clamped := AValue;
   if Clamped < 0 then Clamped := 0;
   if Clamped > MaxTopIndex then Clamped := MaxTopIndex;
+  if FColumns > 0 then
+  begin
+    { A column is scrolled in whole: the top row is always a column's first. }
+    rpc := RowsPerColumn;
+    Clamped := (Clamped div rpc) * rpc;
+  end;
   if FTopIndex = Clamped then Exit;
   FTopIndex := Clamped;
   // Sync scrollbar position (guard reentrancy)
+  if (FColumns > 0) and (not FSyncingHScroll) and (FHScrollBar <> nil) and FHScrollBar.Visible then
+  begin
+    FSyncingHScroll := True;
+    try
+      FHScrollBar.Position := FTopIndex div RowsPerColumn;
+    finally
+      FSyncingHScroll := False;
+    end;
+  end;
   if (not FSyncingScroll) and (FScrollBar <> nil) and FScrollBar.Visible then
   begin
     FSyncingScroll := True;
@@ -829,8 +1193,26 @@ begin
 end;
 
 function TTyCustomListBox.RowHeight(AIndex: Integer): Integer;
+var
+  h: Integer;
 begin
   Result := GetItemHeight;
+  { lbOwnerDrawVariable: the row's own height, from MeasureItem -- asked only for a row that
+    exists (the walkers count past the end on purpose, at the one height) and never in
+    columns, which share one height as Win32's do. Not cached: see the combo box's
+    MeasureRowHeight, which made the same call for the same reasons. }
+  if (FStyle = lbOwnerDrawVariable) and (FColumns = 0)
+     and (AIndex >= 0) and (AIndex < FItems.Count) then
+  begin
+    h := Result;
+    MeasureItem(AIndex, h);
+    if h > 0 then Result := h;   // 0 is not a row; keep the seed
+  end;
+end;
+
+procedure TTyCustomListBox.MeasureItem(Index: Integer; var TheHeight: Integer);
+begin
+  if Assigned(FOnMeasureItem) then FOnMeasureItem(Self, Index, TheHeight);
 end;
 
 function TTyCustomListBox.ScaledRowHeightAt(AIndex, APPI: Integer): Integer;
@@ -868,7 +1250,8 @@ begin
     SEPARATELY, the same per-side rounding RenderTo's P.Scale applies. }
   S := CurrentStyle;
   PPI := Font.PixelsPerInch;
-  Dec(Result, MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96));
+  Dec(Result, MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96)
+    + HeaderHeightAt(PPI));
   if Result < 1 then Result := 1;
 end;
 
@@ -930,14 +1313,55 @@ end;
 
 function TTyCustomListBox.VisibleRows: Integer;
 begin
-  Result := RowsFittingIn(FTopIndex, ViewportHeight);
+  if FColumns > 0 then
+    Result := RowsPerColumn * FColumns   // the rows of the columns on screen
+  else
+    Result := RowsFittingIn(FTopIndex, ViewportHeight);
+end;
+
+function TTyCustomListBox.RowsPerColumn: Integer;
+begin
+  Result := ViewportHeight div ScaledRowHeight(0);
+  if Result < 1 then Result := 1;
+end;
+
+function TTyCustomListBox.ColumnWidthPx(AWidth, APPI: Integer): Integer;
+var
+  l, r: Integer;
+begin
+  { Win32's LB_SETCOLUMNWIDTH from VCL's SetColumnWidth: the width over Columns. Measured on
+    the row area, so the box's padding stays a margin rather than part of a column. }
+  RowViewportBounds(AWidth, APPI, l, r);
+  Result := (r - l) div FColumns;
+  if Result < 1 then Result := 1;
+end;
+
+function TTyCustomListBox.ColumnTotal: Integer;
+var
+  rpc: Integer;
+begin
+  rpc := RowsPerColumn;
+  Result := (FItems.Count + rpc - 1) div rpc;
 end;
 
 procedure TTyCustomListBox.EnsureSelectionVisible;
 var
-  VR: Integer;
+  VR, rpc, col, first: Integer;
 begin
   if FItemIndex < 0 then Exit;
+  if FColumns > 0 then
+  begin
+    { Whole columns: bring the row's column on screen, the nearer edge first. }
+    rpc := RowsPerColumn;
+    col := FItemIndex div rpc;
+    first := FTopIndex div rpc;
+    if col < first then first := col
+    else if col >= first + FColumns then first := col - FColumns + 1;
+    FTopIndex := first * rpc;
+    if FTopIndex > MaxTopIndex then FTopIndex := MaxTopIndex;
+    if FTopIndex < 0 then FTopIndex := 0;
+    Exit;
+  end;
   VR := VisibleRows;
   if FItemIndex < FTopIndex then
     FTopIndex := FItemIndex
@@ -989,6 +1413,15 @@ begin
     FSelected[AIndex] := False;
   if (FItemIndex >= 0) and (FItemIndex >= AIndex) then Inc(FItemIndex);
   if (FSelAnchor >= 0) and (FSelAnchor >= AIndex) then Inc(FSelAnchor);
+  { The row tags past the insert move down one; the new row has none. Tags that were never
+    set (the tail beyond the array) are already 0 and need nothing. }
+  if (AIndex >= 0) and (AIndex < Length(FRowTags)) then
+  begin
+    SetLength(FRowTags, Length(FRowTags) + 1);
+    for i := High(FRowTags) downto AIndex + 1 do
+      FRowTags[i] := FRowTags[i - 1];
+    FRowTags[AIndex] := 0;
+  end;
 end;
 
 procedure TTyCustomListBox.RowDeleting(AIndex: Integer);
@@ -1006,13 +1439,54 @@ begin
   else if FItemIndex > AIndex then Dec(FItemIndex);
   if FSelAnchor = AIndex then FSelAnchor := -1
   else if FSelAnchor > AIndex then Dec(FSelAnchor);
+  if AIndex < Length(FRowTags) then
+  begin
+    for i := AIndex to High(FRowTags) - 1 do
+      FRowTags[i] := FRowTags[i + 1];
+    SetLength(FRowTags, Length(FRowTags) - 1);
+  end;
 end;
 
 procedure TTyCustomListBox.RowsClearing;
 begin
   SetLength(FSelected, 0);
+  SetLength(FRowTags, 0);
   FItemIndex := -1;
   FSelAnchor := -1;
+end;
+
+function TTyCustomListBox.GetRowTag(AIndex: Integer): PtrInt;
+begin
+  if (AIndex >= 0) and (AIndex < Length(FRowTags)) then
+    Result := FRowTags[AIndex]
+  else
+    Result := 0;
+end;
+
+procedure TTyCustomListBox.SetRowTag(AIndex: Integer; AValue: PtrInt);
+begin
+  if (AIndex < 0) or (AIndex >= FItems.Count) then Exit;
+  if AIndex >= Length(FRowTags) then
+  begin
+    if AValue = 0 then Exit;            // the tail reads 0 already
+    SetLength(FRowTags, AIndex + 1);    // new slots are 0
+  end;
+  FRowTags[AIndex] := AValue;
+end;
+
+procedure TTyCustomListBox.RowsExchanged(AIndex1, AIndex2: Integer);
+var
+  t: PtrInt;
+  n: Integer;
+begin
+  if (AIndex1 < 0) or (AIndex2 < 0) or (AIndex1 = AIndex2) then Exit;
+  if (AIndex1 >= Length(FRowTags)) and (AIndex2 >= Length(FRowTags)) then Exit;   // both 0
+  n := AIndex1;
+  if AIndex2 > n then n := AIndex2;
+  if n >= Length(FRowTags) then SetLength(FRowTags, n + 1);
+  t := FRowTags[AIndex1];
+  FRowTags[AIndex1] := FRowTags[AIndex2];
+  FRowTags[AIndex2] := t;
 end;
 
 function TTyCustomListBox.RowSelectable(AIndex: Integer): Boolean;
@@ -1025,9 +1499,38 @@ begin
   Result := ATarget;
 end;
 
+function TTyCustomListBox.NearestSelectable(ATarget: Integer): Integer;
+var
+  dir, i: Integer;
+begin
+  { The way the caret is going decides which neighbour wins: on past a row that cannot be
+    selected, and back the other way only when that runs off the end. }
+  if ATarget >= FItemIndex then dir := 1 else dir := -1;
+  i := ATarget;
+  while (i >= 0) and (i < FItems.Count) and not RowSelectable(i) do Inc(i, dir);
+  if (i < 0) or (i >= FItems.Count) then
+  begin
+    dir := -dir;
+    i := ATarget;
+    while (i >= 0) and (i < FItems.Count) and not RowSelectable(i) do Inc(i, dir);
+    if (i < 0) or (i >= FItems.Count) then Exit(-1);
+  end;
+  Result := i;
+end;
+
+function TTyCustomListBox.SelectableFrom(ATarget: Integer): Integer;
+begin
+  Result := ATarget;
+  while (Result < FItems.Count) and not RowSelectable(Result) do Inc(Result);
+  if Result < FItems.Count then Exit;
+  Result := ATarget - 1;
+  while (Result >= 0) and not RowSelectable(Result) do Dec(Result);
+end;
+
 function TTyCustomListBox.ItemsStored: Boolean;
 begin
-  Result := FItemsStreamed;
+  { A virtual list has no Items to write: what Items reads there is OnData. }
+  Result := FItemsStreamed and not IsVirtual;
 end;
 
 procedure TTyCustomListBox.ScrollBarChange(Sender: TObject);
@@ -1046,7 +1549,10 @@ begin
   if FSyncingHScroll then Exit;
   FSyncingHScroll := True;
   try
-    SetHOffset(FHScrollBar.Position);
+    if FColumns > 0 then
+      SetTopIndex(FHScrollBar.Position * RowsPerColumn)   // in columns the bar counts columns
+    else
+      SetHOffset(FHScrollBar.Position);
   finally
     FSyncingHScroll := False;
   end;
@@ -1279,6 +1785,34 @@ begin
   DoChangeSel;
 end;
 
+procedure TTyCustomListBox.EnsureHScrollBar;
+begin
+  if FHScrollBar = nil then
+  begin
+    FHScrollBar := TTyScrollBar.Create(Self);
+    FHScrollBar.Parent := Self;
+    FHScrollBar.Kind := sbHorizontal;
+    { Same reasoning as the vertical bar: an EMBEDDED bar must not take focus off the
+      list, or dragging it would cost the box its focus ring and its arrow keys. }
+    FHScrollBar.TabStop := False;
+    FHScrollBar.OnChange := @HScrollBarChange;
+    FHScrollBar.AnimationsEnabled := False;
+    FHScrollBar.AutoHide := FScrollBarAutoHide;   // the bar is born AFTER the property may have been set
+    FHScrollBar.ControlStyle := FHScrollBar.ControlStyle + [csNoDesignVisible];
+  end;
+  { alBottom, and LCL aligns alBottom BEFORE alRight/alLeft -- so the horizontal bar takes
+    the full width and the vertical one gives up the corner, which is the arrangement
+    every platform's list box has. }
+  FHScrollBar.Align := alBottom;
+  { Mirrored, the content starts at the right -- the first column, the leading end of a
+    ScrollWidth row -- so Position = Min has to be at the right too, as the grid, the list
+    view and the tree tell their bars. }
+  FHScrollBar.MirrorHorizontal := RtlRowLayout;
+  FHScrollBar.Height := ScrollBarThickness;
+  FHScrollBar.Controller := Self.Controller;
+  FHScrollBar.Visible := True;
+end;
+
 procedure TTyCustomListBox.UpdateScrollBar;
 var
   VR, MaxPos, MaxTop, pass, thick, availH, viewW, extentW, step, padW, padV, PPI,
@@ -1297,8 +1831,47 @@ begin
     the two can differ by a pixel -- which would put the decision "is there an overhang" and
     the answer "how big is it" a pixel apart, from two copies of one formula. }
   padW := MulDiv(S.Padding.Left, PPI, 96) + MulDiv(S.Padding.Right, PPI, 96);
-  padV := MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96);
+  padV := MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96)
+    + HeaderHeightAt(PPI);
   extentW := MulDiv(FScrollWidth, PPI, 96);
+  if FColumns > 0 then
+  begin
+    { --- Columns: one bar, the bottom one, counting columns ----------------------------
+      Decided once, on the full height. Its gutter takes rows out of every column, and fewer
+      rows per column only ever means more columns: a bar wanted without its gutter is still
+      wanted with it, and one not wanted without it cannot be -- so, unlike the two-bar
+      settle below, one pass is the fixed point. }
+    if FScrollBar <> nil then FScrollBar.Visible := False;
+    FHOffset := 0;
+    step := ScaledRowHeightAt(0, PPI);
+    availH := Height - padV;
+    VR := availH div step;
+    if VR < 1 then VR := 1;
+    wantH := (FItems.Count + VR - 1) div VR > FColumns;
+    if wantH then
+      EnsureHScrollBar
+    else if FHScrollBar <> nil then
+      FHScrollBar.Visible := False;
+    { Committed: RowsPerColumn and MaxTopIndex read the bar's Visible from here on. }
+    VR := RowsPerColumn;
+    MaxTop := MaxTopIndex;
+    FTopIndex := (FTopIndex div VR) * VR;
+    if FTopIndex > MaxTop then FTopIndex := MaxTop;
+    if wantH then
+    begin
+      FSyncingHScroll := True;
+      try
+        FHScrollBar.Min := 0;
+        FHScrollBar.Max := ColumnTotal - FColumns;
+        FHScrollBar.PageSize := FColumns;
+        FHScrollBar.SmallChange := 1;
+        FHScrollBar.Position := FTopIndex div VR;
+      finally
+        FSyncingHScroll := False;
+      end;
+    end;
+    Exit;
+  end;
   { 两条条都**贴边**摆,不为边框让一个像素:条是窗口化子控件,它盖住的那几个像素上的边框和
     焦点环由条自己画回去(本控件实现 ITyScrollBarFrameHost,见 TTyScrollBar.RenderTo)。
     从前按边框那一圈内缩、圆角上再把两端截短,真机的结论是「条飘着的,不够紧凑」。
@@ -1323,7 +1896,12 @@ begin
     availH := Height - padV;
     if wantH then Dec(availH, thick);
     if availH < 1 then availH := 1;
-    wantV := FItems.Count > RowsFittingIn(FTopIndex, availH);
+    { The bar is wanted when the rows do not all fit -- counted back from the last row, the
+      way MaxTopIndex counts, over the rows there are. Counting forward from TopIndex instead
+      ran on past the last row at ItemHeight: with rows of their own heights a list scrolled
+      down past a tall first row read as fitting, and lost its bar. With one height for every
+      row the two counts agree. }
+    wantV := FItems.Count - RowsFittingBackIn(FItems.Count - 1, availH) > 0;
   end;
 
   { --- COMMIT BOTH BARS' VISIBILITY BEFORE EITHER RANGE IS COMPUTED --------------------
@@ -1331,28 +1909,7 @@ begin
     vertical one's, so a range worked out while one of them was still carrying its previous
     state would be measured against the wrong viewport. }
   if wantH then
-  begin
-    if FHScrollBar = nil then
-    begin
-      FHScrollBar := TTyScrollBar.Create(Self);
-      FHScrollBar.Parent := Self;
-      FHScrollBar.Kind := sbHorizontal;
-      { Same reasoning as the vertical bar: an EMBEDDED bar must not take focus off the
-        list, or dragging it would cost the box its focus ring and its arrow keys. }
-      FHScrollBar.TabStop := False;
-      FHScrollBar.OnChange := @HScrollBarChange;
-      FHScrollBar.AnimationsEnabled := False;
-      FHScrollBar.AutoHide := FScrollBarAutoHide;   // the bar is born AFTER the property may have been set
-      FHScrollBar.ControlStyle := FHScrollBar.ControlStyle + [csNoDesignVisible];
-    end;
-    { alBottom, and LCL aligns alBottom BEFORE alRight/alLeft -- so the horizontal bar takes
-      the full width and the vertical one gives up the corner, which is the arrangement
-      every platform's list box has. }
-    FHScrollBar.Align := alBottom;
-    FHScrollBar.Height := thick;
-    FHScrollBar.Controller := Self.Controller;
-    FHScrollBar.Visible := True;
-  end
+    EnsureHScrollBar
   else if FHScrollBar <> nil then
     FHScrollBar.Visible := False;
 
@@ -1453,7 +2010,7 @@ begin
 end;
 
 procedure TTyCustomListBox.NavigateByKey(var Key: Word; Shift: TShiftState);
-var RowTotal, NewFocus, VR: Integer; Extend: Boolean;
+var RowTotal, NewFocus, VR, rpc: Integer; Extend, toNext: Boolean;
   procedure MoveFocus(ATarget: Integer);
   begin
     if ATarget < 0 then ATarget := 0;
@@ -1461,8 +2018,9 @@ var RowTotal, NewFocus, VR: Integer; Extend: Boolean;
     NewFocus := ATarget;
   end;
 begin
-  { #164: sideways while there is something to the side -- the keys of Shift+wheel. }
-  if (Key = VK_LEFT) or (Key = VK_RIGHT) then
+  { #164: sideways while there is something to the side -- the keys of Shift+wheel. In
+    columns they step a column instead, below. }
+  if ((Key = VK_LEFT) or (Key = VK_RIGHT)) and (FColumns = 0) then
   begin
     if (FHScrollBar <> nil) and FHScrollBar.Visible then
     begin
@@ -1491,6 +2049,17 @@ begin
     VK_NEXT:  MoveFocus(IfThenIdx(FItemIndex < 0, 0, FItemIndex + VR));   // PageDown
     VK_HOME:  MoveFocus(0);
     VK_END:   MoveFocus(RowTotal - 1);
+    VK_LEFT, VK_RIGHT:
+      begin
+        { Columns only (the other case left above): a column over, as Win32's multi-column
+          list does -- the next one stops at the last row, the previous one does not move
+          from the first column. Mirrored, the next column is the one on the left. }
+        rpc := RowsPerColumn;
+        toNext := (Key = VK_RIGHT) <> RtlRowLayout;
+        if FItemIndex < 0 then MoveFocus(0)
+        else if toNext then MoveFocus(FItemIndex + rpc)
+        else if FItemIndex >= rpc then MoveFocus(FItemIndex - rpc);
+      end;
     VK_SPACE:
       begin
         if FMultiSelect and (FItemIndex >= 0) then
@@ -1568,15 +2137,27 @@ begin
   if Length(FFindPrefix) > Length(UTF8Key) then start := FItemIndex else start := FItemIndex + 1;
   if start < 0 then start := 0;
   hit := -1;
-  for i := 0 to n - 1 do
+  if IsVirtual then
   begin
-    row := (start + i) mod n;
-    if RowSelectable(row) and (Pos(low, UTF8LowerCase(FItems[row])) = 1) then
+    { Virtual rows are found by the application, which knows them: walking them here would
+      ask OnData for every row up to the hit, a million strings for a miss. VCL's OnDataFind;
+      without it, no type-to-find. }
+    if Assigned(FOnDataFind) then
     begin
-      hit := row;
-      Break;
+      hit := FOnDataFind(Self, FFindPrefix);
+      if (hit >= 0) and not RowSelectable(hit) then hit := -1;   // past the end too
     end;
-  end;
+  end
+  else
+    for i := 0 to n - 1 do
+    begin
+      row := (start + i) mod n;
+      if RowSelectable(row) and (Pos(low, UTF8LowerCase(FItems[row])) = 1) then
+      begin
+        hit := row;
+        Break;
+      end;
+    end;
   if hit < 0 then Exit;
   UTF8Key := '';
   changes := FSelChanges;
@@ -1598,8 +2179,9 @@ begin
   if Button = mbLeft then
   begin
     { RowAtY, not a division of its own: with per-row heights there is no single row height
-      a second copy of the arithmetic could use, and there never should have been two. }
-    Row := RowAtY(Y);
+      a second copy of the arithmetic could use, and there never should have been two.
+      Through GetIndexAtXY, which is RowAtY outside columns and reads X too in them. }
+    Row := GetIndexAtXY(X, Y);
     { #164: a row that is not an item (TTyOfficeListBox's group header) takes the click -- the
       event and the focus below -- but not the selection. }
     if (Row >= 0) and (Row < FItems.Count) and RowSelectable(Row) then
@@ -1662,17 +2244,21 @@ begin
   inherited MouseMove(Shift, X, Y);
   if FDragSelecting and (ssLeft in Shift) and (FItems.Count > 0) then
   begin
-    { Past the top or the bottom it reaches for the row beyond the view, which scrolls it in. }
-    dragRow := RowAtY(Y);
-    if Y < ContentTopOffset then
-      dragRow := FTopIndex - 1
-    else if dragRow < 0 then
-      dragRow := FTopIndex + VisibleRows;
-    if dragRow < 0 then dragRow := 0;
-    if dragRow > FItems.Count - 1 then dragRow := FItems.Count - 1;
-    DragSelectTo(dragRow);
+    { Past the top or the bottom it reaches for the row beyond the view, which scrolls it in.
+      In columns it follows the row under the pointer and stops off the rows. }
+    dragRow := GetIndexAtXY(X, Y);
+    if FColumns = 0 then
+    begin
+      if Y < ContentTopOffset then
+        dragRow := FTopIndex - 1
+      else if dragRow < 0 then
+        dragRow := FTopIndex + VisibleRows;
+      if dragRow < 0 then dragRow := 0;
+      if dragRow > FItems.Count - 1 then dragRow := FItems.Count - 1;
+    end;
+    if dragRow >= 0 then DragSelectTo(dragRow);
   end;
-  NewRow := RowAtY(Y);
+  NewRow := GetIndexAtXY(X, Y);
   if NewRow <> FHoverRow then
   begin
     FHoverRow := NewRow;
@@ -1745,6 +2331,16 @@ begin
     Result := True;
     Exit;
   end;
+  if FColumns > 0 then
+  begin
+    { In columns every way of scrolling is sideways, a column a notch, as Win32's. }
+    if WheelDelta > 0 then
+      SetTopIndex(FTopIndex - RowsPerColumn)
+    else
+      SetTopIndex(FTopIndex + RowsPerColumn);
+    Result := True;
+    Exit;
+  end;
   { Shift+wheel scrolls SIDEWAYS -- the gesture every list with a horizontal extent has,
     and the only one a trackpad user has for it. Only while the bar is actually showing;
     otherwise the wheel keeps its ordinary vertical meaning. }
@@ -1773,6 +2369,14 @@ begin
   if not IsEnabled then Exit(False);
   if inherited DoMouseWheelHorz(Shift, WheelDelta, MousePos) then Exit(True);
   Result := False;
+  if FColumns > 0 then
+  begin
+    if WheelDelta < 0 then
+      SetTopIndex(FTopIndex - RowsPerColumn)
+    else
+      SetTopIndex(FTopIndex + RowsPerColumn);
+    Exit(True);
+  end;
   if (FHScrollBar = nil) or not FHScrollBar.Visible then Exit;
   { LCL's sign: a positive WheelDelta tilts to the right (control.inc DoMouseWheelHorz). }
   Delta := 3 * FHScrollBar.SmallChange;
@@ -1807,27 +2411,69 @@ end;
 procedure TTyCustomListBox.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
 var
   P: TTyPainter;
-  BoxStyle, RowStyle: TTyStyleSet;
-  R, ContentRect, RowRect: TRect;
+  BoxStyle: TTyStyleSet;
+  R, ContentRect, RowRect, interiorR, headerRect: TRect;
+  headerHeight: Integer;
   SBWidth, SBHeight, SH, i, LastRow, rowTop: Integer;
   cLeft, cRight, leadSB, trailSB: Integer;
-  ItemStates: TTyStateSet;
   capR, fillTop, fillBottom, inset, insetLogical: Integer;
-  contentFills: Boolean;
+  rpc, colW, firstCol, vc, rr, x: Integer;
+  contentFills, caretOn: Boolean;
   rowCorners: TTyCorners;
   savedClip: TRect;
   caretR: TRect;
   caretInk: TTyColor;
+
+  { One row: its state, its background over AFill, its content in ARow; ACaret is where the
+    multi-select caret outline goes if this row holds the caret. }
+  procedure PaintRow(AIndex: Integer; const ARow, AFill, ACaret: TRect;
+    const ACorners: TTyCorners);
+  var
+    ItemStates: TTyStateSet;
+    RowStyle: TTyStyleSet;
+  begin
+    ItemStates := [];
+    if (FMultiSelect and GetSelected(AIndex)) or ((not FMultiSelect) and (AIndex = FItemIndex)) then
+      Include(ItemStates, tysActive)
+    else if AIndex = FHoverRow then
+      Include(ItemStates, tysHover)
+    else
+      Include(ItemStates, tysNormal);
+    ItemStates := ItemStatesFor(AIndex, ItemStates);
+    // Resolve the row style for this row ('TyListItem', or the descendant's own key)
+    RowStyle := PartStyle(GetItemStyleTypeKey, '', ItemStates,
+      not (tysActive in ItemStates));   // the list's font (#113); a selected row keeps its ink
+    if tpBackground in RowStyle.Present then
+      P.FillBackground(AFill, RowStyle.Background, ACorners);
+    // Per-item content (default: the text; a subclass draws a swatch/glyph + text).
+    PaintItemContent(P, ARow, AIndex, RowStyle);
+    if AIndex = FItemIndex then
+    begin
+      caretR := ACaret;
+      caretInk := RowStyle.TextColor;
+    end;
+  end;
+
 begin
   // Keep scrollbar in sync (cheap; catches external Items.Add calls)
   UpdateScrollBar;
 
+  { Owner draw: PaintItemContent notes the rows instead of drawing their content, and they
+    are handed to DrawItem after EndPaint -- a GDI draw made before the composite would be
+    painted over by it. Emptied on every paint, so a render that never dispatches (a test
+    drawing straight to a bitmap) cannot leak rows into the next. }
+  FDrawQueueCount := 0;
+  FDrawQueueing := OwnerDrawsItems;
+  FDrawPPI := APPI;
   P := TTyPainter.Create;
   try
     R := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
     P.BeginPaint(ACanvas, ARect, APPI);
     BoxStyle := ScrollBarFrameStyle;
     DrawFrame(P, R, BoxStyle);
+    FDrawGround := ColorToRGB(clWindow);
+    if (tpBackground in BoxStyle.Present) and (TyAlphaOf(BoxStyle.Background.Color) > 0) then
+      FDrawGround := TyColorToLCL(BoxStyle.Background.Color);
 
     { Content area = full rect inset by the LISTBOX style's Padding, with the x edges coming
       from RowContentBounds -- which also takes the visible bar's gutter off the side the bar
@@ -1855,10 +2501,6 @@ begin
       R.Bottom - P.Scale(BoxStyle.Padding.Bottom) - SBHeight
     );
 
-    LastRow := FTopIndex + VisibleRows - 1;
-    if LastRow >= FItems.Count - 1 then
-      LastRow := FItems.Count - 1;
-
     // Inset the rows just PAST the focus chrome (border + focus ring) and HARD-clip them
     // there, so the chrome — drawn once by DrawFrame over the listbox background — keeps a
     // UNIFORM colour: the row fills never touch its anti-aliased inner edge (which otherwise
@@ -1873,58 +2515,69 @@ begin
       rect that runs PAST the box on the trailing side (out to ScrollWidth), and this is
       what stops the overflow being painted. Its bottom also gives up the horizontal bar's
       band, so a partially-scrolled row does not bleed under it. }
-    P.Bitmap.ClipRect := P.Dev(Rect(R.Left + inset, R.Top + inset, R.Right - inset,
-      R.Bottom - inset - SBHeight));   // the layer counts device pixels (#83)
+    interiorR := Rect(R.Left + inset, R.Top + inset, R.Right - inset, R.Bottom - inset - SBHeight);
+    P.Bitmap.ClipRect := P.Dev(interiorR);   // the layer counts device pixels (#83)
 
-    { Asked ONCE, not once per row: with per-row heights the answer is a walk, and inside the
-      loop it would turn one screenful of paint into a walk per row. It cannot change
-      mid-loop -- nothing in the loop touches Items or a row height. }
-    contentFills := ContentFillsHeight(ContentRect.Bottom - ContentRect.Top, APPI);
+    headerHeight := HeaderHeightAt(APPI);
+    if headerHeight > 0 then
+    begin
+      headerRect := ContentRect;
+      headerRect.Bottom := ContentRect.Top + headerHeight;
+      if headerRect.Bottom > ContentRect.Bottom then headerRect.Bottom := ContentRect.Bottom;
+      if headerRect.Bottom > headerRect.Top then PaintHeader(P, headerRect);
+      Inc(ContentRect.Top, headerHeight);
+    end;
 
     caretR := Rect(0, 0, 0, 0);
     caretInk := BoxStyle.TextColor;
-    rowTop := ContentRect.Top;
-    for i := FTopIndex to LastRow do
+    if FColumns > 0 then
     begin
-      SH := ScaledRowHeightAt(i, APPI);
-      // Determine item states
-      ItemStates := [];
-      if (FMultiSelect and GetSelected(i)) or ((not FMultiSelect) and (i = FItemIndex)) then
-        Include(ItemStates, tysActive)
-      else if i = FHoverRow then
-        Include(ItemStates, tysHover)
-      else
-        Include(ItemStates, tysNormal);
-      ItemStates := ItemStatesFor(i, ItemStates);
-
-      // Resolve the row style for this row ('TyListItem', or the descendant's own key)
-      RowStyle := PartStyle(GetItemStyleTypeKey, '', ItemStates,
-        not (tysActive in ItemStates));   // the list's font (#113); a selected row keeps its ink
-
-      // Row rect: the content width (RowContentBounds already gave up the bar's gutter on
-      // whichever side the bar is on), height = scaledItemHeight
-      RowRect := Rect(ContentRect.Left, rowTop, ContentRect.Right, rowTop + SH);
-
-      // Fill row background if the style has one. The highlight spans the full interior
-      // width (to the edges, minus the scrollbar). The first/last rows extend to the listbox
-      // edge and round their OUTER corners by the listbox radius so the fill reaches the
-      // rounded corner exactly (no gap); only when the list actually FILLS the box does the
-      // last item cap+extend its bottom (else a short list's last row would bleed into the
-      // empty space below). The border is re-stroked ON TOP after the loop, so a highlight
-      // reaching the edge never covers it (no overlap). Middle rows are square.
-      if tpBackground in RowStyle.Present then
+      { --- Columns: the cells, column by column. A cell is its row's whole fill and caret
+        rect -- there is no box edge for it to run to, as a single column's rows do. }
+      rpc := RowsPerColumn;
+      colW := ColumnWidthPx(R.Right - R.Left, APPI);
+      SH := ScaledRowHeightAt(0, APPI);
+      firstCol := FTopIndex div rpc;
+      for vc := 0 to FColumns - 1 do
+        for rr := 0 to rpc - 1 do
+        begin
+          i := (firstCol + vc) * rpc + rr;
+          if i >= FItems.Count then Break;
+          if RtlRowLayout then x := cRight - (vc + 1) * colW else x := cLeft + vc * colW;
+          RowRect := Rect(x, ContentRect.Top + rr * SH, x + colW, ContentRect.Top + (rr + 1) * SH);
+          PaintRow(i, RowRect, RowRect, RowRect, TyCorners(0, 0, 0, 0));
+        end;
+    end
+    else
+    begin
+      LastRow := FTopIndex + VisibleRows - 1;
+      if LastRow >= FItems.Count - 1 then
+        LastRow := FItems.Count - 1;
+      { Asked ONCE, not once per row: with per-row heights the answer is a walk, and inside
+        the loop it would turn one screenful of paint into a walk per row. It cannot change
+        mid-loop -- nothing in the loop touches Items or a row height. }
+      contentFills := ContentFillsHeight(ContentRect.Bottom - ContentRect.Top, APPI);
+      rowTop := ContentRect.Top;
+      for i := FTopIndex to LastRow do
       begin
-        // Fill the INTERIOR width (flush to the inner border, minus the scrollbar). The
-        // first/last rows extend to the inner border edge and cap their outer corners
-        // CONCENTRIC with the rounded border (radius - border width) so they nest exactly;
-        // only when the list FILLS the box does the last item cap+extend its bottom (else a
-        // short list's last row would bleed into the empty space below). Middle rows square.
+        SH := ScaledRowHeightAt(i, APPI);
+        // Row rect: the content width (RowContentBounds already gave up the bar's gutter on
+        // whichever side the bar is on), height = scaledItemHeight
+        RowRect := Rect(ContentRect.Left, rowTop, ContentRect.Right, rowTop + SH);
+
+        // The row's background, if the style has one, fills the INTERIOR width (flush to the
+        // inner border, minus the scrollbar). The first/last rows extend to the inner border
+        // edge and cap their outer corners CONCENTRIC with the rounded border (radius - border
+        // width) so they nest exactly; only when the list FILLS the box does the last item
+        // cap+extend its bottom (else a short list's last row would bleed into the empty space
+        // below). The border is re-stroked ON TOP after the loop, so a highlight reaching the
+        // edge never covers it (no overlap). Middle rows are square.
         capR := BoxStyle.BorderRadius - insetLogical;
         if capR < 0 then capR := 0;
         fillTop := RowRect.Top;
         fillBottom := RowRect.Bottom;
         rowCorners := TyCorners(0, 0, 0, 0);
-        if i = 0 then
+        if (i = 0) and (headerHeight = 0) then
         begin
           fillTop := R.Top + inset;
           rowCorners.TL := capR; rowCorners.TR := capR;
@@ -1934,38 +2587,80 @@ begin
           fillBottom := R.Bottom - inset - SBHeight;
           rowCorners.BR := capR; rowCorners.BL := capR;
         end;
-        P.FillBackground(Rect(R.Left + inset + leadSB, fillTop, R.Right - inset - trailSB, fillBottom),
-          RowStyle.Background, rowCorners);
+        PaintRow(i, RowRect,
+          Rect(R.Left + inset + leadSB, fillTop, R.Right - inset - trailSB, fillBottom),
+          Rect(R.Left + inset + leadSB, RowRect.Top, R.Right - inset - trailSB, RowRect.Bottom),
+          rowCorners);
+        Inc(rowTop, SH);
       end;
-
-      // Per-item content (default: the text; a subclass draws a swatch/glyph + text).
-      PaintItemContent(P, RowRect, i, RowStyle);
-      if i = FItemIndex then
-      begin
-        caretR := Rect(R.Left + inset + leadSB, RowRect.Top, R.Right - inset - trailSB, RowRect.Bottom);
-        caretInk := RowStyle.TextColor;
-      end;
-      Inc(rowTop, SH);
     end;
 
     { #164: with several rows selectable the selection does not say where the keys are, so the
       caret row is outlined while the box has the focus, as a native list box draws its focus
       rectangle -- in the box's focus ring colour, or the row's ink where the theme has none. }
-    if FMultiSelect and (tysFocused in CurrentStates) and not IsRectEmpty(caretR) then
+    caretOn := FMultiSelect and (tysFocused in CurrentStates) and not IsRectEmpty(caretR);
+    if caretOn then
     begin
       if (tpOutline in BoxStyle.Present) and (BoxStyle.OutlineWidth > 0) then
         caretInk := BoxStyle.OutlineColor;
-      P.StrokeBorder(caretR, 0, 1, caretInk);
+      { Owner-drawn, the outline goes on after the handler (below), over the row it drew, as
+        VCL draws its focus rectangle after DrawItem -- under it, a handler's FillRect would
+        wipe it out. }
+      if not FDrawQueueing then
+        P.StrokeBorder(caretR, 0, 1, caretInk);
     end;
     P.Bitmap.ClipRect := savedClip;   // restore (rows were clipped to the interior)
+    { The box's dimming (its style's opacity -- :disabled's) is applied by EndPaint, before
+      any handler runs; DispatchOwnerDraw dims the colours it hands over by the same amount. }
+    FDrawOpacity := P.Opacity;
+    FDrawDimBase := P.OpacityBase;
 
     P.EndPaint;
+    { The composite is down: now the owner-drawn rows, each clipped to its own rect and to
+      the same interior the rows were clipped to above, and then the caret over them. }
+    if FDrawQueueing and (FDrawQueueCount > 0) then
+      DispatchOwnerDraw(ACanvas, ARect.TopLeft, interiorR);
+    if FDrawQueueing and caretOn then
+    begin
+      P.BeginPaint(ACanvas, Rect(ARect.Left + caretR.Left, ARect.Top + caretR.Top,
+        ARect.Left + caretR.Right, ARect.Top + caretR.Bottom), APPI);
+      P.StrokeBorder(Rect(0, 0, caretR.Right - caretR.Left, caretR.Bottom - caretR.Top), 0, 1,
+        caretInk);
+      P.EndPaint;
+    end;
   finally
+    FDrawQueueing := False;
     P.Free;
   end;
 end;
 
 procedure TTyCustomListBox.PaintItemContent(P: TTyPainter; const ARowRect: TRect;
+  AIndex: Integer; const AStyle: TTyStyleSet);
+var
+  r: TRect;
+  s: TTyStyleSet;
+begin
+  r := PaintItemChrome(P, ARowRect, AIndex, AStyle);
+  s := ItemContentStyle(AIndex, AStyle);
+  if FDrawQueueing then
+    QueueOwnerDraw(r, AIndex, s)   // DrawItem paints it, after the composite
+  else
+    PaintItemDefault(P, r, AIndex, s);
+end;
+
+function TTyCustomListBox.PaintItemChrome(P: TTyPainter; const ARowRect: TRect;
+  AIndex: Integer; const AStyle: TTyStyleSet): TRect;
+begin
+  Result := ARowRect;   // a plain row keeps nothing back: all of it is content
+end;
+
+function TTyCustomListBox.ItemContentStyle(AIndex: Integer;
+  const AStyle: TTyStyleSet): TTyStyleSet;
+begin
+  Result := AStyle;
+end;
+
+procedure TTyCustomListBox.PaintItemDefault(P: TTyPainter; const ARect: TRect;
   AIndex: Integer; const AStyle: TTyStyleSet);
 var
   textR: TRect;
@@ -1978,18 +2673,404 @@ begin
     text -- a theme that gives a row an asymmetric indent keeps that indent next to the text's
     start, which is what an author writing `padding-left` for a list means. }
   if RtlRowLayout then
-    textR := Rect(ARowRect.Left  + P.Scale(AStyle.Padding.Right), ARowRect.Top,
-                  ARowRect.Right - P.Scale(AStyle.Padding.Left),  ARowRect.Bottom)
+    textR := Rect(ARect.Left  + P.Scale(AStyle.Padding.Right), ARect.Top,
+                  ARect.Right - P.Scale(AStyle.Padding.Left),  ARect.Bottom)
   else
-    textR := Rect(ARowRect.Left  + P.Scale(AStyle.Padding.Left),  ARowRect.Top,
-                  ARowRect.Right - P.Scale(AStyle.Padding.Right), ARowRect.Bottom);
-  P.DrawText(
-    textR,
-    FItems[AIndex],
-    AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-    AStyle.TextColor,
-    BidiFlipAlignment(taLeftJustify, RtlRowLayout), tlCenter, True
-  );
+    textR := Rect(ARect.Left  + P.Scale(AStyle.Padding.Left),  ARect.Top,
+                  ARect.Right - P.Scale(AStyle.Padding.Right), ARect.Bottom);
+  DrawItemText(P, textR, FItems[AIndex], AStyle);
+end;
+
+procedure TTyCustomListBox.DrawItemText(P: TTyPainter; const ARect: TRect; const AText: string;
+  const AStyle: TTyStyleSet);
+const
+  { Windows' average character width is this string's width over 52 (GdiGetCharDimensions),
+    which is what a list box's tab stops are counted in quarters of. }
+  AvgSample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+var
+  fontPx, k, p0, segW: Integer;
+  stop, x: Double;
+  seg, rest: string;
+  segR: TRect;
+  rtl: Boolean;
+  al: TAlignment;
+begin
+  rtl := RtlRowLayout;
+  al := BidiFlipAlignment(taLeftJustify, rtl);
+  fontPx := ResolveFontSize(AStyle);
+  if (FTabWidth <= 0) or (Pos(#9, AText) = 0) then
+  begin
+    P.DrawText(ARect, AText, AStyle.FontName, fontPx, AStyle.FontWeight, AStyle.TextColor,
+      al, tlCenter, True);
+    Exit;
+  end;
+  { Tab stops every TabWidth quarters of the average character, from the leading edge. A tab
+    goes to the first stop PAST the text before it, so a segment wider than one stop pushes
+    the next one on to the stop after, as TabbedTextOut does. Each segment runs to the far
+    edge of the row, so only the one that reaches it is cut short. }
+  stop := P.MeasureText(AvgSample, AStyle.FontName, fontPx, AStyle.FontWeight).cx / 52 *
+    FTabWidth / 4;
+  if stop < 1 then stop := 1;
+  x := 0;
+  rest := AText;
+  k := 0;
+  repeat
+    p0 := Pos(#9, rest);
+    if p0 > 0 then
+    begin
+      seg := Copy(rest, 1, p0 - 1);
+      Delete(rest, 1, p0);
+    end
+    else
+    begin
+      seg := rest;
+      rest := '';
+    end;
+    if k > 0 then
+      x := (Trunc(x / stop) + 1) * stop;   // the next stop past the text so far
+    if rtl then
+      segR := Rect(ARect.Left, ARect.Top, ARect.Right - Round(x), ARect.Bottom)
+    else
+      segR := Rect(ARect.Left + Round(x), ARect.Top, ARect.Right, ARect.Bottom);
+    if segR.Right <= segR.Left then Break;   // the stops have run past the row
+    if seg <> '' then
+    begin
+      P.DrawText(segR, seg, AStyle.FontName, fontPx, AStyle.FontWeight, AStyle.TextColor,
+        al, tlCenter, True);
+      segW := P.MeasureText(seg, AStyle.FontName, fontPx, AStyle.FontWeight).cx;
+      x := x + segW;
+    end;
+    Inc(k);
+  until p0 = 0;
+end;
+
+function TTyCustomListBox.ItemContentRect(AIndex: Integer): TRect;
+var
+  l, r: Integer;
+begin
+  Result := ItemRect(AIndex);
+  if FColumns > 0 then Exit;   // the cell is the rect
+  RowContentBounds(ClientWidth, Font.PixelsPerInch, l, r);
+  Result.Left := l;
+  Result.Right := r;
+end;
+
+function TTyCustomListBox.IsVirtual: Boolean;
+begin
+  Result := FStyle in [lbVirtual, lbVirtualOwnerDraw];
+end;
+
+function TTyCustomListBox.AllowsVirtualStyle: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TTyCustomListBox.SetStyle(AValue: TTyListBoxStyle);
+var
+  wasVirtual, toVirtual: Boolean;
+begin
+  if not AllowsVirtualStyle then
+    case AValue of
+      lbVirtual:          AValue := lbStandard;
+      lbVirtualOwnerDraw: AValue := lbOwnerDrawFixed;
+    end;
+  if FStyle = AValue then Exit;
+  wasVirtual := IsVirtual;
+  toVirtual := AValue in [lbVirtual, lbVirtualOwnerDraw];
+  if toVirtual and not wasVirtual then
+  begin
+    { Into virtual mode: the stored rows go, and Sorted with them -- from here on the rows are
+      OnData's, Count of them (VCL's SetStyle does the same). }
+    SetSorted(False);
+    FItems.Clear;
+    FVirtualCount := 0;
+  end
+  else if wasVirtual and not toVirtual then
+  begin
+    { Out of it: the application's rows go back to the application, and the box to its own
+      Items, which are empty. The selection was on rows that are not there any more. }
+    FVirtualCount := 0;
+    RowsClearing;
+  end;
+  FStyle := AValue;
+  { From and to a variable style the row heights change, from and to a virtual one the rows
+    themselves: settle the view on what there is now. }
+  EnsureSelectedLen;
+  if FTopIndex > MaxTopIndex then FTopIndex := MaxTopIndex;
+  if FHoverRow >= FItems.Count then FHoverRow := -1;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+function TTyCustomListBox.GetCount: Integer;
+begin
+  Result := FItems.Count;   // the virtual Count in virtual mode (TTyListBoxItems.GetCount)
+end;
+
+procedure TTyCustomListBox.SetCount(AValue: Integer);
+begin
+  if not IsVirtual then
+    raise EListError.Create(Name + ': Count can be set only in a virtual list box (Style ' +
+      'lbVirtual or lbVirtualOwnerDraw); in any other Style the rows are Items.');
+  if AValue < 0 then AValue := 0;
+  if AValue = FVirtualCount then Exit;
+  FVirtualCount := AValue;
+  { Rows past the new end are gone, and a selection, caret or hover on one with them -- quietly,
+    as when Items loses a row (#123): the application changed its data, the user did nothing. }
+  if FItemIndex >= AValue then FItemIndex := -1;
+  if FSelAnchor >= AValue then FSelAnchor := -1;
+  if FHoverRow >= AValue then FHoverRow := -1;
+  EnsureSelectedLen;
+  if FTopIndex > MaxTopIndex then FTopIndex := MaxTopIndex;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+function TTyCustomListBox.DoGetData(AIndex: Integer): string;
+begin
+  Result := '';
+  if Assigned(FOnData) then FOnData(Self, AIndex, Result);
+end;
+
+function TTyCustomListBox.DoGetDataObject(AIndex: Integer): TObject;
+begin
+  Result := nil;
+  if Assigned(FOnDataObject) then FOnDataObject(Self, AIndex, Result);
+end;
+
+procedure TTyCustomListBox.SetColumns(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FColumns = AValue then Exit;
+  FColumns := AValue;
+  { The two layouts count TopIndex differently -- a column's first row in columns, any row
+    outside them -- so the view starts over from the selection. }
+  FHOffset := 0;
+  if (FColumns > 0) and (FScrollBar <> nil) then FScrollBar.Visible := False;
+  UpdateScrollBar;
+  EnsureSelectionVisible;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+procedure TTyCustomListBox.SetTabWidth(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if FTabWidth = AValue then Exit;
+  FTabWidth := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomListBox.SetOnDrawItem(const AValue: TTyDrawItemEvent);
+begin
+  { Assigning or clearing the handler switches an owner-draw Style between the application's
+    rows and the box's own, so it repaints, as the combo box's does. }
+  FOnDrawItem := AValue;
+  Invalidate;
+end;
+
+procedure TTyCustomListBox.SetOnMeasureItem(const AValue: TTyMeasureItemEvent);
+begin
+  { Every row height may have changed: settle the bars on the new ones. }
+  FOnMeasureItem := AValue;
+  if FTopIndex > MaxTopIndex then FTopIndex := MaxTopIndex;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+function TTyCustomListBox.OwnerDrawsItems: Boolean;
+begin
+  Result := (FStyle in [lbOwnerDrawFixed, lbOwnerDrawVariable, lbVirtualOwnerDraw])
+    and Assigned(FOnDrawItem);
+end;
+
+procedure TTyCustomListBox.DrawItem(ACanvas: TCanvas; Index: Integer; ARect: TRect;
+  AState: TOwnerDrawState);
+begin
+  if Assigned(FOnDrawItem) then
+    FOnDrawItem(Self, ACanvas, Index, ARect, AState)
+  else
+    DefaultDrawItem(ACanvas, Index, ARect, AState);
+end;
+
+function TTyCustomListBox.OwnerDrawStateOf(AIndex: Integer): TOwnerDrawState;
+var
+  st: TTyStateSet;
+begin
+  { What a native list box puts in DRAWITEMSTRUCT.itemState, read off the box: selected,
+    the caret row of a focused box, hot under the pointer, and grayed for a row or a box that
+    is off. Always odBackgroundPainted: RenderTo filled the row before it was collected. }
+  Result := [odBackgroundPainted];
+  { The row's own say first, as the paint asks it (ItemStatesFor): a check list's caption
+    takes no hover, a row that is off neither. }
+  if GetSelected(AIndex) then st := [tysActive]
+  else if AIndex = FHoverRow then st := [tysHover]
+  else st := [tysNormal];
+  st := ItemStatesFor(AIndex, st);
+  if GetSelected(AIndex) then Include(Result, odSelected)
+  else if tysHover in st then Include(Result, odHotLight);
+  if (AIndex = FItemIndex) and (tysFocused in CurrentStates) then Include(Result, odFocused);
+  if (tysDisabled in st) or not IsEnabled then
+    Result := Result + [odDisabled, odGrayed];
+end;
+
+procedure TTyCustomListBox.QueueOwnerDraw(const ARect: TRect; AIndex: Integer;
+  const AStyle: TTyStyleSet);
+var
+  d: TOwnerDrawRow;
+  c: TTyColor;
+  a: Integer;
+
+  function Mix(AOver, AUnder: Integer): Integer;
+  begin
+    Result := (AOver * a + AUnder * (255 - a) + 127) div 255;
+  end;
+
+begin
+  d.R := ARect;
+  d.Index := AIndex;
+  d.State := OwnerDrawStateOf(AIndex);
+  { The canvas is handed over dressed as the row: its font and ink, and its ground -- the
+    colour the row's fill shows over the box (a selected row's highlight, a hovered row's
+    wash, a header's band), the box's where the row has none -- so a handler written for
+    VCL's prepared canvas, FillRect and TextOut, paints the colours the box would. }
+  d.FontName := AStyle.FontName;
+  d.FontSize := ResolveFontSize(AStyle);
+  d.FontWeight := AStyle.FontWeight;
+  d.Ink := TyColorToLCL(AStyle.TextColor);
+  d.Ground := FDrawGround;
+  if (tpBackground in AStyle.Present) and (AStyle.Background.Kind = tfkSolid) then
+  begin
+    c := AStyle.Background.Color;
+    a := TyAlphaOf(c);
+    if a > 0 then
+      d.Ground := RGBToColor(Mix(TyRedOf(c), Red(FDrawGround)),
+        Mix(TyGreenOf(c), Green(FDrawGround)), Mix(TyBlueOf(c), Blue(FDrawGround)));
+  end;
+  if FDrawQueueCount = Length(FDrawQueue) then
+    SetLength(FDrawQueue, Length(FDrawQueue) + 16);
+  FDrawQueue[FDrawQueueCount] := d;
+  Inc(FDrawQueueCount);
+end;
+
+procedure TTyCustomListBox.DispatchOwnerDraw(ACanvas: TCanvas; const AOrigin: TPoint;
+  const AClip: TRect);
+var
+  k, a: Integer;
+  R: TRect;
+  base, ink, ground: TColor;
+
+  { AColor as the box's dimming shows it: mixed towards the colour EndPaint dimmed the box
+    towards (the parent's), or towards the box's own ground where it only lowered the alpha. }
+  function Dimmed(AColor: TColor): TColor;
+  begin
+    if a >= 255 then Exit(AColor);
+    Result := RGBToColor(
+      (Red(AColor) * a + Red(base) * (255 - a) + 127) div 255,
+      (Green(AColor) * a + Green(base) * (255 - a) + 127) div 255,
+      (Blue(AColor) * a + Blue(base) * (255 - a) + 127) div 255);
+  end;
+
+begin
+  { A disabled box (its style's opacity, :disabled's) was dimmed by EndPaint, before any
+    handler ran: the colours handed over are dimmed by the same amount, so a handler that
+    paints with the canvas it was given looks as disabled as the box's own rows. Colours a
+    handler picks for itself are its own; reading its output back to dim it is not something
+    every widgetset's paint canvas allows. }
+  a := Round(FDrawOpacity * 255);
+  if a < 0 then a := 0;
+  if TyAlphaOf(FDrawDimBase) > 0 then base := TyColorToLCL(FDrawDimBase) else base := FDrawGround;
+  { --- the application's pass, on the COMPOSITED canvas --------------------------------
+    The per-row bracket is Canvas.SaveHandleState / RestoreHandleState and NOT raw
+    SaveDC / RestoreDC: an LCL TCanvas caches which of its objects it believes are selected,
+    and after a raw RestoreDC a handler assigning the same Font.Color it assigned on the row
+    before gets a silent no-op and inks with whatever the restore put back. The combo box's
+    DispatchRowOwnerDraw says the rest, and fixed the same defect in the tree and the menu.
+    The rects are painter-local: offset into the canvas, clip each to the interior and to
+    itself, so no handler reaches its neighbour or the frame. }
+  for k := 0 to FDrawQueueCount - 1 do
+  begin
+    R := FDrawQueue[k].R;
+    Types.OffsetRect(R, AOrigin.X, AOrigin.Y);
+    ACanvas.SaveHandleState;
+    try
+      IntersectClipRect(ACanvas.Handle, AOrigin.X + AClip.Left, AOrigin.Y + AClip.Top,
+        AOrigin.X + AClip.Right, AOrigin.Y + AClip.Bottom);
+      IntersectClipRect(ACanvas.Handle, R.Left, R.Top, R.Right, R.Bottom);
+      ink := Dimmed(FDrawQueue[k].Ink);
+      ground := Dimmed(FDrawQueue[k].Ground);
+      ACanvas.Brush.Style := bsSolid;
+      ACanvas.Brush.Color := ground;
+      { The font the box draws the row's text in, set up the way the painter's text is
+        measured (face, pixel height at this scale, style) -- so a handler's TextOut is the
+        size the box's own rows are. }
+      TyConfigureMeasureFont(ACanvas, FDrawQueue[k].FontName, FDrawQueue[k].FontSize,
+        FDrawQueue[k].FontWeight, FDrawPPI);
+      ACanvas.Font.Color := ink;
+      DrawItem(ACanvas, FDrawQueue[k].Index, R, FDrawQueue[k].State);
+    finally
+      ACanvas.RestoreHandleState;
+    end;
+  end;
+  FDrawQueueCount := 0;
+end;
+
+procedure TTyCustomListBox.DefaultDrawItem(ACanvas: TCanvas; Index: Integer; ARect: TRect;
+  AState: TOwnerDrawState);
+var
+  P: TTyPainter;
+  st: TTyStateSet;
+  s, bs: TTyStyleSet;
+  r: TRect;
+  a: Integer;
+  base: TTyColor;
+
+  function Dim(C: TTyColor): TTyColor;
+  begin
+    Result := TyRGBA(
+      (TyRedOf(C) * a + TyRedOf(base) * (255 - a) + 127) div 255,
+      (TyGreenOf(C) * a + TyGreenOf(base) * (255 - a) + 127) div 255,
+      (TyBlueOf(C) * a + TyBlueOf(base) * (255 - a) + 127) div 255,
+      TyAlphaOf(C));
+  end;
+
+begin
+  if (ACanvas = nil) or (Index < 0) or (Index >= FItems.Count)
+     or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  { The look the box gives a row in that state: selected, hot, or at rest -- and whatever the
+    row's own condition adds (a check list row that is off). }
+  if odSelected in AState then st := [tysActive]
+  else if odHotLight in AState then st := [tysHover]
+  else st := [tysNormal];
+  st := ItemStatesFor(Index, st);
+  s := ItemContentStyle(Index,
+    PartStyle(GetItemStyleTypeKey, '', st, not (tysActive in st)));
+  { Dimmed as the box dims itself (:disabled's opacity): EndPaint mixes the box towards its
+    parent's ground (TyApplyStyleOpacity), so the row's colours are mixed towards the same
+    one here -- the text then comes out the colour the box's own text does. Not through the
+    painter's Opacity: towards an opaque base it would cover the row ground already on the
+    canvas, and by alpha alone it would come out paler than the box. }
+  bs := CurrentStyle;
+  if (tpOpacity in bs.Present) and (bs.Opacity < 1) then
+  begin
+    a := Round(bs.Opacity * 255);
+    if not TyResolveParentBg(Self, base) then
+      if tpBackground in bs.Present then base := bs.Background.Color
+      else base := TyRGBA(255, 255, 255, 255);
+    s.TextColor := Dim(s.TextColor);
+    s.Background.Color := Dim(s.Background.Color);
+  end;
+  P := TTyPainter.Create;
+  try
+    P.BeginPaint(ACanvas, ARect, Font.PixelsPerInch);
+    r := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if not (odBackgroundPainted in AState) and (tpBackground in s.Present) then
+      P.FillBackground(r, s.Background, 0);
+    PaintItemDefault(P, r, Index, s);
+    P.EndPaint;
+  finally
+    P.Free;
+  end;
 end;
 
 procedure TTyCustomListBox.Clear;
@@ -2009,17 +3090,26 @@ begin
   FItems.AddObject(AItem, AnObject);
 end;
 
-function TTyCustomListBox.Count: Integer;
-begin
-  Result := FItems.Count;
-end;
-
 function TTyCustomListBox.ItemRect(AIndex: Integer): TRect;
 var
-  i, rowTop: Integer;
+  i, rowTop, rpc, colW, rowH, vc, x, l, r: Integer;
 begin
   Result := Rect(0, 0, 0, 0);
   if (AIndex < 0) or (AIndex >= FItems.Count) then Exit;
+  if FColumns > 0 then
+  begin
+    { The row's cell: its column counted from the first one shown (negative or past the last
+      when it is scrolled out), its row within the column. RenderTo lays the cells out the
+      same way, and GetIndexAtXY is the inverse. }
+    rpc := RowsPerColumn;
+    rowH := ScaledRowHeight(0);
+    colW := ColumnWidthPx(ClientWidth, Font.PixelsPerInch);
+    RowViewportBounds(ClientWidth, Font.PixelsPerInch, l, r);
+    vc := AIndex div rpc - FTopIndex div rpc;
+    if RtlRowLayout then x := r - (vc + 1) * colW else x := l + vc * colW;
+    rowTop := ContentTopOffset + (AIndex mod rpc) * rowH;
+    Exit(Rect(x, rowTop, x + colW, rowTop + rowH));
+  end;
   { The inverse of RowAtY, deliberately -- one accumulation of the same per-row heights, so
     what a caller is told and what gets painted cannot drift. }
   rowTop := ContentTopOffset;
@@ -2035,11 +3125,44 @@ begin
   Result := RowAtY(AY);
 end;
 
+function TTyCustomListBox.GetIndexAtXY(X, Y: Integer): Integer;
+var
+  rpc, rowH, colW, d, dx, row, col, l, r: Integer;
+begin
+  if FColumns = 0 then Exit(RowAtY(Y));
+  { ItemRect's inverse. `div` truncates toward zero, so a pointer in the top padding band
+    or the leading one reads as the first row / column, as RowAtY's does; the band under the
+    last whole row and the sliver past the last column are no row. }
+  rpc := RowsPerColumn;
+  rowH := ScaledRowHeight(0);
+  d := Y - ContentTopOffset;
+  if (d < 0) and (HeaderHeightAt(Font.PixelsPerInch) > 0) then Exit(-1);
+  row := d div rowH;
+  if (d <= -rowH) or (row >= rpc) then Exit(-1);
+  colW := ColumnWidthPx(ClientWidth, Font.PixelsPerInch);
+  RowViewportBounds(ClientWidth, Font.PixelsPerInch, l, r);
+  if RtlRowLayout then dx := r - 1 - X else dx := X - l;
+  col := dx div colW;
+  if (dx <= -colW) or (col >= FColumns) then Exit(-1);
+  Result := (FTopIndex div rpc + col) * rpc + row;
+  if (Result < 0) or (Result >= FItems.Count) then Result := -1;
+end;
+
+function TTyCustomListBox.ItemAtPos(const APos: TPoint; AExisting: Boolean): Integer;
+begin
+  Result := GetIndexAtXY(APos.X, APos.Y);
+  if (Result < 0) and not AExisting and PtInRect(ClientRect, APos) then
+    Result := FItems.Count;
+end;
+
 function TTyCustomListBox.DeleteSelected: Integer;
 var
   i: Integer;
 begin
   Result := 0;
+  { A virtual list's rows are the application's to delete (and then to recount): nothing
+    here to remove. }
+  if IsVirtual then Exit;
   if FMultiSelect then
   begin
     EnsureSelectedLen;
@@ -2120,6 +3243,7 @@ var
   d, h, idx: Integer;
 begin
   d := AY - ContentTopOffset;
+  if (d < 0) and (HeaderHeightAt(Font.PixelsPerInch) > 0) then Exit(-1);
   idx := FTopIndex;
   if d >= 0 then
   begin
@@ -2153,10 +3277,20 @@ begin
   if (Result < 0) or (Result >= FItems.Count) then Result := -1;
 end;
 
+function TTyCustomListBox.HeaderHeightAt(APPI: Integer): Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomListBox.PaintHeader(P: TTyPainter; const ARect: TRect);
+begin
+end;
+
 function TTyCustomListBox.ContentTopOffset: Integer;
 begin
   { Same scale RenderTo uses (P.Scale = MulDiv(x, APPI, 96)); Font.PixelsPerInch tracks APPI. }
-  Result := MulDiv(CurrentStyle.Padding.Top, Font.PixelsPerInch, 96);
+  Result := MulDiv(CurrentStyle.Padding.Top, Font.PixelsPerInch, 96)
+    + HeaderHeightAt(Font.PixelsPerInch);
 end;
 
 function TTyCustomListBox.RtlRowLayout: Boolean;
@@ -2203,6 +3337,8 @@ begin
     what they were, which is what keeps every list that never asked for this unchanged. }
   viewW := ARight - ALeft;
   contentW := MulDiv(FScrollWidth, APPI, 96);
+  { In columns the far edge this extends is never read: a column is laid out from the
+    leading edge, which only the offset moves, and UpdateScrollBar keeps that at 0 there. }
   if contentW <= viewW then Exit;
   if RtlRowLayout then
   begin

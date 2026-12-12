@@ -19,6 +19,12 @@ type
     procedure SimulateMouseDown(X, Y: Integer);
   end;
 
+  { The date picker's drop-down calendar, made as opening does it, without a window. }
+  TCalSizeDtpProbe = class(TTyDateTimePicker)
+  public
+    procedure Make;
+  end;
+
   TCalendarChangeCounter = class
   public
     Count: Integer;
@@ -227,6 +233,14 @@ begin
   Inc(Count);
 end;
 
+{ TCalSizeDtpProbe }
+
+procedure TCalSizeDtpProbe.Make;
+begin
+  EnsurePopup;
+  SeedPopupCalendar;
+end;
+
 { TTyCalendarProbe }
 
 procedure TTyCalendarProbe.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: Integer);
@@ -258,13 +272,69 @@ end;
 
 procedure TCalendarSizeTest.TestClassicSizeIsUnchanged;
 { The standing density rule: classic lands on exactly the box it always used, remainder and
-  all. A "tidier" classic number would move every existing calendar by a pixel. }
-var sz: TSize;
+  all. A "tidier" classic number would move every existing calendar by a pixel.
+  Not only the formula: every road to a calendar's size -- the constructor, PreferredSize at
+  96 and 144 PPI, AutoSize's preferred size, and the date picker's drop-down -- in the shipped
+  languages' names (English, Chinese). The weekday-name floor must not reach any of them. }
+const
+  ZH: array[1..7] of string = ('周日', '周一', '周二', '周三', '周四', '周五', '周六');
+  EN: array[1..7] of string = ('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+var
+  sz: TSize;
+  savedFmt: TFormatSettings;
+  savedSrc: TTyDateTimeNameSource;
+  lang, i, w, h: Integer;
+  cal: TTyCalendar;
+  dtp: TCalSizeDtpProbe;
+  tag: string;
 begin
   TyDefaultController.Density := tdClassic;
   sz := TyCalendarSizeFor(TyDefaultController);
   AssertEquals('classic width', TyCalendarClassicW, sz.cx);
   AssertEquals('classic height', TyCalendarClassicH, sz.cy);
+  savedFmt := DefaultFormatSettings;
+  savedSrc := TyDateTimeNameSource;
+  TyDateTimeNameSource := dnLocale;
+  try
+    for lang := 0 to 1 do
+    begin
+      for i := 1 to 7 do
+        if lang = 0 then DefaultFormatSettings.ShortDayNames[i] := EN[i]
+        else DefaultFormatSettings.ShortDayNames[i] := ZH[i];
+      if lang = 0 then tag := 'English: ' else tag := 'Chinese: ';
+      cal := TTyCalendar.Create(nil);
+      try
+        AssertEquals(tag + 'a new calendar''s width', TyCalendarClassicW, cal.Width);
+        AssertEquals(tag + 'a new calendar''s height', TyCalendarClassicH, cal.Height);
+        sz := cal.PreferredSize(96);
+        AssertEquals(tag + 'PreferredSize(96) width', TyCalendarClassicW, sz.cx);
+        AssertEquals(tag + 'PreferredSize(96) height', TyCalendarClassicH, sz.cy);
+        sz := cal.PreferredSize(144);
+        AssertEquals(tag + 'PreferredSize(144) width', MulDiv(TyCalendarClassicW, 144, 96), sz.cx);
+        AssertEquals(tag + 'PreferredSize(144) height', MulDiv(TyCalendarClassicH, 144, 96), sz.cy);
+        cal.Font.PixelsPerInch := 96;
+        w := 0;
+        h := 0;
+        cal.GetPreferredSize(w, h, True);
+        AssertEquals(tag + 'AutoSize width', TyCalendarClassicW, w);
+        AssertEquals(tag + 'AutoSize height', TyCalendarClassicH, h);
+      finally
+        cal.Free;
+      end;
+      dtp := TCalSizeDtpProbe.Create(nil);
+      try
+        dtp.Make;
+        sz := dtp.Calendar.PreferredSize(96);
+        AssertEquals(tag + 'the drop-down''s width', TyCalendarClassicW, sz.cx);
+        AssertEquals(tag + 'the drop-down''s height', TyCalendarClassicH, sz.cy);
+      finally
+        dtp.Free;
+      end;
+    end;
+  finally
+    DefaultFormatSettings := savedFmt;
+    TyDateTimeNameSource := savedSrc;
+  end;
 end;
 
 procedure TCalendarSizeTest.TestModernIsRoomierThanClassic;

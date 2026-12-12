@@ -72,6 +72,7 @@ end;
 | `DefaultEditorKind` | 默认编辑器种类,见下表 |
 | `DefaultColWidth` | 新建列的宽度(`InsertColumn` / `InsertCols` 用它起宽)。不设时跟着主题的 `--column-width` 走,与 `DefaultRowHeight` 同一套规则。**不追溯改已有列** |
 | `ColWidths[列]` | 列宽(逻辑像素),`RowHeights[行]` 的列轴对偶。写入的钳制与拖动改宽完全一样 |
+| `ColCount` | 有几列,就是 `Header.Columns.Count`(LCL 的名字)。冻结列(`FixedCols` / `FixedColsRight`)也算在内,它们在这里装的是数据。写入时在末尾加列(按 `DefaultColWidth` 起宽)或去掉最后几列;字符串表格去掉列时连那几列的格子一起去掉,再加回来是空的。public、不发布:列以 `Header.Columns` 写进窗体文件。**和 LCL 下标的差别**:LCL 的 `ColCount` 还算上它的固定标题列,这里那个位置是指示列(`ShowIndicator` / `ShowRowNumbers`),不是一列;所以 LCL 里 `FixedCols = 1` 的标题列不算、`Cells[1, r]` 的那一列在这里是第 0 列。行也一样:列头是单独的表头带,不是第 0 行,LCL 里 `FixedRows = 1` 时的 `Cells[c, 1]` 在这里是 `Cells[c, 0]` |
 | `GridWidth` / `GridHeight` | 全部列 / 全部行加起来有多大(设备像素)。用来判断内容有没有溢出,或者把面板收到刚好包住表格 |
 | `LeftCol` / `TopRow` | 视口左上角那一格(列下标 / **显示位置**)。可读可写;写它只挪视野,**不动光标**——这正是它相对 `ScrollIntoView` 的价值 |
 | `VisibleColCount` | 视口里现在装得下几列,`VisibleRowCount` 的列轴对偶 |
@@ -105,7 +106,7 @@ end;
 | `gekTime` | 只选时间 |
 | `gekPassword` | 输入时打点 |
 | `gekCalculator` | 带计算器的数值输入 |
-| `gekEllipsis` | 文本 + 右缘一个 `…` 按钮;点它走 `OnEllipsisClick`,宿主爱弹什么对话框弹什么。这是"自定义编辑"的一等公民入口 |
+| `gekEllipsis` | 文本 + 右缘一个 `…` 按钮;点它走 `OnEllipsisClick`,宿主爱弹什么对话框弹什么。这是"自定义编辑"的一等公民入口。每一行都画按钮,格子的文字给按钮让位(右对齐的数字不会被按钮盖住) |
 
 ### 单元格显示方式
 
@@ -217,7 +218,7 @@ end;
   `ClearRows` / `ClearCols`(无参,返回是否真清了什么)删掉全部行/列,与 LCL 同义;
   `ClearRowContents(起, 几行)` / `ClearColContents(起, 几列)` 只把一片格子写空,行列还在
   (它们从前叫 `ClearRows` / `ClearCols` —— 同名反义)
-- **自动适宽**:`AutoFitColumn(列)` 取表头与**已写入**单元格里最宽的;只量写过的格,百万行空表也不扫全表
+- **自动适宽**:`AutoFitColumn(列)` 取表头与**已写入**单元格里最宽的;只量写过的格,百万行空表也不扫全表。`AutoSizeColumns` 对所有可见列各做一次(LCL 的同名方法)
 - **查找/替换**:`FindNext` / `ReplaceCells`,按**显示序**从光标之后**环绕**查找,隐藏列不查不换;替换跳过只读格,`ReadOnly` 的表一格不换。单次替换(`AAll = False`)换的是光标之后的下一处,光标随之移过去,连着调用就一处处往下换
 - **HTML 导出**:`SaveToHTMLText/File`,特殊字符转义,同样走显示序
 - **CSV**:`SaveToCSVText/File/Stream`、`LoadFromCSVText/File/Stream`。含分隔符/引号/换行的字段自动加引号。
@@ -230,6 +231,11 @@ end;
   (光标、滚动、选区)。**不含**逐格颜色/批注/只读/合并(与 LCL 默认的
   `SaveOptions` 一致)。喂进来的流认不出格式会**抛异常**而不是回退去当 CSV 读
 - **编辑**:`F2` 或双击进入;`Delete` / `Backspace` 也进入,但先把格子清空(与 LCL 相同,`Esc` 还原原文);`Enter` 提交、`Esc` 丢弃;**光标一动就先自动提交**。编辑器自己不用的 `↑`/`↓`(单行文本框就不用)提交并移到上一行/下一行,焦点回到网格;校验没过就留在编辑器里。下拉选取格在列表收起时也是这样,不会拿 `↑`/`↓` 去换选项(`Alt+↓` 或 `F4` 展开列表,展开后 `↑`/`↓` 归列表);选中即提交,焦点同样回到网格
+- **编辑器常开**(`Options` 里的 `goAlwaysShowEditor`,出厂关):网格拿着焦点时,光标所在的格一直开着编辑器,不用先按 `F2`、双击或敲第一个字。光标走到哪,编辑器跟到哪(方向键、`Tab`、`Enter`、点击、代码里改 `Row` / `Col` 都算);`Esc` 丢掉刚敲的内容,编辑器留在原格、重新显示格子的值。编辑器里的文字两头接着走格:光标在文字开头按 `←` / `Home`、在末尾按 `→` / `End`(整段选中时两头都算)移到相邻的格,`Ctrl+Home` / `Ctrl+End` 和 `PageUp` / `PageDown` 照网格自己的规矩走;文字中间的方向键还是编辑器自己的。
+  - 开不了编辑器的格就不开:整表只读(`ReadOnly`,即去掉 `goEditing`)、只读的列或格、`OnCanEditCell` 拒绝的格;勾选框、星级、取色这三种本来就没有常驻编辑器(点一下就切换或弹对话框),光标停在上面时也不开。
+  - 不抢焦点:焦点在网格外时什么都不开,改 `Options`、改 `Row` 也一样;焦点离开网格时编辑照常提交并关闭,焦点回来再打开。
+  - 省略号格(`gekEllipsis`)的编辑器让出右边的 `…` 按钮,常开时这个按钮照样点得到。
+  - `TTyDrawGrid` 没有光标也没有编辑器,这一位在它上面不起作用(`goEditing`、`goTabs` 同理)。
 - 光标走出视口时视口自动跟随(最小移动量)
 
 ## 主题 token
@@ -327,6 +333,7 @@ TyGridButton                按钮单元格(:hover / :active)
   `Header.Images` 有货时**它优先**(覆盖关系,与 `TTyListView` 同一套规则)
 - 逐列的外观:`TTyGridColumn.Color`(整列底色)、`Layout`(整列**垂直**对齐;
   `Alignment` 管水平)。这两个都能在设计器里设 —— 从前只能写 `OnGetCellStyle` 事件代码
+- 逐列的文字(VCL / LCL 的 `TColumn.Font`、`Title.Font`):`TextColor`(0 = 跟主题)和 `FontStyle`(在主题字重上加粗、斜体、下划线、删除线)管这一列的格子,`TitleTextColor` 和 `TitleFontStyle` 管这一列的标题。它们是单元格和表头样式上的一层:斑马纹、列底色之后,行色、逐格色、`OnGetCellStyle` 之前;选中的格子照样换成选区的文字色;标题的悬停、按下、排序、筛选样子之后,`OnGetHeaderStyle` 仍然说了算。不设的时候什么都不写进窗体文件
 
 ### 表头
 - 分组表头 `HeaderGroups`(横跨若干相邻列的上层标题)+ `GroupHeaderHeight`
@@ -1365,7 +1372,7 @@ LTR 因此逐字节不变。**不要在控件里写第二组 `if RtlLayout then 
 
 ### 三条纪律
 
-1. **只收我们真的照办的标志。** LCL 有 32 个,这里 22 个。少掉的 10 个不是漏了:
+1. **只收我们真的照办的标志。** LCL 有 32 个,这里 24 个。少掉的 8 个不是漏了:
    一个勾得动却没人理的开关比根本没有它更坏,因为用户会以为自己已经关掉了
    某个行为。`test.grid.options` 里的 `NoInertOptionMembers` 逐个成员去源码里
    找强制点,找不到就红。
@@ -1418,7 +1425,7 @@ TyDefaultGridOptions =
 | `goAutoAddRowsSkipContentCheck` | 不收 | — | — | 上一条的修饰位,一起等 |
 | `goTabs` | 自有 | `goTabs` | 开 | 关掉后 Tab 交给对话框换焦点(不置 `Key := 0`) |
 | `goRowSelect` | 视图 | `SelectionMode = gsmRow` | 关 | 三态压两态:`Options` 只在这一位**真的翻了**时才写回,所以 `gsmColumn` 不会被一次无变化的写压成 `gsmCell` |
-| `goAlwaysShowEditor` | 不收 | — | — | 我们的编辑器是一个**共享的隐藏子控件**,`MoveCursor` 每次都无条件 `EndEdit`。常驻编辑器要么每格一个实例,要么重做光标移动那条路 —— 是一个独立的改动 |
+| `goAlwaysShowEditor` | 自有 | `goAlwaysShowEditor` | 关 | **曾经不收**,理由是编辑器是共享的隐藏子控件、`MoveCursor` 每次都先 `EndEdit`。#462 补上了:编辑器仍然是那一个,光标每动一次先照常提交,落定之后再在新格上打开,所以校验、`OnCellEdited`、撤销都走原来那条路。只在网格自己拿着焦点、或者刚才开着的编辑跟着光标走时才打开,不从网格外面抢焦点。细节见上文《交互》里的「编辑器常开」。`TTyDrawGrid` 没有编辑器,这一位在它上面不起作用 |
 | `goThumbTracking` | 视图 | 两条内嵌滚动条的 `LiveTracking` | 开 | **曾经不收**,理由是"我们的 `TTyScrollBar` 恒为实时拖动,seam 在 ScrollBar 不在本控件" —— 发布一个控件办不到的标志就是"说谎的属性"。缝已补上(`af73f18`):`TTyScrollBar.LiveTracking`(published,default `True` = 一直以来的行为)加只读 `TrackPosition`。关掉后滑块照样跟手、`OnScroll(scTrack)` 仍带着提议值发出,但 `Position` / `OnChange` / `scPosition` 推迟到松手,两种模式落在同一个终值上;方向键、翻页、滚轮**不受影响**(它们是离散步,原生滚动条也不推迟)。出厂**开**,因为滚动条出厂 `LiveTracking=True`。写的时候**两条一起写**——只写纵向那条的话横向拖动照样实时提交,属性只生效一半。且只在这一位**真的翻了**时才写:`GetOptions` 只问纵向那条,所以"纵开横关"在 `Options` 里读出来是开,无条件写回会把宿主直接设的 `HScrollBar.LiveTracking := False` 悄悄扳回去(与 `goRowSelect` 三态压两态同一个坑,`NoOpWriteKeepsAOneSidedLiveTracking` 钉着)。宿主要单独控制一条,仍可直接设 `Grid.VScrollBar.LiveTracking` |
 | `goColSpanning` | 不收 | — | — | 合并格是**按需自动**的:`HasMergedCells` 看 `FMergeCount > 0`,没有合并就不走那条路径。一个开关只能用来"禁用用户显式请求的合并",没有意义 |
 | `goRelaxedRowSelect` | 不收 | — | — | 我们**恒为 relaxed**:`FCol` 始终被跟踪,`SelectionMode` 的 setter 不动光标,`gsmRow` 下焦点格照样有自己的底色 |

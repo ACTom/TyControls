@@ -72,13 +72,14 @@ const
     + 'fresh-streams.txt';
 
   { The classes not split, each with its reason. }
-  CNotSplit: array[0..17] of string = (
+  CNotSplit: array[0..20] of string = (
     'TTyForm',              // designer base classes, the TForm role (plan Q5)
     'TTyDialog',            // same
     'TTyFrame',             // designer base class, the TFrame role
     'TTyPopupMenu',         // LCL does not split TPopupMenu (menus.pp:465)
     'TTyImagesMenu',        // same family
     'TTyMenuEx',            // same family
+    'TTyMenuItem',          // #451: LCL does not split TMenuItem either (an item, not a control)
     'TTySelectPathDialog',  // LCL does not split TCommonDialog descendants (dialogs.pp:87-515)
     'TTyColorDialog',
     'TTyFontDialog',
@@ -90,6 +91,8 @@ const
     'TTySavePictureDialog',
     'TTyOpenPreviewDialog',
     'TTySavePreviewDialog',
+    'TTyOpenTextFileDialog', // extdlgs: TOpenTextFileDialog / TSaveTextFileDialog (#443)
+    'TTySaveTextFileDialog',
     { already TTyCustomToolWindowManager + final; the final carries the implementation for
       unit dependencies (plan Q4) }
     'TTyToolWindowManager');
@@ -102,7 +105,7 @@ const
     intermediate classes. Columns: subject, expected parent, the class whose split activates
     the row. A final-class row checks Subject.ClassParent.ClassParent (the custom class's
     parent); an intermediate row (subject <> activator) checks Subject.ClassParent. }
-  CChain: array[0..70, 0..2] of string = (
+  CChain: array[0..75, 0..2] of string = (
     ('TTyDropDownButton', 'TTyCustomButton', 'TTyDropDownButton'),
     ('TTyMenuButton', 'TTyCustomButton', 'TTyMenuButton'),
     ('TTyColorButton', 'TTyCustomButton', 'TTyColorButton'),
@@ -120,6 +123,8 @@ const
     ('TTyComboEdit', 'TTyCustomEditButton', 'TTyComboEdit'),
     ('TTyFileNameEdit', 'TTyCustomEditButton', 'TTyFileNameEdit'),
     ('TTyDirectoryEdit', 'TTyCustomEditButton', 'TTyDirectoryEdit'),
+    ('TTySearchBox', 'TTyCustomEditButton', 'TTySearchBox'),
+    ('TTyHotKey', 'TTyCustomEdit', 'TTyHotKey'),
     ('TTyCurrencyEdit', 'TTyCustomNumericEdit', 'TTyCurrencyEdit'),
     ('TTyTrackEdit', 'TTyCustomNumericEdit', 'TTyTrackEdit'),
     ('TTyCalcEdit', 'TTyCustomNumericEdit', 'TTyCalcEdit'),
@@ -149,6 +154,8 @@ const
     ('TTyExPanel', 'TTyCustomPanel', 'TTyExPanel'),
     ('TTyGridPanel', 'TTyCustomPanel', 'TTyGridPanel'),
     ('TTyRelativePanel', 'TTyCustomPanel', 'TTyRelativePanel'),
+    ('TTyFlowPanel', 'TTyCustomLayoutPanel', 'TTyFlowPanel'),
+    ('TTyStackPanel', 'TTyCustomLayoutPanel', 'TTyStackPanel'),
     ('TTyScrollBox', 'TTyCustomPanel', 'TTyScrollBox'),
     ('TTyControlBar', 'TTyCustomPanel', 'TTyControlBar'),
     ('TTyScrollPanel', 'TTyCustomScrollBox', 'TTyScrollPanel'),
@@ -167,6 +174,7 @@ const
     ('TTyMultiTrackBar', 'TTyMultiTrackBarBase', 'TTyMultiTrackBar'),
     ('TTyGradientTrackBar', 'TTyCustomMultiTrackBar', 'TTyGradientTrackBar'),
     ('TTyDBGrid', 'TTyCustomStringGrid', 'TTyDBGrid'),
+    ('TTyDBRichEdit', 'TTyCustomRichEdit', 'TTyDBRichEdit'),
     ('TTyPropertyGrid', 'TTyCustomValueListEditor', 'TTyPropertyGrid'),
     { intermediates: activated by their family root }
     ('TTyGlyphButtonBase', 'TTyCustomButton', 'TTyButton'),
@@ -548,7 +556,7 @@ begin
         if found then Break;
       end;
       if not found then
-        bad := bad + LineEnding + '  ' + cname + ': declaration `' + header + '` not found in source/ or source/db/';
+        bad := bad + LineEnding + '  ' + cname + ': declaration `' + header + '` not found in source/, source/db/ or source/print/';
     end;
     AssertEquals('final classes must hold only `property X;` lines:' + bad, '', bad);
   finally
@@ -1178,7 +1186,7 @@ initialization
     'TTyBadge',
     // T4 edits I
     'TTyEdit', 'TTyLabeledEdit', 'TTyNumericEdit', 'TTyCurrencyEdit', 'TTyMaskEdit', 'TTyURLEdit', 'TTyEditButton',
-    'TTyFileNameEdit', 'TTyDirectoryEdit', 'TTyComboEdit', 'TTyTrackEdit', 'TTyCalcEdit', 'TTyCalcCurrencyEdit',
+    'TTyFileNameEdit', 'TTyDirectoryEdit', 'TTyComboEdit', 'TTySearchBox', 'TTyHotKey', 'TTyTrackEdit', 'TTyCalcEdit', 'TTyCalcCurrencyEdit',
     // T5 edits II
     'TTyCalculator', 'TTyMemo', 'TTyRichEdit', 'TTyRichEditRuler', 'TTySpinEdit', 'TTyFloatSpinEdit',
     'TTyUpDown',
@@ -1196,21 +1204,24 @@ initialization
     // T10 dials and sliders
     'TTyRating', 'TTyDial', 'TTyGearDial', 'TTyAnalogClock', 'TTyTrackBar',
     // T12 panels
-    'TTyPanel', 'TTyPaintPanel', 'TTyExPanel', 'TTyExPanelActions', 'TTyAccordion', 'TTyGridPanel',
-    'TTyRelativePanel', 'TTyScrollBox',
+    'TTyPanel', 'TTyPaintPanel', 'TTyExPanel', 'TTyExPanelActions', 'TTyAccordion', 'TTyPageScroller', 'TTyGridPanel',
+    'TTyRelativePanel', 'TTyFlowPanel', 'TTyStackPanel', 'TTyScrollBox',
     'TTyScrollPanel', 'TTyControlBar', 'TTyCoolBar', 'TTyGridCell', 'TTyScrollContent',
     // T13 groups and decoration
     'TTyGroupBox', 'TTyRadioGroup', 'TTyCheckGroup', 'TTyToolGroupPanel', 'TTyCard', 'TTyEmpty',
     'TTyBevel', 'TTyDivider', 'TTySplitter', 'TTySizeBox',
     // T14 tabs
-    'TTyPageControl', 'TTyTabSet', 'TTyTabSheet', 'TTyListGroupPanel',
+    'TTyPageControl', 'TTyTabSet', 'TTyTabSheet', 'TTyListGroupPanel', 'TTySplitView',
+    'TTyNavigationView',
     // T15 list boxes
+    'TTyControlList', 'TTyControlListButton',
     'TTyListBox', 'TTyCheckListBox', 'TTyOfficeListBox', 'TTyAdvancedListBox',
     'TTyValueListEditor', 'TTyColorListBox', 'TTyFontListBox', 'TTyPropertyGrid',
     // T16 compound pickers
     'TTyTransfer', 'TTyTreeSelect', 'TTyCascader',
     // T17 trees and list views
     'TTyTreeView', 'TTyShellTreeView', 'TTyListView', 'TTyShellListView', 'TTyHeaderControl',
+    'TTyShellChangeNotifier',
     // T18 grids
     'TTyDrawGrid', 'TTyStringGrid',
     // T20 bars
@@ -1238,7 +1249,7 @@ initialization
     'TTyHint', 'TTyBalloonHint', 'TTyPopover', 'TTyNotification',
     // T30 dialogs
     'TTyMessage', 'TTyInputDialog', 'TTyPasswordDialog', 'TTyTextDialog', 'TTySelectValueDialog',
-    'TTyProgressDialog', 'TTyAboutDialog', 'TTyIconBrowserDialog',
+    'TTyProgressDialog', 'TTyAboutDialog', 'TTyIconBrowserDialog', 'TTyTaskDialog',
     // after the AdvChart merge (plan appendix B)
     'TTyCalendar', 'TTyDateTimePicker',
     // DB
@@ -1246,9 +1257,11 @@ initialization
     'TTyDBSpinEdit', 'TTyDBFloatSpinEdit', 'TTyDBCheckBox', 'TTyDBToggleSwitch', 'TTyDBRadioGroup',
     'TTyDBSegmented', 'TTyDBRating', 'TTyDBComboBox', 'TTyDBListBox', 'TTyDBLookupComboBox',
     'TTyDBLookupListBox', 'TTyDBImage', 'TTyDBDateTimePicker', 'TTyDBCalendar',
-    'TTyDBNavigator', 'TTyDBGrid',
+    'TTyDBNavigator', 'TTyDBGrid', 'TTyDBRichEdit', 'TTyDBCtrlGrid',
     // multi-thumb track bars (#36)
-    'TTyRangeTrackBar', 'TTyMultiTrackBar', 'TTyGradientTrackBar']);
+    'TTyRangeTrackBar', 'TTyMultiTrackBar', 'TTyGradientTrackBar',
+    // the print dialogs (tycontrols_print, #444): LCL splits them too (TCustomPrintDialog)
+    'TTyPrintDialog', 'TTyPrinterSetupDialog', 'TTyPageSetupDialog']);
 
   { CDemoted: base and intermediate classes that publish nothing beyond their LCL root. }
   AddAll(GDemoted, ['TTyCustomControl', 'TTyGraphicControl', 'TTyComponent', 'TTyGlyphButtonBase', 'TTyCustomTabStrip', 'TTyCustomGrid',
