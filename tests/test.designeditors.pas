@@ -37,7 +37,7 @@ uses
   tyControls.ImageCollection, tyControls.ToolWindows, tyControls.Icons.Lucide,
   tyControls.DB.Lists, tyControls.NumericEdit, tyControls.AdvancedComboBox,
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
-  tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
+  tyControls.BalloonHint, tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
   tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   tyControls.EditButton, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
@@ -696,7 +696,7 @@ initialization
     TTyImageItem,
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
-    TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
+    TTyCustomBalloonHint, TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
     TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
     { the header control's section, a collection item since 4.0 }
     TTyHeaderSection,

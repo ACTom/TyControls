@@ -23,7 +23,7 @@ uses
   tyControls.OfficeComboBox, tyControls.Grid, tyControls.Columns,
   { The image-name / image-index editors: the classes they are registered for, LCL's
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
-  ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.Image, tyControls.ComboBoxEx,
+  ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.BalloonHint, tyControls.Image, tyControls.ComboBoxEx,
   tyControls.EditButton,
   tyControls.ListView, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
   tyControls.HeaderControl,
@@ -1039,6 +1039,7 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'SelectedImageName', TTyImageNamePropertyEditor);
   { #334: the edit button and the file / folder edits built on it }
   RegisterPropertyEditor(TypeInfo(string), TTyCustomEditButton, 'ImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyCustomBalloonHint, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomImage, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyColumn, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyComboExItem, 'ImageName', TTyImageNamePropertyEditor);
@@ -1063,6 +1064,7 @@ begin
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'DisabledImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomEditButton, 'ImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyCustomBalloonHint, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyColumn, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyComboExItem, 'ImageIndex', TTyImageIndexPropertyEditor);
