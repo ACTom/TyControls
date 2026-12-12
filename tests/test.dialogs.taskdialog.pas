@@ -306,6 +306,10 @@ begin
   AssertEquals('no strip button for them', 0, FForm.ButtonCount);
   AssertEquals('the caption', 'Install now', FForm.CommandLink(0).Caption);
   AssertTrue('with its note', FForm.CommandLink(0).Note <> '');
+  AssertTrue('same command link renderer as a stand-alone button',
+    FForm.CommandLink(0).Style = bsCommandLink);
+  AssertEquals('the note is the button hint', FForm.CommandLink(0).Note,
+    FForm.CommandLink(0).CommandLinkHint);
   AssertTrue('an arrow', FForm.CommandLink(0).ShowArrow);
   AssertTrue('in the order of Buttons',
     FForm.CommandLink(1).Top >= FForm.CommandLink(0).Top + FForm.CommandLink(0).Height);

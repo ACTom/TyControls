@@ -154,27 +154,22 @@ type
   end;
 
   { A custom button shown as a command link (tfUseCommandLinks): an arrow (unless
-    tfUseCommandLinksNoIcon), the caption, and the note under it in the hint colour, left
-    aligned and as tall as the note needs at the width it is given. }
+    tfUseCommandLinksNoIcon), the caption and the note drawn by the standard command link.
+    The dialog measures its height at the width of the text column. }
   TTyTaskDialogCommandLink = class(TTyButton)
   private
-    FNote: string;
     FShowArrow: Boolean;
+    function GetNote: string;
     procedure SetNote(const AValue: string);
     procedure SetShowArrow(AValue: Boolean);
-    function ArrowZone(APPI: Integer): Integer;
-    function NoteGap(APPI: Integer): Integer;
   protected
-    procedure DrawContent(APainter: TTyPainter; const AContentRect: TRect;
-      const AStyle: TTyStyleSet); override;
-    procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
-      WithThemeSpace: Boolean); override;
+    function CommandLinkGlyphPx(APPI: Integer): Integer; override;
   public
     constructor Create(AOwner: TComponent); override;
     { The height it needs at AWidth: its padding, the caption and the note wrapped to what is
       left of AWidth. Device px. }
     function HeightFor(AWidth: Integer): Integer;
-    property Note: string read FNote write SetNote;
+    property Note: string read GetNote write SetNote;
     property ShowArrow: Boolean read FShowArrow write SetShowArrow;
   end;
 
@@ -719,105 +714,47 @@ constructor TTyTaskDialogCommandLink.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FShowArrow := True;
-  StyleClass := 'ghost';   { flat until the pointer is over it, as a command link is }
+  Style := bsCommandLink;
+  StyleClass := 'ghost';
+end;
+
+function TTyTaskDialogCommandLink.GetNote: string;
+begin
+  Result := CommandLinkHint;
 end;
 
 procedure TTyTaskDialogCommandLink.SetNote(const AValue: string);
 begin
-  if FNote = AValue then Exit;
-  FNote := AValue;
-  Invalidate;
+  CommandLinkHint := AValue;
 end;
 
 procedure TTyTaskDialogCommandLink.SetShowArrow(AValue: Boolean);
 begin
   if FShowArrow = AValue then Exit;
   FShowArrow := AValue;
+  InvalidatePreferredSize;
   Invalidate;
 end;
 
-function TTyTaskDialogCommandLink.ArrowZone(APPI: Integer): Integer;
+function TTyTaskDialogCommandLink.CommandLinkGlyphPx(APPI: Integer): Integer;
 begin
-  { The arrow's own size (the theme's --glyph-arrow-size) and as much again beside it. }
-  if FShowArrow then
-    Result := 2 * MulDiv(ActiveController.Metric('--glyph-arrow-size', TyNavArrowSize), APPI, 96)
-  else
-    Result := 0;
-end;
-
-function TTyTaskDialogCommandLink.NoteGap(APPI: Integer): Integer;
-begin
-  Result := MulDiv(2, APPI, 96);
+  if FShowArrow then Result := inherited CommandLinkGlyphPx(APPI)
+  else Result := 0;
 end;
 
 function TTyTaskDialogCommandLink.HeightFor(AWidth: Integer): Integer;
 var
   S: TTyStyleSet;
-  ppi, capW, capH, noteW, noteH, w: Integer;
+  ppi, contentW: Integer;
   pad: TRect;
 begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
   pad := TyButtonPaddingPx(S, ppi);
-  MeasureCaption(ppi, capW, capH);
-  Result := pad.Top + capH + pad.Bottom;
-  if FNote <> '' then
-  begin
-    w := AWidth - pad.Left - pad.Right - ArrowZone(ppi);
-    if w < 1 then w := 1;
-    TyMeasureTextBlock(FNote, S.FontName, ResolveFontSize(S), S.FontWeight, ppi, w,
-      TyLineHeight(ActiveController), noteW, noteH);
-    Inc(Result, NoteGap(ppi) + noteH);
-  end;
+  contentW := Max(1, AWidth - pad.Left - pad.Right);
+  Result := pad.Top + WrappedContentHeight(ppi, S, contentW) + pad.Bottom;
   if ComfortableHeight > Result then Result := ComfortableHeight;
-end;
-
-procedure TTyTaskDialogCommandLink.CalculatePreferredSize(var PreferredWidth,
-  PreferredHeight: Integer; WithThemeSpace: Boolean);
-var
-  ppi: Integer;
-begin
-  inherited CalculatePreferredSize(PreferredWidth, PreferredHeight, WithThemeSpace);
-  ppi := Font.PixelsPerInch;
-  if ppi <= 0 then ppi := 96;
-  { The caption and the arrow beside it; the note wraps to whatever width it is given. }
-  Inc(PreferredWidth, ArrowZone(ppi));
-end;
-
-procedure TTyTaskDialogCommandLink.DrawContent(APainter: TTyPainter; const AContentRect: TRect;
-  const AStyle: TTyStyleSet);
-var
-  ppi, capW, capH, lh: Integer;
-  r, arrowR, noteR: TRect;
-  disp, noteTxt: string;
-  mpos: Integer;
-  hintS: TTyStyleSet;
-begin
-  ppi := Font.PixelsPerInch;
-  if ppi <= 0 then ppi := 96;
-  r := AContentRect;
-  MeasureCaption(ppi, capW, capH);
-  if FShowArrow then
-  begin
-    arrowR := Rect(r.Left, r.Top, r.Left + ArrowZone(ppi), r.Top + capH);
-    TyDrawNavArrow(APainter, ActiveController, arrowR, tgArrowRight, AStyle.TextColor);
-    r.Left := arrowR.Right;
-  end;
-  ResolveCaptionText(disp, mpos);
-  APainter.DrawText(Rect(r.Left, r.Top, r.Right, r.Top + capH), disp, AStyle.FontName,
-    ResolveFontSize(AStyle), AStyle.FontWeight, AStyle.TextColor, taLeftJustify, tlCenter,
-    True, mpos);
-  if FNote <> '' then
-  begin
-    hintS := ActiveController.Model.ResolveStyle('TyTextHint', '', []);
-    lh := TyLineHeight(ActiveController);
-    noteTxt := TyWrapTextToWidth(FNote, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-      ppi, r.Right - r.Left);
-    noteR := Rect(r.Left, r.Top + capH + NoteGap(ppi), r.Right, AContentRect.Bottom);
-    APainter.DrawText(noteR, noteTxt, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
-      hintS.TextColor, taLeftJustify, tlTop, False, 0, False, True, lh);
-  end;
 end;
 
 { ---------------------------------------------------------------------------
