@@ -58,11 +58,12 @@ TyControls 的属性名和语义尽量与 LCL 一致，从 Lazarus 移植的代�
 
 窗体(`TTyForm`)一直是这样做的:`ApplyChromeTheme` 把纯色的窗体背景写进窗体的 `Color`。
 
-**`.gif` 文件由 BGRABitmap 的动图类读(4.0 起)。** 用了 TyControls 的程序里，`TPicture` 读 `.gif` 一律得到
-BGRABitmap 的 `TBGRAAnimatedGif`,不再是 LCL 的 `TGIFImage`(`TTyImage` 能播放动图要靠它，见
-[image.md](controls/image.md) §4.1)。装了 TyControls 的 Lazarus IDE 本来就是这样，所以设计期放进去的 GIF
-运行时原样读回来。随之而来:**普通 LCL `TImage` 里的 GIF 也会动**(这个类画的时候自己按帧切换);老窗体里以
-`TGIFImage` 存下的 GIF 照常读进来，仍是静止的第一帧。
+**`.gif` 文件读成 `TTyAnimatedGif`(4.0 起)。** 用了 TyControls 的程序里，`TPicture` 读 `.gif` 一律得到
+`TTyAnimatedGif`(BGRABitmap 的 `TBGRAAnimatedGif` 的子类，保留全部帧),不再是 LCL 的 `TGIFImage`(`TTyImage`
+能播放动图要靠它，见 [image.md](controls/image.md) §4.1)。装了 TyControls 的 Lazarus IDE 里也一样，所以设计期
+放进去的 GIF 运行时原样读回来。`TBitmap.Assign` 等赋给位图类时得到第一帧，透明度和 `TGIFImage` 一样。随之而来:
+**普通 LCL `TImage` 里的 GIF 也会动**(这个类画的时候自己按帧切换);老窗体里以 `TGIFImage` 存下的 GIF 照常读进来，
+仍是静止的第一帧。
 
 ## `AutoSize` 不起作用的控件
 

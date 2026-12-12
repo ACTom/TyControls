@@ -52,6 +52,12 @@ procedure TyTransitionStartOffset(AKind: TTyTransitionKind; AW, AH: Integer;
 procedure TyPlayTransition(AControl: TControl; AKind: TTyTransitionKind;
   ADurationMs: Integer = 200);
 
+var
+  { How a fade sets a form's opacity. tyControls.Form sets it, so a TTyForm's own AlphaBlend
+    setters run and its colour key (TransparentColor) survives the fade; LCL's TCustomForm
+    setters would drop it. nil (no TTyForm in the program): TCustomForm's. }
+  TyFormOpacitySetter: procedure(AForm: TCustomForm; AOn: Boolean; AValue: Byte) = nil;
+
 // Convenience: fade a form in (Windows), else immediate show.
 procedure TyFadeIn(AControl: TControl; ADurationMs: Integer = 200);
 // Convenience: slide a control in from AKind's edge.
@@ -59,6 +65,23 @@ procedure TySlideIn(AControl: TControl; AKind: TTyTransitionKind;
   ADurationMs: Integer = 200);
 
 implementation
+
+{ The opacity of a fading form: through TyFormOpacitySetter when a unit has set one. }
+procedure SetFormOpacity(AForm: TCustomForm; AOn: Boolean; AValue: Byte);
+begin
+  if Assigned(TyFormOpacitySetter) then
+    TyFormOpacitySetter(AForm, AOn, AValue)
+  else if AOn then
+  begin
+    AForm.AlphaBlend := True;
+    AForm.AlphaBlendValue := AValue;
+  end
+  else
+  begin
+    AForm.AlphaBlendValue := AValue;
+    AForm.AlphaBlend := False;
+  end;
+end;
 
 { ---- pure geometry (headless-tested) ---- }
 
@@ -151,8 +174,7 @@ begin
       v := TyLerpI(0, 255, eased);
       if v < 0 then v := 0
       else if v > 255 then v := 255;
-      TCustomForm(FControl).AlphaBlend := True;
-      TCustomForm(FControl).AlphaBlendValue := v;
+      SetFormOpacity(TCustomForm(FControl), True, v);
     end;
     {$ENDIF}
   end
@@ -185,8 +207,7 @@ begin
   {$IFDEF MSWINDOWS}
   if FControl is TCustomForm then
   begin
-    TCustomForm(FControl).AlphaBlendValue := 255;
-    TCustomForm(FControl).AlphaBlend := False;
+    SetFormOpacity(TCustomForm(FControl), False, 255);
   end;
   {$ENDIF}
 end;

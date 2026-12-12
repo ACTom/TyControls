@@ -9,7 +9,8 @@ unit test.image.animation;
 interface
 uses
   Classes, SysUtils, Types, Math, fpcunit, testregistry, Graphics, Controls, LCLType, LMessages,
-  Forms, BGRABitmap, BGRABitmapTypes, BGRAAnimatedGif, tyControls.Image;
+  Forms, BGRABitmap, BGRABitmapTypes, BGRAAnimatedGif, tyControls.Image, tyControls.ImageCollection,
+  tyControls.ImageView;
 
 type
   TImageAnimationTest = class(TTestCase)
@@ -39,6 +40,26 @@ type
     procedure TestNewPictureStartsAgain;
     procedure TestPaintShowsTheFrame;
     procedure TestPngPictureAnimates;
+    procedure TestMalformedApngLeaksNothing;
+  end;
+
+  { Review of #454: TPicture loads a .gif as TTyAnimatedGif, which every existing consumer of a
+    picture -- TBitmap.Assign, a PNG, the image collection, the image view -- must be able to
+    take as it took LCL's TGIFImage: the first frame, opaque where the GIF is. }
+  TAnimatedGifConsumerTest = class(TTestCase)
+  private
+    FPic: TPicture;
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestGifLoadsAsTheTyClass;
+    procedure TestBitmapAssignGetsTheFirstFrameOpaque;
+    procedure TestPngAssignTakesTheFirstFrame;
+    procedure TestImageCollectionMasterIsOpaque;
+    procedure TestImageViewShowsIt;
+    procedure TestBothClassesAnimate;
+    procedure TestStreamedClassesReadBack;
   end;
 
 implementation
@@ -70,6 +91,15 @@ const
   CGifStill =
     '47494638376108000800810000FF00000000000000000000002C000000000800080000080F000108' +
     '1C48B0A0C18308132A4C1810003B';
+  { CApngForever with its second frame's image data (fdAT) replaced by garbage, the chunk's CRC
+    made right again: the file reads, the frame does not decode. }
+  CApngBadFrame =
+    '89504E470D0A1A0A0000000D4948445200000008000000080806000000C40FBE8B00000008616354' +
+    '4C0000000200000000F38D93700000001A6663544C00000000000000080000000800000000000000' +
+    '000001000A0000F24EBA620000001649444154789C63FCCFC0F09F010F60C227397C140000125B02' +
+    '0E1F4A495D0000001A6663544C00000001000000080000000800000000000000000001000A000069' +
+    '3D50B60000001A6664415400000002789CFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA4B10E' +
+    'CE0000000049454E44AE426082';
   CPngStill =
     '89504E470D0A1A0A0000000D49484452000000080000000808020000004B6D29DC00000012494441' +
     '54789C63FCCF801D30E1101FA41200CD41010FE841E26F0000000049454E44AE426082';
@@ -656,6 +686,227 @@ begin
   end;
 end;
 
+procedure TImageAnimationTest.TestMalformedApngLeaksNothing;
+var
+  i: Integer;
+  before, after: PtrUInt;
+  a: TTyImageAnimation;
+begin
+  { A frame that cannot be decoded: no animation, and nothing left behind -- neither the frame
+    being read nor the animation built so far. Measured on this thread's heap over many reads,
+    so one leaked frame (an object and its pixels) shows as thousands of bytes. }
+  a := LoadAnim(CApngBadFrame);     // once first: whatever is allocated once and kept is not a leak
+  AssertNull('a frame that does not decode is no animation', a);
+  before := GetFPCHeapStatus.CurrHeapUsed;
+  for i := 1 to 50 do
+  begin
+    a := LoadAnim(CApngBadFrame);
+    a.Free;
+  end;
+  after := GetFPCHeapStatus.CurrHeapUsed;
+  AssertTrue(Format('no leak (%d bytes more after 50 reads)', [PtrInt(after) - PtrInt(before)]),
+    PtrInt(after) - PtrInt(before) < 2000);
+end;
+
+{ ---- TAnimatedGifConsumerTest ---- }
+
+procedure TAnimatedGifConsumerTest.SetUp;
+var
+  ms: TMemoryStream;
+begin
+  Forms.Application.Initialize;
+  FPic := TPicture.Create;
+  ms := HexStream(CGifOnce);
+  try
+    FPic.LoadFromStreamWithFileExt(ms, 'gif');
+  finally
+    ms.Free;
+  end;
+end;
+
+procedure TAnimatedGifConsumerTest.TearDown;
+begin
+  FreeAndNil(FPic);
+end;
+
+procedure TAnimatedGifConsumerTest.TestGifLoadsAsTheTyClass;
+begin
+  AssertEquals('the class TPicture uses for .gif', 'TTyAnimatedGif', FPic.Graphic.ClassName);
+  AssertTrue('a BGRABitmap animated GIF', FPic.Graphic is TBGRAAnimatedGif);
+  AssertEquals('all its frames', 3, TBGRAAnimatedGif(FPic.Graphic).Count);
+end;
+
+procedure TAnimatedGifConsumerTest.TestBitmapAssignGetsTheFirstFrameOpaque;
+var
+  bmp: Graphics.TBitmap;
+  img: TBGRABitmap;
+  px: TBGRAPixel;
+begin
+  bmp := Graphics.TBitmap.Create;
+  img := nil;
+  try
+    bmp.Assign(FPic.Graphic);
+    AssertEquals('8 wide', 8, bmp.Width);
+    img := TBGRABitmap.Create(bmp);
+    px := img.GetPixel(3, 3);
+    AssertTrue(Format('the first frame, red and opaque (%d,%d,%d,%d)',
+      [px.red, px.green, px.blue, px.alpha]), IsRed(px));
+  finally
+    img.Free;
+    bmp.Free;
+  end;
+end;
+
+procedure TAnimatedGifConsumerTest.TestPngAssignTakesTheFirstFrame;
+var
+  png: TPortableNetworkGraphic;
+  ms: TMemoryStream;
+  img: TBGRABitmap;
+  px: TBGRAPixel;
+begin
+  png := TPortableNetworkGraphic.Create;
+  ms := TMemoryStream.Create;
+  img := nil;
+  try
+    png.Assign(FPic.Graphic);     // what the rich edit does with a picture that is not PNG / JPEG
+    AssertEquals('8 wide', 8, png.Width);
+    png.SaveToStream(ms);
+    ms.Position := 0;
+    img := TBGRABitmap.Create(ms);
+    px := img.GetPixel(3, 3);
+    AssertTrue(Format('red and opaque in the PNG (%d,%d,%d,%d)',
+      [px.red, px.green, px.blue, px.alpha]), IsRed(px));
+  finally
+    img.Free;
+    ms.Free;
+    png.Free;
+  end;
+end;
+
+procedure TAnimatedGifConsumerTest.TestImageCollectionMasterIsOpaque;
+var
+  coll: TTyImageCollection;
+  m: TBGRABitmap;
+  px: TBGRAPixel;
+begin
+  coll := TTyImageCollection.Create(nil);
+  m := nil;
+  try
+    coll.AddPicture('a', FPic);
+    AssertEquals('added', 1, coll.Count);
+    m := coll.GetBitmap('a', 8);
+    AssertNotNull('a master', m);
+    px := m.GetPixel(3, 3);
+    AssertTrue(Format('red and opaque (%d,%d,%d,%d)', [px.red, px.green, px.blue, px.alpha]), IsRed(px));
+  finally
+    m.Free;
+    coll.Free;
+  end;
+end;
+
+type
+  TImageViewCrack = class(TTyImageView);
+
+procedure TAnimatedGifConsumerTest.TestImageViewShowsIt;
+var
+  v: TImageViewCrack;
+  bmp: Graphics.TBitmap;
+  img: TBGRABitmap;
+  x, y, reds: Integer;
+begin
+  v := TImageViewCrack.Create(nil);
+  bmp := Graphics.TBitmap.Create;
+  img := nil;
+  try
+    v.SetBounds(0, 0, 32, 32);
+    v.Font.PixelsPerInch := 96;
+    v.Picture.Assign(FPic);
+    bmp.PixelFormat := pf32bit;
+    bmp.SetSize(32, 32);
+    bmp.Canvas.Brush.Color := clWhite;
+    bmp.Canvas.FillRect(0, 0, 32, 32);
+    v.RenderTo(bmp.Canvas, Rect(0, 0, 32, 32), 96);
+    img := TBGRABitmap.Create(bmp);
+    reds := 0;
+    for y := 0 to 31 do
+      for x := 0 to 31 do
+        with img.GetPixel(x, y) do
+          if (red > 200) and (green < 60) and (blue < 60) then Inc(reds);
+    AssertTrue('the picture shows (' + IntToStr(reds) + ' red pixels)', reds > 0);
+  finally
+    img.Free;
+    bmp.Free;
+    v.Free;
+  end;
+end;
+
+procedure TAnimatedGifConsumerTest.TestBothClassesAnimate;
+var
+  img: TTyImage;
+  g: TBGRAAnimatedGif;
+  ms: TMemoryStream;
+begin
+  { a form saved by an IDE before TTyAnimatedGif streams BGRABitmap's own class }
+  img := TTyImage.Create(nil);
+  ms := HexStream(CGifOnce);
+  g := TBGRAAnimatedGif.Create;
+  try
+    g.LoadFromStream(ms);
+    img.Picture.Graphic := g;
+    AssertEquals('BGRABitmap''s own class', 'TBGRAAnimatedGif', img.Picture.Graphic.ClassName);
+    img.Animate := True;
+    AssertTrue('it plays', img.AdvanceAnimation(150));
+    img.Picture.Assign(FPic);
+    AssertEquals('the Ty class', 'TTyAnimatedGif', img.Picture.Graphic.ClassName);
+    AssertTrue('it plays too', img.AdvanceAnimation(150));
+  finally
+    g.Free;
+    ms.Free;
+    img.Free;
+  end;
+end;
+
+procedure TAnimatedGifConsumerTest.TestStreamedClassesReadBack;
+var
+  a, b: TTyImage;
+  bin: TMemoryStream;
+  g: TBGRAAnimatedGif;
+  ms: TMemoryStream;
+
+  procedure RoundTrip;
+  begin
+    bin.Clear;
+    bin.WriteComponent(a);
+    bin.Position := 0;
+    bin.ReadComponent(b);
+  end;
+
+begin
+  a := TTyImage.Create(nil);
+  b := TTyImage.Create(nil);
+  bin := TMemoryStream.Create;
+  ms := HexStream(CGifOnce);
+  g := TBGRAAnimatedGif.Create;
+  try
+    a.Picture.Assign(FPic);
+    RoundTrip;
+    AssertEquals('a form file keeps the Ty class', 'TTyAnimatedGif', b.Picture.Graphic.ClassName);
+    AssertEquals('with all its frames', 3, TBGRAAnimatedGif(b.Picture.Graphic).Count);
+    g.LoadFromStream(ms);
+    a.Picture.Graphic := g;
+    RoundTrip;
+    AssertEquals('BGRABitmap''s class still reads', 'TBGRAAnimatedGif', b.Picture.Graphic.ClassName);
+    AssertEquals('with its frames', 3, TBGRAAnimatedGif(b.Picture.Graphic).Count);
+  finally
+    g.Free;
+    ms.Free;
+    bin.Free;
+    b.Free;
+    a.Free;
+  end;
+end;
+
 initialization
   RegisterTest(TImageAnimationTest);
+  RegisterTest(TAnimatedGifConsumerTest);
 end.

@@ -83,7 +83,10 @@ type
     FActive: Boolean;
     FThickness: Integer;
     FSweep: Integer;      // the arc's and the refresh arrow's length (degrees)
-    FPhase: Double;       // where in the cycle the animation is, 0..1
+    { Where in the cycle the animation is, in ms, 0..CycleMs-1. Whole ms, not a running sum of
+      fractions: a float phase added up tick by tick landed a hair short of a step boundary, and
+      a stepped type showed one step twice and skipped the next (review of #455). }
+    FElapsed: Integer;
     FIndicatorType: TTyActivityIndicatorType;
     FIndicatorSize: TTyActivityIndicatorSize;
     FFrameDelay: Word;
@@ -98,6 +101,9 @@ type
     procedure SetIndicatorColor(const AValue: TColor);
     function GetAngle: Double;
     function GetCycleMs: Integer;
+    function GetPhase: Double;
+    { Keeps the place in the cycle when the cycle's length changes (FrameDelay, IndicatorType). }
+    procedure RescaleElapsed(AOldCycle: Integer);
     procedure EnsureTimer;
     procedure HandleTimer(Sender: TObject);
     procedure UpdateRunning;
@@ -121,7 +127,7 @@ type
     // Read-only current rotation of the arc and the refresh arrow, for tests/introspection.
     property Angle: Double read GetAngle;
     // Where in its cycle the animation is, 0..1.
-    property Phase: Double read FPhase;
+    property Phase: Double read GetPhase;
     // How long one cycle of the current type lasts: FrameDelay * TyActivityFramesPerCycle.
     property CycleMs: Integer read GetCycleMs;
     property Active: Boolean read FActive write SetActive default True;
@@ -283,7 +289,7 @@ begin
   FActive := True;
   FThickness := 6;
   FSweep := 270;
-  FPhase := 0;
+  FElapsed := 0;
   FIndicatorType := aitArc;
   FIndicatorSize := aisCustom;
   FFrameDelay := TyActivityFrameDelayDefault;
@@ -309,9 +315,23 @@ begin
   Result := Integer(FFrameDelay) * TyActivityFramesPerCycle[FIndicatorType];
 end;
 
+function TTyCustomActivityIndicator.GetPhase: Double;
+begin
+  if CycleMs <= 0 then Exit(0);
+  Result := (FElapsed mod CycleMs) / CycleMs;
+end;
+
+procedure TTyCustomActivityIndicator.RescaleElapsed(AOldCycle: Integer);
+begin
+  if (AOldCycle > 0) and (CycleMs > 0) then
+    FElapsed := MulDiv(FElapsed mod AOldCycle, CycleMs, AOldCycle) mod CycleMs
+  else
+    FElapsed := 0;
+end;
+
 function TTyCustomActivityIndicator.GetAngle: Double;
 begin
-  Result := FPhase * 360;
+  Result := GetPhase * 360;
 end;
 
 function TTyCustomActivityIndicator.CurrentStep: Integer;
@@ -320,7 +340,9 @@ var
 begin
   n := TyActivityStepsPerCycle[FIndicatorType];
   if n <= 0 then Exit(0);
-  Result := Trunc(FPhase * n);
+  if CycleMs <= 0 then Exit(0);
+  // integer arithmetic: the step a tick of CycleMs div n lands on is exactly the next one
+  Result := (FElapsed mod CycleMs) * n div CycleMs;
   if Result >= n then Result := n - 1;
 end;
 
@@ -353,11 +375,8 @@ var
   c: Integer;
 begin
   c := CycleMs;
-  if c > 0 then
-  begin
-    FPhase := FPhase + AMs / c;
-    FPhase := FPhase - Floor(FPhase);
-  end;
+  if (c > 0) and (AMs > 0) then
+    FElapsed := (FElapsed mod c + AMs mod c) mod c;
   Result := True;
 end;
 
@@ -412,9 +431,13 @@ begin
 end;
 
 procedure TTyCustomActivityIndicator.SetIndicatorType(const AValue: TTyActivityIndicatorType);
+var
+  old: Integer;
 begin
   if FIndicatorType = AValue then Exit;
+  old := CycleMs;
   FIndicatorType := AValue;
+  RescaleElapsed(old);
   UpdateRunning;     // the tick of a stepped type is not a smooth one's
   Invalidate;
 end;
@@ -429,11 +452,14 @@ end;
 procedure TTyCustomActivityIndicator.SetFrameDelay(const AValue: Word);
 var
   v: Word;
+  old: Integer;
 begin
   v := AValue;
   if v < 1 then v := 1;      // 0 would be a cycle of no length: no motion at all
   if FFrameDelay = v then Exit;
+  old := CycleMs;
   FFrameDelay := v;
+  RescaleElapsed(old);
   UpdateRunning;
 end;
 
@@ -541,7 +567,7 @@ begin
       case FIndicatorType of
         aitMomentumDots:
           begin
-            TyActivityMomentumDots(FPhase, vis, angs);
+            TyActivityMomentumDots(GetPhase, vis, angs);
             ctx.fillStyle(TyColorToBGRA(accent));
             for i := 0 to TyActivityDotCount - 1 do
               if vis[i] then

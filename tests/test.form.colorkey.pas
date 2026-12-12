@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Controls, Graphics, Forms, LCLType, fpcunit, testregistry,
   {$IFDEF LCLWin32}Windows,{$ENDIF}
-  tyControls.Form, tyControls.WindowEffects;
+  tyControls.Form, tyControls.WindowEffects, tyControls.Transitions;
 
 type
   TFormColorKeyTest = class(TTestCase)
@@ -22,6 +22,7 @@ type
     procedure TestKeyOffKeepsTheAlpha;
     procedure TestValueChangesTheKey;
     procedure TestRecreatedWindowKeepsTheKey;
+    procedure TestFadeKeepsTheKey;
     {$ENDIF}
   end;
 
@@ -227,6 +228,40 @@ begin
     f.TransparentColorValue := clWindow;  // a system colour: its RGB now
     ReadLayer(f, layered, key, alpha, flags);
     AssertEquals('a system colour''s RGB', Integer(ColorToRGB(clWindow)), Integer(key));
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TFormColorKeyTest.TestFadeKeepsTheKey;
+var
+  f: TTyForm;
+  layered: Boolean;
+  key: COLORREF;
+  alpha: Byte;
+  flags: DWORD;
+  t0: QWord;
+begin
+  { The library's own fade sets AlphaBlend through TCustomForm, where TTyForm's setters, which
+    put the key back, never run; LCL then drops the layered style at the end of the fade. }
+  f := NewForm;
+  try
+    f.SetBounds(100, 100, 200, 150);
+    f.TransparentColorValue := clFuchsia;
+    f.TransparentColor := True;
+    f.HandleNeeded;
+    TyFadeIn(f, 40);
+    t0 := GetTickCount64;
+    repeat
+      Application.ProcessMessages;
+      Sleep(5);
+    until (GetTickCount64 - t0 > 2000) or ((GetTickCount64 - t0 > 150) and not f.AlphaBlend);
+    AssertFalse('the fade is over', f.AlphaBlend);
+    ReadLayer(f, layered, key, alpha, flags);
+    AssertTrue('still layered', layered);
+    AssertTrue('the key is back', (flags and LWA_COLORKEY) <> 0);
+    AssertEquals('the key', $FF00FF, Integer(key));
+    f.Hide;
   finally
     f.Free;
   end;

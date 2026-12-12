@@ -150,12 +150,18 @@ Image1.OnAnimationEnd := @AnimationDone;
   之前），往回跳时才从头合成。
 - **时长规则和浏览器一样。** 一帧时长 10 毫秒及以下的按 100 毫秒算（GIF 里写 0 的意思是"越快越好"，浏览器都
   这样处理）。
-- **用了 TyControls 的程序，`.gif` 一律由 `TBGRAAnimatedGif` 读。** `TPicture` 读 `.gif` 文件得到的是
-  BGRABitmap 的 `TBGRAAnimatedGif`，不再是 LCL 的 `TGIFImage`——和装了 TyControls（因而装了 BGRABitmap）的
-  Lazarus IDE 里一样。设计期放进 `Picture` 的 GIF 因此带着全部帧写进窗体文件，运行时也带着全部帧读回来。
-  这对整个程序都生效：**普通 LCL `TImage` 里的 GIF 也会动起来**（这个类画的时候自己按帧切换）。
-  `TTyImage` 会让它的这只钟停住，只用自己的计时器（`Animate`）。LCL 自己的 `TGIFImage` 只保留第一帧（它连原始
-  字节都只留第一帧的），所以旧窗体里以 `TGIFImage` 存下的 GIF 只能显示静态的第一帧，重新放一次图就好。
+- **用了 TyControls 的程序，`.gif` 一律由 `TTyAnimatedGif` 读。** `TPicture` 读 `.gif` 文件得到的是
+  `TTyAnimatedGif`——BGRABitmap 的 `TBGRAAnimatedGif` 的子类，保留全部帧——不再是 LCL 的 `TGIFImage`；装了
+  TyControls 的 Lazarus IDE 里也一样。设计期放进 `Picture` 的 GIF 因此带着全部帧写进窗体文件，运行时也带着全部帧
+  读回来。这对整个程序都生效：
+  - **`TBitmap.Assign`、`TPortableNetworkGraphic.Assign` 之类照旧能用**：赋给任何位图类，得到的是第一帧，透明的
+    地方透明、其余不透明，和 LCL 的 `TGIFImage` 一样。图片集的 `AddPicture`、`TTyImageView`、富文本插图都走这条路。
+  - **普通 LCL `TImage` 里的 GIF 会动起来**（这个类画到画布上时自己按帧切换）。`TTyImage` 会让它这只钟停住，只用
+    自己的计时器（`Animate`）。
+  - 旧窗体里存的类名照常读：`TGIFImage` 读成 LCL 的类（静止的第一帧——LCL 连原始字节都只留第一帧的，重新放一次
+    图就好），`TBGRAAnimatedGif`（装了 BGRABitmap 的 IDE 以前存的）读成 BGRABitmap 的类，`TTyImage` 照样能播放；
+    这种图赋给 `TBitmap` 时仍是 BGRABitmap 原来的样子（不透明度为 0），重新放一次图就成了 `TTyAnimatedGif`。
+  - `.apng` 文件读成 `TTyAnimatedPng`（存回时仍是 PNG）。
 - **APNG** 要 BGRABitmap 11.5.7 或更高版本，文件扩展名用 `.png`（LCL 不认 `.apng`，`TPicture` 会按普通 PNG 读，
   动画数据原样保留）。更早的 BGRABitmap 上 APNG 显示静态的默认图（11.5.7 是加入动画 PNG 的那一版）。
 - **图像列表里的项不会动**，`Animate` 只管 `Picture`。

@@ -20,6 +20,7 @@ type
     procedure TestMomentumDotsAreSlowAtTheTop;
     procedure TestMomentumDotsGatherAndHide;
     procedure TestSteppedTypesStep;
+    procedure TestEveryTickIsOneStep;
     procedure TestPresetSizeHoldsTheSquare;
     procedure TestPresetSizeFollowsTheDpi;
     procedure TestIndicatorColorIsAViewOfTheToken;
@@ -176,6 +177,39 @@ begin
     AssertEquals('step 7', 7, c.CurrentStep);
     c.IndicatorType := aitArc;
     AssertEquals('a smooth type has no steps', 0, c.CurrentStep);
+  finally
+    c.Free;
+  end;
+end;
+
+procedure TActivityIndicatorTypesTest.TestEveryTickIsOneStep;
+var
+  c: TTyActivityIndicator;
+  t: TTyActivityIndicatorType;
+  i, n, tick: Integer;
+begin
+  { The timer of a stepped type ticks once a step: every tick must show the next step, not
+    stutter on one and skip the next (a running float phase did: 1 2 3 4 5 5 6 8 for the
+    spokes). Several speeds, three cycles each. }
+  c := TTyActivityIndicator.Create(nil);
+  try
+    for t := Low(t) to High(t) do
+    begin
+      n := TyActivityStepsPerCycle[t];
+      if n = 0 then Continue;
+      c.IndicatorType := t;
+      for tick in [1, 7, 50, 333] do
+      begin
+        c.FrameDelay := tick;
+        c.FrameDelay := tick;
+        while c.CurrentStep <> 0 do c.AdvanceAnimation(1);
+        for i := 1 to 3 * n do
+        begin
+          c.AdvanceAnimation(c.CycleMs div n);
+          AssertEquals(Format('type %d, delay %d, tick %d', [Ord(t), tick, i]), i mod n, c.CurrentStep);
+        end;
+      end;
+    end;
   finally
     c.Free;
   end;

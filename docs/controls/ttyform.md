@@ -103,7 +103,7 @@ VCL 窗体靠 `BorderStyle` 定能不能拉大小、有没有最小化最大化�
 | `BorderStyle` | 拉大小 | 最小化 | 最大化 |
 |---|---|---|---|
 | `bsNone`、`bsSizeable` | 看 `Resizable` | 看 `BorderIcons` | 看 `BorderIcons` 和 `Resizable` |
-| `bsSingle` | 不能 | 看 `BorderIcons` | 没有 |
+| `bsSingle` | 不能 | 看 `BorderIcons` | 看 `BorderIcons` 和 `Resizable` |
 | `bsDialog` | 不能 | 没有 | 没有 |
 | `bsToolWindow` | 不能 | 没有 | 没有 |
 | `bsSizeToolWin` | 看 `Resizable` | 没有 | 没有 |
@@ -111,7 +111,11 @@ VCL 窗体靠 `BorderStyle` 定能不能拉大小、有没有最小化最大化�
 - **不改写别的属性。** `BorderStyle` 是叠在 `Resizable`、`BorderIcons` 上的一道门，不去改它们的值；改回
   `bsNone`，窗体就照那两个属性来。两个只读函数给出此刻生效的结果：`ResizableInForce`、`BorderIconsInForce`。
 - **窗口本身还是无边框的。** 系统的边框、标题栏都不会出现（`inherited BorderStyle` 一直是 `bsNone`），变的只是
-  自绘窗框提供的操作：边缘拖拽、双击标题栏最大化、最大化按钮、`WindowState := wsMaximized`。
+  自绘窗框提供的操作：边缘拖拽、双击标题栏最大化、最小化和最大化按钮。Windows 自己的最小化（Win+↓、点任务栏
+  按钮）也跟着：没有最小化按钮的窗口，Windows 也不让它最小化。
+- **`WindowState := wsMaximized` 什么样式都能最大化**，和 VCL 的 `SetWindowState` 一样：没有最大化按钮的
+  对话框也可以在代码里或在设计器里设成最大化显示。`Resizable = False` 的窗体照旧不最大化。
+- `bsSingle` 是 VCL 的「固定大小但能最大化」：边缘拖不动，最大化按钮、双击标题栏仍按 `BorderIcons`。
 - **工具窗口的小标题栏没有做。** 标题栏没有「小号」模式，`bsToolWindow` / `bsSizeToolWin` 只管按钮和拉大小，
   标题栏照常高；要矮一些，设 `TitleHeight`。也不改任务栏按钮。
 - **`bsNone` 不是「没有标题栏」。** 到 3.x 为止所有 `TTyForm` 都存的是 `bsNone`（或者不存），它们都有自绘标题栏，

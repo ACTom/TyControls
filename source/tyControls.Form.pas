@@ -934,8 +934,9 @@ type
       the window is made and whenever one of the four properties changes; nothing at design time,
       without a window, or embedded. True when the platform applied it (Windows). }
     function ApplyTransparentColor: Boolean;
-    { #486. Whether the window can be edge-resized and maximized now: Resizable, unless
-      BorderStyle is one VCL draws without a sizing border (bsSingle, bsDialog, bsToolWindow). }
+    { #486. Whether the window can be resized by its edges now: Resizable, unless BorderStyle
+      is one VCL draws without a sizing border (bsSingle, bsDialog, bsToolWindow). Maximizing
+      is a separate question (CanMaximize): VCL's bsSingle keeps its maximize box. }
     function ResizableInForce: Boolean;
     { #486. The buttons the window offers now: BorderIcons, less minimize and maximize for the
       border styles VCL draws without them (bsDialog, bsToolWindow, bsSizeToolWin). }
@@ -1045,12 +1046,15 @@ type
       chrome offers, as VCL's border styles do:
         bsNone, bsSizeable  everything Resizable and BorderIcons allow (bsNone is what every
                             TTyForm streamed so far: nothing changes for them)
-        bsSingle            not resizable, no maximize
+        bsSingle            not resizable by its edges; minimize and maximize as BorderIcons
+                            say, as VCL keeps them
         bsDialog            not resizable, no minimize, no maximize
         bsToolWindow        as bsDialog
         bsSizeToolWin       resizable, no minimize, no maximize
       It overrides Resizable and BorderIcons without writing them: set back to bsNone, the form
-      has what they say again. The title bar keeps its height (it has no small-caption mode). }
+      has what they say again. WindowState = wsMaximized maximizes whatever the style, as VCL's
+      SetWindowState does (a Resizable False form, as before, does not maximize). The title bar
+      keeps its height (it has no small-caption mode). }
     property BorderStyle: TFormBorderStyle read GetBorderStyleTy write SetBorderStyleTy default bsNone;
     { Standard border icons drive the caption buttons: biSystemMenu->close,
       biMinimize->minimize, biMaximize->maximize (only when Resizable). }
@@ -1297,6 +1301,7 @@ procedure TyFlushImageListWarnings;
 implementation
 
 uses
+  tyControls.Transitions, // TyFormOpacitySetter: the fade keeps a TTyForm's colour key (#452)
   tyControls.ImageDraw,   // TyImageListWarningProc: a TTyForm's design-time message about Images
   tyControls.StyleModel   // ResolveOverride + TyMergeStyleSet: the ONE StyleOverride parse/merge
   {$IFDEF LCLCOCOA}, CocoaAll{$ENDIF}
@@ -4247,6 +4252,36 @@ end;
 
 { ---- #452: the colour key ---- }
 
+{ #452 (review): the opacity tyControls.Transitions' fade sets, through TTyForm's own AlphaBlend
+  setters when it is one -- LCL's would drop the colour key (the alpha alone, then no layered
+  style at all). }
+procedure TyFormSetOpacity(AForm: TCustomForm; AOn: Boolean; AValue: Byte);
+begin
+  if AForm is TTyForm then
+  begin
+    if AOn then
+    begin
+      TTyForm(AForm).AlphaBlend := True;
+      TTyForm(AForm).AlphaBlendValue := AValue;
+    end
+    else
+    begin
+      TTyForm(AForm).AlphaBlendValue := AValue;
+      TTyForm(AForm).AlphaBlend := False;
+    end;
+  end
+  else if AOn then
+  begin
+    AForm.AlphaBlend := True;
+    AForm.AlphaBlendValue := AValue;
+  end
+  else
+  begin
+    AForm.AlphaBlendValue := AValue;
+    AForm.AlphaBlend := False;
+  end;
+end;
+
 function TTyForm.ApplyTransparentColor: Boolean;
 begin
   Result := False;
@@ -4569,7 +4604,7 @@ end;
 
 procedure TTyForm.DoMaxRestoreClick(Sender: TObject);
 begin
-  if not ResizableInForce then Exit;   // a fixed window can't maximize
+  if not FResizable then Exit;   // a fixed window can't maximize; the engine asks CanMaximize
   if FEngine <> nil then FEngine.ToggleMaximize;
 end;
 
@@ -5009,13 +5044,15 @@ begin
   { OFFER, do not write the switches. The bar's ShowMinimize/ShowMaximize/ShowClose are the
     user's -- a designer-set False streams into the bar before Loaded runs this -- and writing
     them from here is exactly what used to throw that False away on every start. }
-  FTitleBar.OfferedButtons := TyOfferedCaptionButtons(BorderIconsInForce, ResizableInForce,
+  { Maximize is offered by Resizable and the icons in force, not by the edges: a bsSingle form
+    keeps its maximize button (review of #486). }
+  FTitleBar.OfferedButtons := TyOfferedCaptionButtons(BorderIconsInForce, FResizable,
     IsEmbedded);
 end;
 
 function TTyForm.CanMaximize: Boolean;
 begin
-  Result := ResizableInForce and (biMaximize in BorderIconsInForce)
+  Result := FResizable and (biMaximize in BorderIconsInForce)
     and ((FTitleBar = nil) or FTitleBar.ShowMaximize)
     and not IsEmbedded;   // #314
 end;
@@ -5074,6 +5111,9 @@ begin
       workAreaMaximized,
       CanMaximize and not FRolledUp,            // allow native maximize (WS_MAXIMIZEBOX): the button's presence
       frame.Model, frame.Caption, frame.ZoneInClient);
+    { LCL sets WS_MINIMIZEBOX from the raw BorderIcons, so Windows (Win+Down, the taskbar button)
+      could minimize a dialog that offers no minimize button (review of #486). }
+    TyApplyMinimizeBox(Self, biMinimize in BorderIconsInForce);
   end;
   {$ENDIF}
   {$IF DEFINED(LCLGtk2) or DEFINED(LCLGtk3) or DEFINED(LCLQt5) or DEFINED(LCLQt6)}
@@ -5098,7 +5138,7 @@ begin
   end
   else
   begin
-    offered := TyResolveCaptionButtons(BorderIconsInForce, ResizableInForce);
+    offered := TyResolveCaptionButtons(BorderIconsInForce, FResizable);
     Result.CanClose := cbfClose in offered;
     Result.CanMinimize := cbfMinimize in offered;
   end;
@@ -5657,7 +5697,7 @@ begin
       of DoShow has made the window titled and resizable, so its zoom (cocoawinapi.inc,
       SW_MAXIMIZE) is the system's real one, heard back through Resizing like any other. A
       fixed window still cannot maximize. }
-    if not ResizableInForce then WindowState := wsNormal;
+    if not FResizable then WindowState := wsNormal;   // any BorderStyle maximizes, as in VCL
     Exit;
   end;
   { WHY THE ENGINE. This is a borderless window, and the maximize the widgetset would do
@@ -5675,7 +5715,8 @@ begin
     A fixed (Resizable=False) window cannot maximize, the same answer the caption button and
     the double-click give; it is only put back to normal. An already-maximized engine (DoShow
     re-fires on every show) is left alone so the saved rect survives. }
-  if ResizableInForce and not FEngine.Maximized then
+  { Any BorderStyle: VCL's SetWindowState maximizes whatever the border (review of #486). }
+  if FResizable and not FEngine.Maximized then
     FEngine.MaximizeToWorkArea;
   inherited WindowState := wsNormal;   // not ours: that would undo the engine's maximize (#193)
 end;
@@ -5772,6 +5813,7 @@ begin
 end;
 
 initialization
+  TyFormOpacitySetter := @TyFormSetOpacity;   // #452 (review): the fade keeps the colour key
   { A TTyForm in the designer says what to do about an Images reference of the wrong class in
     its own words; any other root goes on to whoever was there before (the design-time package
     installs one for those). Run time: tyControls.ImageDraw never calls it. }

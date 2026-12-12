@@ -3,6 +3,7 @@ unit tyControls.Image;
 interface
 uses
   Classes, SysUtils, ImgList, Types, Controls, Graphics, ExtCtrls, BGRABitmap, BGRABitmapTypes,
+  BGRAAnimatedGif,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.ImageCollection, tyControls.ImageDraw;
 
 type
@@ -53,6 +54,30 @@ type
     property Current: Integer read FCurrent;
     { The picture at Current, Width x Height; nil before the first Seek. Owned. }
     property Picture: TBGRABitmap read FPicture;
+  end;
+
+  { #454 (review). The class TPicture reads a .gif file into wherever TyControls is used -- and
+    in a Lazarus IDE with TyControls installed, so a form file names it for a GIF put in at
+    design time. It is BGRABitmap's TBGRAAnimatedGif, all frames kept (TTyImage plays them),
+    with one thing changed: handed to a raster image -- TBitmap.Assign, TPortableNetworkGraphic.
+    Assign, anything that is a TRasterImage -- it gives the FIRST frame with its own alpha, as
+    LCL's TGIFImage did. BGRABitmap's own gave whatever frame its clock was at, with an alpha of
+    0 on Windows (a picture made of it came out empty), and could not be assigned to a PNG at
+    all. Drawn on a canvas (TGraphic.Draw, an LCL TImage) it plays as BGRABitmap's does. }
+  TTyAnimatedGif = class(TBGRAAnimatedGif)
+  protected
+    procedure AssignTo(Dest: TPersistent); override;
+  public
+    { The first frame as it shows, Width x Height, transparent where the frame is; the caller
+      frees it. Empty (0 x 0) for an empty picture. }
+    function FirstFrame: TBGRABitmap;
+  end;
+
+  { The same for an .apng file (BGRABitmap's TBGRAAnimatedPng): it saves as a PNG. }
+  TTyAnimatedPng = class(TTyAnimatedGif)
+  public
+    procedure SaveToStream(Stream: TStream); override; overload;
+    class function GetFileExtensions: string; override;
   end;
 
 { #454. How many frames the GIF or PNG in AStream has, read from its blocks without decoding a
@@ -423,12 +448,51 @@ uses
   Math,
   LCLType,   // MulDiv
   {$IF BGRABitmapVersion >= 11050700}BGRAReadPng, BGRAPNGComn,{$ENDIF}
-  BGRAGifFormat,
-  { #454. Registers TBGRAAnimatedGif with TPicture for .gif (and .apng), as a Lazarus IDE with
-    BGRABitmap installed already has it: a GIF put in Picture at design time is written into the
-    form file as one, with all its frames, and only reads back with them where this class is
-    registered too. LCL's TGIFImage keeps the first frame alone. }
-  BGRAAnimatedGif;
+  BGRAGifFormat, GraphType, IntfGraphics;
+
+{ ---- #454 (review): the class a .gif reads into ---- }
+
+function TTyAnimatedGif.FirstFrame: TBGRABitmap;
+begin
+  Result := TBGRABitmap.Create(Width, Height, BGRAPixelTransparent);
+  { the first frame is drawn on a clear picture: nothing before it to dispose of }
+  if (Count > 0) and (FrameImage[0] <> nil) then
+    Result.PutImage(FrameImagePos[0].X, FrameImagePos[0].Y, FrameImage[0], dmSet);
+end;
+
+procedure TTyAnimatedGif.AssignTo(Dest: TPersistent);
+var
+  frame: TBGRABitmap;
+  intf: TLazIntfImage;
+begin
+  if not (Dest is TRasterImage) then
+  begin
+    inherited AssignTo(Dest);     // what BGRABitmap's does for anything else
+    Exit;
+  end;
+  frame := FirstFrame;
+  intf := nil;
+  try
+    { Through an RGBA interface image, the way LCL's own raster images copy into each other:
+      the alpha arrives as it is, a GIF's opaque pixels opaque. }
+    intf := TLazIntfImage.Create(frame.Width, frame.Height, [riqfRGB, riqfAlpha]);
+    intf.CopyPixels(frame);
+    TRasterImage(Dest).LoadFromIntfImage(intf);
+  finally
+    intf.Free;
+    frame.Free;
+  end;
+end;
+
+procedure TTyAnimatedPng.SaveToStream(Stream: TStream);
+begin
+  SaveToStream(Stream, ifPng);
+end;
+
+class function TTyAnimatedPng.GetFileExtensions: string;
+begin
+  Result := 'apng';
+end;
 
 { ---- #454: animated GIF / PNG ---- }
 
@@ -700,38 +764,48 @@ var
   mode: TDrawMode;
 begin
   Result := nil;
+  frame := nil;
   reader := TBGRAReaderPNG.Create;
   main := TBGRABitmap.Create;
   try
-    main.CanvasDrawModeFP := dmSet;
-    reader.ImageRead(AStream, main);
-    if reader.FrameCount < 2 then Exit;
-    Result := TTyImageAnimation.Create(main.Width, main.Height, reader.LoopCount);
-    for i := 0 to reader.FrameCount - 1 do
-    begin
-      fc := reader.FrameControl[i];
-      case fc.DisposeOp of
-        APNG_DISPOSE_OP_BACKGROUND: disp := tfdBackground;
-        APNG_DISPOSE_OP_PREVIOUS: disp := tfdPrevious;
-      else
-        disp := tfdNone;
-      end;
-      if fc.BlendOp = APNG_BLEND_OP_OVER then mode := dmDrawWithTransparency else mode := dmSet;
-      // delay_den 0 means hundredths (the APNG specification)
-      if fc.DelayDenom = 0 then delay := fc.DelayNum * 10
-      else delay := Round(fc.DelayNum / fc.DelayDenom * 1000);
-      if i = reader.MainImageFrameIndex then
+    try
+      main.CanvasDrawModeFP := dmSet;
+      reader.ImageRead(AStream, main);
+      if reader.FrameCount < 2 then Exit;
+      Result := TTyImageAnimation.Create(main.Width, main.Height, reader.LoopCount);
+      for i := 0 to reader.FrameCount - 1 do
       begin
-        frame := main;
-        main := nil;
-      end
-      else
-      begin
-        frame := TBGRABitmap.Create;
-        frame.CanvasDrawModeFP := dmSet;
-        reader.LoadFrame(i, frame);
+        fc := reader.FrameControl[i];
+        case fc.DisposeOp of
+          APNG_DISPOSE_OP_BACKGROUND: disp := tfdBackground;
+          APNG_DISPOSE_OP_PREVIOUS: disp := tfdPrevious;
+        else
+          disp := tfdNone;
+        end;
+        if fc.BlendOp = APNG_BLEND_OP_OVER then mode := dmDrawWithTransparency else mode := dmSet;
+        // delay_den 0 means hundredths (the APNG specification)
+        if fc.DelayDenom = 0 then delay := fc.DelayNum * 10
+        else delay := Round(fc.DelayNum / fc.DelayDenom * 1000);
+        if i = reader.MainImageFrameIndex then
+        begin
+          frame := main;
+          main := nil;
+        end
+        else
+        begin
+          frame := TBGRABitmap.Create;
+          frame.CanvasDrawModeFP := dmSet;
+          reader.LoadFrame(i, frame);
+        end;
+        Result.AddFrame(frame, fc.OffsetX, fc.OffsetY, delay, mode, disp);
+        frame := nil;                     // the animation's now
       end;
-      Result.AddFrame(frame, fc.OffsetX, fc.OffsetY, delay, mode, disp);
+    except
+      { A frame that does not decode (LoadFrame raises): neither it nor the frames read so far
+        are left behind. The caller (TyLoadImageAnimation) turns the exception into nil. }
+      frame.Free;
+      FreeAndNil(Result);
+      raise;
     end;
   finally
     main.Free;
@@ -1486,7 +1560,7 @@ begin
     try
       if anim then
         src := FAnim.Picture.Duplicate as TBGRABitmap
-      else if hasPic and (FPicture.Graphic is TBGRAAnimatedGif) then
+      else if hasPic and (FPicture.Graphic is TBGRAAnimatedGif) then   // both classes
         { BGRABitmap's GIF, still: its own picture (paused at the first frame, see
           PictureChanged). Through a TBitmap it came out empty -- and it is a BGRA bitmap
           already. }
@@ -1573,5 +1647,16 @@ begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
   UpdateAnimationRunning;   // #454: steps once it can be seen
 end;
+
+initialization
+  { BGRAAnimatedGif (used above, so initialized before this unit) has registered its own classes
+    for .gif and .apng; TPicture finds the newest registration of an extension. Its classes stay
+    registered by name, so a form file that names TBGRAAnimatedGif still reads. }
+  TPicture.RegisterFileFormat('gif', 'Animated GIF', TTyAnimatedGif);
+  TPicture.RegisterFileFormat('apng', 'Animated PNG', TTyAnimatedPng);
+  RegisterClasses([TTyAnimatedGif, TTyAnimatedPng]);
+
+finalization
+  TPicture.UnregisterGraphicClass(TTyAnimatedGif);   // the PNG one too: it descends from it
 
 end.

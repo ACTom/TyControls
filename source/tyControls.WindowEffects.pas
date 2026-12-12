@@ -161,6 +161,11 @@ var
 function TyApplyWindowColorKey(AForm: TCustomForm; AEnabled: Boolean; AColor: TColor;
   AAlpha: Boolean; AAlphaValue: Byte): Boolean;
 
+{ #486 (review). Gives AForm's window the minimize box (WS_MINIMIZEBOX) or takes it away, so
+  Windows minimizes it (Win+Down, its taskbar button) exactly when the window offers minimizing.
+  LCL sets the bit from the raw BorderIcons. Windows only; nothing elsewhere or without a handle. }
+procedure TyApplyMinimizeBox(AForm: TCustomForm; AAllow: Boolean);
+
 { True when AControl's window is an OS-resizable, non-maximized window (WS_THICKFRAME on Windows;
   False on other platforms). }
 function TyWindowResizable(AControl: TControl): Boolean;
@@ -537,6 +542,21 @@ begin
   except
     Result := False;   // a window that went away under us: nothing to do
   end;
+  {$ENDIF}
+end;
+
+procedure TyApplyMinimizeBox(AForm: TCustomForm; AAllow: Boolean);
+{$IFDEF LCLWin32}
+var
+  style, want: LONG_PTR;
+{$ENDIF}
+begin
+  if (AForm = nil) or not AForm.HandleAllocated then Exit;
+  {$IFDEF LCLWin32}
+  style := GetWindowLongPtrW(AForm.Handle, GWL_STYLE);
+  if AAllow then want := style or WS_MINIMIZEBOX else want := style and not WS_MINIMIZEBOX;
+  if want <> style then
+    SetWindowLongPtrW(AForm.Handle, GWL_STYLE, want);
   {$ENDIF}
 end;
 

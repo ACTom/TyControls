@@ -10,7 +10,8 @@ uses
   {$IFDEF LCLWin32}Windows,{$ENDIF}   // first: its TBitmap and Rect must not shadow Graphics' and Types'
   Classes, SysUtils, Types, Controls, Graphics, Forms, LCLType, LMessages, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
-  tyControls.Form, tyControls.WindowEffects, tyControls.SizeBox;
+  tyControls.Form, tyControls.WindowEffects, tyControls.SizeBox, tyControls.Controller,
+  tyControls.Design.FormTemplate;
 
 type
   TTitleBarParentCaptionTest = class(TTestCase)
@@ -25,6 +26,7 @@ type
     procedure TestStreamingOfTheSwitch;
     procedure TestBarRepaintsOnFormCaption;
     procedure TestTitleIsDrawn;
+    procedure TestTemplateFormFollowsItsCaption;
   end;
 
   TFormBorderStyleMapTest = class(TTestCase)
@@ -37,14 +39,26 @@ type
     procedure TestWindowStaysBorderless;
     procedure TestStreamedStyleReadsBack;
     procedure TestSizeGripFollowsTheStyle;
+    procedure TestSingleKeepsMaximize;
+    procedure TestMaximizedAtShowWhateverTheStyle;
     {$IFDEF LCLWin32}
     procedure TestDialogHasNoSizingFrame;
+    procedure TestNoMinimizeBoxWithoutMinimize;
     {$ENDIF}
   end;
 
 implementation
 
 type
+  { The class File > New makes: the template's two components as published fields. }
+  TTemplateCaptionForm = class(TTyForm)
+  published
+    TyTitleBar1: TTyTitleBar;
+    TyStyleController1: TTyStyleController;
+  end;
+
+  TFormCrack = class(TTyForm);
+
   TCountingBar = class(TTyTitleBar)
   public
     Invalidates: Integer;
@@ -331,6 +345,38 @@ begin
   end;
 end;
 
+procedure TTitleBarParentCaptionTest.TestTemplateFormFollowsItsCaption;
+var
+  withCtl: Boolean;
+  f: TTemplateCaptionForm;
+  txt, bin: TStringStream;
+begin
+  { What File > New writes: a form whose bar must show the form's Caption and follow it -- the
+    template used to write the bar a Caption of its own, which turns ParentCaption off. }
+  RegisterClass(TTyTitleBar);
+  RegisterClass(TTyStyleController);
+  for withCtl := False to True do
+  begin
+    f := TTemplateCaptionForm.CreateNew(nil);
+    txt := TStringStream.Create(TyFormTemplateLfm('TemplateCaptionForm', withCtl));
+    bin := TStringStream.Create('');
+    try
+      ObjectTextToBinary(txt, bin);
+      bin.Position := 0;
+      bin.ReadComponent(f);
+      AssertNotNull('the bar streamed', f.TyTitleBar1);
+      AssertTrue('the bar follows the form', f.TyTitleBar1.ParentCaption);
+      AssertEquals('it shows the form''s caption', 'TemplateCaptionForm', f.TyTitleBar1.Caption);
+      f.Caption := 'Renamed';
+      AssertEquals('and follows it', 'Renamed', f.TyTitleBar1.Caption);
+    finally
+      bin.Free;
+      txt.Free;
+      f.Free;
+    end;
+  end;
+end;
+
 { ---- #486 ---- }
 
 procedure TFormBorderStyleMapTest.TestNoneChangesNothing;
@@ -362,10 +408,11 @@ begin
     b := AddBar(f);
     f.BorderStyle := bsSingle;
     AssertTrue('reads back', f.BorderStyle = bsSingle);
-    AssertFalse('not resizable', f.ResizableInForce);
+    AssertFalse('not resizable by its edges', f.ResizableInForce);
     AssertTrue('Resizable itself untouched', f.Resizable);
-    AssertFalse('no maximize', f.CanMaximize);
-    AssertTrue('minimize and close', b.OfferedButtons = [cbfMinimize, cbfClose]);
+    // review of #486: VCL's bsSingle keeps the maximize box (TestSingleKeepsMaximize)
+    AssertTrue('it maximizes', f.CanMaximize);
+    AssertTrue('all three buttons', b.OfferedButtons = [cbfMinimize, cbfMaximize, cbfClose]);
   finally
     f.Free;
   end;
@@ -506,7 +553,93 @@ begin
   end;
 end;
 
+procedure TFormBorderStyleMapTest.TestSingleKeepsMaximize;
+var
+  f: TTyForm;
+  b: TTyTitleBar;
+begin
+  { VCL: bsSingle is a fixed frame, but the maximize box follows BorderIcons. }
+  f := NewForm;
+  try
+    b := AddBar(f);
+    f.BorderStyle := bsSingle;
+    AssertFalse('not resizable by its edges', f.ResizableInForce);
+    AssertTrue('but it can be maximized', f.CanMaximize);
+    AssertTrue('min, max and close offered', b.OfferedButtons = [cbfMinimize, cbfMaximize, cbfClose]);
+    f.BorderIcons := [biSystemMenu, biMinimize];
+    AssertFalse('without biMaximize, not', f.CanMaximize);
+    AssertTrue('min and close', b.OfferedButtons = [cbfMinimize, cbfClose]);
+  finally
+    f.Free;
+  end;
+end;
+
+procedure TFormBorderStyleMapTest.TestMaximizedAtShowWhateverTheStyle;
+var
+  s: TFormBorderStyle;
+  f: TTyForm;
+begin
+  { VCL's SetWindowState maximizes whatever the border style: a WindowState = wsMaximized that
+    reaches the first show is the engine's maximize for every style (a Resizable False form
+    stays as it always did: it cannot maximize). }
+  for s := Low(TFormBorderStyle) to High(TFormBorderStyle) do
+  begin
+    f := NewForm;
+    try
+      AddBar(f);
+      f.SetBounds(100, 100, 400, 300);
+      f.BorderStyle := s;
+      f.WindowState := wsMaximized;
+      TFormCrack(f).AdoptInitialWindowState;
+      AssertTrue('maximized at the show, style ' + IntToStr(Ord(s)),
+        (TFormCrack(f).FEngine <> nil) and TFormCrack(f).FEngine.Maximized);
+    finally
+      f.Free;
+    end;
+  end;
+  f := NewForm;
+  try
+    AddBar(f);
+    f.Resizable := False;
+    f.WindowState := wsMaximized;
+    TFormCrack(f).AdoptInitialWindowState;
+    AssertFalse('Resizable False: not maximized', TFormCrack(f).FEngine.Maximized);
+  finally
+    f.Free;
+  end;
+end;
+
 {$IFDEF LCLWin32}
+procedure TFormBorderStyleMapTest.TestNoMinimizeBoxWithoutMinimize;
+var
+  f: TTyForm;
+
+  function MinBox: Boolean;
+  begin
+    Result := (GetWindowLongPtrW(f.Handle, GWL_STYLE) and WS_MINIMIZEBOX) <> 0;
+  end;
+
+begin
+  { LCL keeps WS_MINIMIZEBOX from the raw BorderIcons, so Windows (Win+Down, the taskbar) could
+    still minimize a window that offers no minimize button. }
+  f := NewForm;
+  try
+    f.HandleNeeded;
+    f.BorderStyle := bsSizeable;
+    AssertTrue('a normal form can be minimized', MinBox);
+    f.BorderStyle := bsDialog;
+    AssertFalse('a dialog cannot', MinBox);
+    f.BorderStyle := bsSizeToolWin;
+    AssertFalse('nor a tool window', MinBox);
+    f.BorderStyle := bsSingle;
+    AssertTrue('bsSingle can', MinBox);
+    f.BorderIcons := [biSystemMenu];
+    AssertFalse('nor without biMinimize', MinBox);
+  finally
+    f.Free;
+  end;
+end;
+
 procedure TFormBorderStyleMapTest.TestDialogHasNoSizingFrame;
 var
   f: TTyForm;
