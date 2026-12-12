@@ -33,7 +33,7 @@ uses
   tyControls.CalcCurrencyEdit,
   tyControls.CheckBox, tyControls.Panel, tyControls.ComboBox,
   tyControls.ScrollBar, tyControls.Form, tyControls.Frame,
-  tyControls.ListBox, tyControls.ProgressBar, tyControls.Gauge,
+  tyControls.ListBox, tyControls.ControlList, tyControls.ProgressBar, tyControls.Gauge,
   tyControls.CircularProgress, tyControls.ActivityIndicator, tyControls.ActivityBar,
   tyControls.Meter, tyControls.LevelMeter, tyControls.Dial, tyControls.AnalogClock,
   tyControls.Sparkline, tyControls.Rating, tyControls.GearDial,
@@ -210,6 +210,7 @@ begin
   RegisterComponents('TyControls Lists',
     [TTyComboBox, TTyMRUComboBox, TTyComboBoxEx, TTyOfficeComboBox, TTyAdvancedComboBox,
      TTyCheckComboBox,
+     TTyControlList, TTyControlListButton,
      TTyListBox, TTyCheckListBox, TTyOfficeListBox, TTyAdvancedListBox, TTyValueListEditor,
      TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader]);
   // Rich pickers: colour / font / filter / shell selectors.

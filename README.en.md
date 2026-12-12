@@ -1,6 +1,6 @@
 # TyControls
 
-A custom-drawn component library for Lazarus. All 214 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
+A custom-drawn component library for Lazarus. All 216 controls are rendered with BGRABitmap and styled by `.tycss` text themes, so your UI looks exactly the same on Windows, Linux, and macOS.
 
 > **中文:** [README.md](README.md) · **Changelog:** [CHANGELOG.en.md](CHANGELOG.en.md)
 
@@ -45,8 +45,8 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **214 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
-- **Data-aware controls**: a separate package, `tycontrols_db`, with 214 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **216 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
+- **Data-aware controls**: a separate package, `tycontrols_db`, with 216 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -94,7 +94,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 
 ## Control list
 
-214 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
+216 controls across 17 palette pages. Per-control properties, events, and theme keys: **[docs/controls/](docs/controls/)**.
 
 ### Core · `TyControls` (2)
 
@@ -170,6 +170,8 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | Control | Description |
 |---|---|
 | `TTyComboBox` | Combo box, editable, with prefix autocomplete |
+| `TTyControlList` | Virtual list with a single reusable item template |
+| `TTyControlListButton` | Button in a virtual list item |
 | `TTyListBox` | List box |
 | `TTyCheckListBox` | List with a check box per row |
 | `TTyMRUComboBox` | Combo box that remembers recent entries |

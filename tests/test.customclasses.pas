@@ -1210,6 +1210,7 @@ initialization
     // T14 tabs
     'TTyPageControl', 'TTyTabSet', 'TTyTabSheet', 'TTyListGroupPanel',
     // T15 list boxes
+    'TTyControlList', 'TTyControlListButton',
     'TTyListBox', 'TTyCheckListBox', 'TTyOfficeListBox', 'TTyAdvancedListBox',
     'TTyValueListEditor', 'TTyColorListBox', 'TTyFontListBox', 'TTyPropertyGrid',
     // T16 compound pickers

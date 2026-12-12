@@ -400,6 +400,18 @@
   --grid-tree-lines-style: var(--treeview-lines-style);
   --header-control-height: 26px;
   --header-section-width: 100px;
+  /* A transparent override leaves the inherited item rule in charge. */
+  --controllist-item-color: transparent;
+  --controllist-hot-color: transparent;
+  --controllist-selected-color: transparent;
+  --controllist-focused-color: transparent;
+  --controllist-hot-ink: transparent;
+  --controllist-selected-ink: transparent;
+  --controllist-focused-ink: transparent;
+  --controllist-hot-alpha: 255;
+  --controllist-selected-alpha: 255;
+  --controllist-focused-alpha: 255;
+
   --listgroup-chevron-size: 14px;
   --listgroup-header-height: 26px;
   --listgroup-icon-gap: 6px;
@@ -731,6 +743,10 @@ TyCaptionButton.max:hover    { background: var(--surface-caption-hover); }
    two — they really are lists of strings). Its remaining parts — TyValueListEditorKey,
    -Value, -Expander, -Divider — are deliberately left undefined; see the note at the end
    of this file. */
+/* The virtual template list inherits TyListBox, TyListItem and TyButton respectively.
+   Keep the keys available for completion without shadowing any theme's rules. */
+TyControlList, TyControlListItem, TyControlListButton { }
+
 TyListBox, TyValueListEditor, TyRibbonGallery {
   background: var(--input-bg);
   color: var(--on-surface);

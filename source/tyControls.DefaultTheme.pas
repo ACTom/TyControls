@@ -433,6 +433,18 @@ begin
     '  --grid-tree-lines-style: var(--treeview-lines-style);' + LineEnding +
     '  --header-control-height: 26px;' + LineEnding +
     '  --header-section-width: 100px;' + LineEnding +
+    '  /* A transparent override leaves the inherited item rule in charge. */' + LineEnding +
+    '  --controllist-item-color: transparent;' + LineEnding +
+    '  --controllist-hot-color: transparent;' + LineEnding +
+    '  --controllist-selected-color: transparent;' + LineEnding +
+    '  --controllist-focused-color: transparent;' + LineEnding +
+    '  --controllist-hot-ink: transparent;' + LineEnding +
+    '  --controllist-selected-ink: transparent;' + LineEnding +
+    '  --controllist-focused-ink: transparent;' + LineEnding +
+    '  --controllist-hot-alpha: 255;' + LineEnding +
+    '  --controllist-selected-alpha: 255;' + LineEnding +
+    '  --controllist-focused-alpha: 255;' + LineEnding +
+    '' + LineEnding +
     '  --listgroup-chevron-size: 14px;' + LineEnding +
     '  --listgroup-header-height: 26px;' + LineEnding +
     '  --listgroup-icon-gap: 6px;' + LineEnding +
@@ -764,6 +776,10 @@ begin
     '   two — they really are lists of strings). Its remaining parts — TyValueListEditorKey,' + LineEnding +
     '   -Value, -Expander, -Divider — are deliberately left undefined; see the note at the end' + LineEnding +
     '   of this file. */' + LineEnding +
+    '/* The virtual template list inherits TyListBox, TyListItem and TyButton respectively.' + LineEnding +
+    '   Keep the keys available for completion without shadowing any theme''s rules. */' + LineEnding +
+    'TyControlList, TyControlListItem, TyControlListButton { }' + LineEnding +
+    '' + LineEnding +
     'TyListBox, TyValueListEditor, TyRibbonGallery {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
     '  color: var(--on-surface);' + LineEnding +

@@ -35,7 +35,7 @@ uses
   tyControls.HeaderControl, tyControls.Hint, tyControls.HtmlLabel, tyControls.IconFont,
   tyControls.Icons.Lucide,
   tyControls.Image, tyControls.ImageCollection, tyControls.ImageView, tyControls.LColorPicker,
-  tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox, tyControls.ListGroupPanel,
+  tyControls.LevelMeter, tyControls.LinkLabel, tyControls.ListBox, tyControls.ControlList, tyControls.ListGroupPanel,
   tyControls.ListView, tyControls.MRUComboBox, tyControls.MaskEdit, tyControls.Memo,
   tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.Terminal,
   tyControls.Menu, tyControls.Meter, tyControls.NativeStyler, tyControls.Notification,
@@ -483,6 +483,7 @@ initialization
     TTyCheckBox, TTyRadioButton, TTyToggleSwitch, TTyRadioGroup, TTyCheckGroup, TTySegmented,
     TTyComboBox, TTyMRUComboBox, TTyComboBoxEx, TTyOfficeComboBox]);
   Reg([
+    TTyControlList, TTyControlListButton,
     TTyAdvancedComboBox, TTyCheckComboBox, TTyListBox, TTyCheckListBox, TTyOfficeListBox,
     TTyAdvancedListBox, TTyValueListEditor, TTyPropertyGrid, TTyTransfer, TTyTreeSelect, TTyCascader,
     TTyColorBox, TTyColorComboBox, TTyColorListBox, TTyColorGrid, TTyColorPalette, TTyLColorPicker,
