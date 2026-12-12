@@ -195,7 +195,7 @@ Image1.OnAnimationEnd := @AnimationDone;
 
 ### 主题来源
 
-走 `TyImage` 选择器（默认取值与 [panel.md](panel.md) 相同，但名字独立）。默认 `Transparent = True` 时背景完全不绘制，图像浮在下层内容之上；仅当 `Transparent = False` 时才画出 `TyImage` 的填充 + 圆角边框作为图像衬底。无论透明与否，`:disabled` 的 `opacity` 都会作用到最终像素上（图像随之变淡）——**但内置主题并未声明这条状态规则**，要让禁用的图片真的变淡，需要主题自己写：
+走 `TyImage` 选择器（默认取值与 [panel.md](panel.md) 相同，但名字独立）。设为 `Transparent = True` 时背景完全不绘制，图像浮在下层内容之上；仅当 `Transparent = False` 时才画出 `TyImage` 的填充 + 圆角边框作为图像衬底。无论透明与否，`:disabled` 的 `opacity` 都会作用到最终像素上（图像随之变淡）——**但内置主题并未声明这条状态规则**，要让禁用的图片真的变淡，需要主题自己写：
 
 ```css
 /* 盒子样式（内置主题中与 TyPanel 同值同块），仅在 Transparent=False 时可见 */

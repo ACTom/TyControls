@@ -4,6 +4,8 @@
 
 TyControls 的属性名和语义尽量与 LCL 一致，从 Lazarus 移植的代码大多不用改。下面这些地方是**故意**不同的，移植时请留意。
 
+从 Delphi 移植时，参见[迁移 VCL 窗体](vcl-migration.md)，其中有用文档页签替换 MDI 的完整示例。
+
 ## 默认值
 
 | 属性 | TyControls | LCL | 说明 |

@@ -140,7 +140,9 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 | Light | Dark |
 |---|---|
-| ![containers](gallery/containers/main-light.png) | ![containers](gallery/containers/main-dark.png) |
+| containers<br>![containers containers](gallery/containers/01-containers-light.png) | containers<br>![containers containers](gallery/containers/01-containers-dark.png) |
+| layout<br>![containers layout](gallery/containers/02-layout-light.png) | layout<br>![containers layout](gallery/containers/02-layout-dark.png) |
+| navigation<br>![containers navigation](gallery/containers/03-navigation-light.png) | navigation<br>![containers navigation](gallery/containers/03-navigation-dark.png) |
 
 ### datetimepicker
 
@@ -152,7 +154,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 | Light | Dark |
 |---|---|
-| ![dbcontrols](gallery/dbcontrols/main-light.png) | ![dbcontrols](gallery/dbcontrols/main-dark.png) |
+| fields<br>![dbcontrols fields](gallery/dbcontrols/01-fields-light.png) | fields<br>![dbcontrols fields](gallery/dbcontrols/01-fields-dark.png) |
+| contact cards<br>![dbcontrols contact cards](gallery/dbcontrols/02-contact-cards-light.png) | contact cards<br>![dbcontrols contact cards](gallery/dbcontrols/02-contact-cards-dark.png) |
 
 ### dbgrid
 
@@ -183,7 +186,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 | Light | Dark |
 |---|---|
-| ![filedialog](gallery/filedialog/main-light.png) | ![filedialog](gallery/filedialog/main-dark.png) |
+| browse files<br>![filedialog browse files](gallery/filedialog/01-browse-files-light.png) | browse files<br>![filedialog browse files](gallery/filedialog/01-browse-files-dark.png) |
+| text encoding<br>![filedialog text encoding](gallery/filedialog/02-text-encoding-light.png) | text encoding<br>![filedialog text encoding](gallery/filedialog/02-text-encoding-dark.png) |
 
 ### gauge
 
@@ -267,7 +271,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 | Light | Dark |
 |---|---|
-| ![listview](gallery/listview/main-light.png) | ![listview](gallery/listview/main-dark.png) |
+| list view<br>![listview list view](gallery/listview/01-list-view-light.png) | list view<br>![listview list view](gallery/listview/01-list-view-dark.png) |
+| template list<br>![listview template list](gallery/listview/02-template-list-light.png) | template list<br>![listview template list](gallery/listview/02-template-list-dark.png) |
 
 ### memo
 
@@ -286,6 +291,12 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | Light | Dark |
 |---|---|
 | ![panel](gallery/panel/main-light.png) | ![panel](gallery/panel/main-dark.png) |
+
+### printdialogs
+
+| Light | Dark |
+|---|---|
+| ![printdialogs](gallery/printdialogs/main-light.png) | ![printdialogs](gallery/printdialogs/main-dark.png) |
 
 ### progressbar
 
@@ -342,7 +353,8 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 
 | Light | Dark |
 |---|---|
-| ![shell](gallery/shell/main-light.png) | ![shell](gallery/shell/main-dark.png) |
+| file browser<br>![shell file browser](gallery/shell/01-file-browser-light.png) | file browser<br>![shell file browser](gallery/shell/01-file-browser-dark.png) |
+| file watching<br>![shell file watching](gallery/shell/02-file-watching-light.png) | file watching<br>![shell file watching](gallery/shell/02-file-watching-dark.png) |
 
 ### spinedit
 

@@ -4,6 +4,8 @@
 
 TyControls keeps LCL's property names and meanings wherever it can, so most code ported from Lazarus works unchanged. The points below differ **on purpose**; watch for them when porting.
 
+See [Porting Delphi VCL forms](vcl-migration.en.md) for a document-tab alternative to MDI and guidance on porting existing forms.
+
 ## Defaults
 
 | Property | TyControls | LCL | Notes |

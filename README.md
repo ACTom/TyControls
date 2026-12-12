@@ -444,7 +444,7 @@ CharImage1.GlyphName := 'house';
 
 ## 示例
 
-61 个示例,每个都可独立构建:`lazbuild examples/<分组>/<名称>/<工程>.lpi`。`examples/classic/` 下是 52 个经典示例,`examples/modern/` 下是 9 个用 Modern 密度(`tdModern`)做的桌面应用。界面跟随系统语言显示中文或英文;经典示例的标题栏上都能换主题、切亮暗,Modern 示例各带一份自己的样式表,也能切亮暗。
+62 个示例均可用 `lazbuild examples/<分组>/<名称>/<工程>.lpi` 独立构建。`examples/classic/` 下有 53 个经典示例，`examples/modern/` 下有 9 个使用 Modern 密度（`tdModern`）的桌面应用。界面跟随系统语言显示中文或英文。经典示例可以在标题栏切换主题和亮暗模式，Modern 示例各有自己的样式表，也能切换亮暗模式。
 
 **Modern 桌面应用**(`examples/modern/`)
 
@@ -464,12 +464,12 @@ CharImage1.GlyphName := 'house';
 
 | 示例 | 内容 |
 |---|---|
-| [dbcontrols](examples/classic/dbcontrols/) | 数据感知控件:222 个控件绑一张内存表,导航、编辑、空值、查找、照片 |
+| [dbcontrols](examples/classic/dbcontrols/) | 在同一张内存表上浏览和编辑字段、查找、照片、重复记录卡片（`TTyDBCtrlGrid`）和富文本（`TTyDBRichEdit`） |
 | [dbgrid](examples/classic/dbgrid/) | 数据表格:一千条订单,设计期列(勾选、查找、备注、金额格式),标题点击排序,多选删除,只读开关 |
 | [demo](examples/classic/demo/) | 综合演示:五十多种常用控件放在一个窗口里,工具栏切主题、亮暗、强调色、密度,可监视主题文件改动 |
-| [dialogs](examples/classic/dialogs/) | 全部自绘对话框:消息、输入、取色、字体、查找替换、进度、关于、图标浏览器等 |
+| [dialogs](examples/classic/dialogs/) | 消息、输入、取色、字体、查找替换、进度、关于、图标浏览器，以及带命令链接和详情的任务对话框 |
 | [grid](examples/classic/grid/) | 数据网格:冻结 / 百万行 / 排序筛选分组 / 15 种编辑器 / 撤销重做 |
-| [listview](examples/classic/listview/) | 列表视图:五种视图 / 分组 / 10 万行虚拟模式 |
+| [listview](examples/classic/listview/) | 五种视图、分组、十万行虚拟模式，以及用 `TTyControlList` 的单个行模板显示可交互的列表 |
 | [propertygrid](examples/classic/propertygrid/) | 属性表格:点哪个控件就检查哪个,Ctrl+点击多选,改了直接写回;按名字过滤、分类、只看可写的、显示事件,给字符串表格增删列 |
 | [ribbon](examples/classic/ribbon/) | 用 Ribbon 搭的文本编辑器:功能区、应用菜单、快速访问栏、上下文页、Alt 键提示 |
 | [rtl](examples/classic/rtl/) | 从右往左镜像与双向文本 |
@@ -479,7 +479,7 @@ CharImage1.GlyphName := 'house';
 | [transitions](examples/classic/transitions/) | 滑入 / 淡入过渡 |
 | [treeview](examples/classic/treeview/) | 虚拟树:百万节点 / 多列 / 复选 / 内联编辑 / 拖放 |
 
-**单控件示例**
+**按控件和用途分类的示例**
 
 | 示例 | 内容 |
 |---|---|
@@ -490,10 +490,10 @@ CharImage1.GlyphName := 'house';
 | [checkbox](examples/classic/checkbox/) | `TTyCheckBox`:三态、禁用、`OnClick` 与 `OnChange` 的区别、助记符 |
 | [chromeoverlay](examples/classic/chromeoverlay/) | 容器外框保持在子控件上面:卡片、面板、分组框、滚动框、可折叠面板、分页控件;开关前后对比,测重画耗时 |
 | [combobox](examples/classic/combobox/) | `TTyComboBox`:只读下拉、可编辑前缀补全、程序控制展开收起 |
-| [containers](examples/classic/containers/) | 布局容器:分隔线、凹凸线、自绘面板、分组容器、滚动与折叠面板、网格面板、相对布局、CoolBar 等 |
-| [datetimepicker](examples/classic/datetimepicker/) | `TTyDateTimePicker`:日期、时间、可空、只读、限定范围、12 小时制、跟随系统格式 |
-| [edit](examples/classic/edit/) | `TTyLabeledEdit` 和 `TTyEdit` 的标签、提示文字、密码、大小写、长度和字符限制、对齐、撤销重做、剪贴板和选区 API |
-| [filedialog](examples/classic/filedialog/) | 六个文件对话框:普通、带图片预览、自定义预览 |
+| [containers](examples/classic/containers/) | 布局与导航，包括流式和堆叠布局、网格跨行列、相对布局、可收起侧栏和导航视图，以及分隔线、分组面板和 CoolBar |
+| [datetimepicker](examples/classic/datetimepicker/) | 日期、时间、可空、只读、范围、系统格式和按 15 分钟步进的 12 小时时间滚轮 |
+| [edit](examples/classic/edit/) | 带标签的输入框、密码、选区与撤销、搜索筛选、快捷键录入、双按钮输入框和数值表达式 |
+| [filedialog](examples/classic/filedialog/) | 文件和图片对话框、自定义预览、自动刷新，以及按选定编码打开和保存文本 |
 | [gauge](examples/classic/gauge/) | 仪表一族:弧形 / 环形 / 线性仪表、指针表、电平表、旋钮、时钟、迷你趋势图、星级、忙碌指示 |
 | [groupbox](examples/classic/groupbox/) | `TTyGroupBox`:标题对齐、无标题样式、助记符 |
 | [hint](examples/classic/hint/) | 主题化提示与气球提示:四种图标、自动消失、常驻、贴屏幕边缘时翻转 |
@@ -508,18 +508,19 @@ CharImage1.GlyphName := 'house';
 | [richedit](examples/classic/richedit/) | `TTyRichEdit`:一个小写字板——动作做的菜单和工具栏、标尺、状态栏、打开保存 RTF 和纯文本、链接和书签、表格工具("表格"菜单、工具栏上的边框和底色、"表格属性"窗体)、示例文档，还有一个用代码搭的页面，分别当帮助页和首页显示 |
 | [menu](examples/classic/menu/) | 菜单栏、增强右键菜单、普通主题菜单,以及双击标题栏卷起窗口 |
 | [panel](examples/classic/panel/) | `TTyPanel`:嵌套、标题对齐、`StyleOverride`、提示与点击 |
+| [printdialogs](examples/classic/printdialogs/) | 打印、打印机设置和页面设置对话框。依赖可选的 `tycontrols_print` 包，示例不会发送打印任务 |
 | [progressbar](examples/classic/progressbar/) | `TTyProgressBar`:动画、竖向、任意范围、点击定位、禁用 |
 | [radiobutton](examples/classic/radiobutton/) | `TTyRadioButton`:分组、`GroupIndex`、助记符、`StyleOverride` |
 | [scrollbar](examples/classic/scrollbar/) | `TTyScrollBar`:各种滚动手势、`OnScroll` 改写目标值、滑块动画、闲置自动隐藏 |
 | [shapes](examples/classic/shapes/) | 形状控件 + `StyleOverride` |
-| [shell](examples/classic/shell/) | 文件浏览器:目录树、文件列表、位置下拉、类型过滤 |
+| [shell](examples/classic/shell/) | 目录树、文件列表、位置栏、类型过滤、自动刷新，以及在独立的临时目录试用 `TTyShellChangeNotifier` |
 | [spinedit](examples/classic/spinedit/) | 整数与小数微调框:范围、步长、对齐、只读、超范围时的处理 |
 | [splitter](examples/classic/splitter/) | `TTySplitter`:左右上下分隔、限制窗格尺寸、松开鼠标才落位 |
 | [statusbar](examples/classic/statusbar/) | `TTyStatusBar`:多面板、尺寸手柄、简单模式、运行时增删面板 |
 | [tabcontrol](examples/classic/tabcontrol/) | `TTyPageControl`:增删页、关闭按钮、隐藏页签条 |
 | [tabset](examples/classic/tabset/) | `TTyTabSet`:拖动排序、关闭、禁选某页、溢出滚动、助记符 |
 | [toggleswitch](examples/classic/toggleswitch/) | `TTyToggleSwitch`:禁用、`OnChange` 与 `OnClick`、关闭动画、键盘操作 |
-| [toolbar](examples/classic/toolbar/) | `TTyToolBar`:自动折行、扁平与立体、六种工具按钮样式、下拉菜单、自绘按钮 |
+| [toolbar](examples/classic/toolbar/) | 自动折行、扁平与立体、六种工具按钮、下拉菜单、自绘按钮，以及用 `TTyPageScroller` 滚动较宽的工具条 |
 | [trackbar](examples/classic/trackbar/) | 滑块:单滑块的刻度、数值和键盘操作,以及区间滑块、多值滑块、渐变色标编辑器 |
 
 ---
@@ -536,6 +537,7 @@ CharImage1.GlyphName := 'house';
 | [events.md](docs/events.md) | 通用事件约定 |
 | [subclassing.md](docs/subclassing.md) | 从 `TTyCustomXxx` 派生自己的控件；从 3.0 升级 |
 | [rtl.md](docs/rtl.md) | 双向文本与右到左布局 |
+| [vcl-migration.md](docs/vcl-migration.md) | 从 Delphi VCL 迁移窗体，用文档页签替换 MDI 子窗口 |
 | [lcl-differences.md](docs/lcl-differences.md) | 与 LCL 的有意差异(移植时留意) |
 | [known-issues.md](docs/known-issues.md) | 已知问题 |
 | [CHANGELOG.md](CHANGELOG.md) | 更新日志 |

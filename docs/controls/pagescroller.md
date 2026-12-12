@@ -43,7 +43,7 @@
 ## 用法
 
 ```pascal
-uses tyControls.PageScroller, tyControls.ToolBar;
+uses Controls, tyControls.PageScroller, tyControls.ToolBar;
 
 var
   Pager: TTyPageScroller;
@@ -54,11 +54,17 @@ begin
   Pager.Align := alTop;
   Pager.Height := 32;
   Bar := TTyToolBar.Create(Self);
+  Bar.Align := alNone;         // 滚动器负责定位和设置高度
+  Bar.Wrapable := False;       // 单行横向滚动
   Bar.Width := 900;             // 工具条自己的长度
   Pager.Control := Bar;         // 成为滚动器的子控件
   Pager.AutoScroll := True;     // 鼠标停在箭头上就滚
 end;
 ```
+
+工具条默认用 `alTop`，会根据按钮调整自身高度。直接交给横向滚动器时，把工具条设为 `alNone`，以免它和滚动器反复修改高度。
+
+如果想让工具条高度随主题变化，可以像[工具栏示例](../../examples/classic/toolbar/)的第二排那样，把一个 `Align = alNone` 的 `TTyPanel` 交给滚动器，在面板里放 `alTop` 的工具条。工具条的 `OnResize` 把新高度同步给滚动器。
 
 ## 从 VCL 迁移
 
