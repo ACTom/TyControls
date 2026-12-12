@@ -330,9 +330,11 @@ type
       shows. }
     FRows: TStringList;
     FDropDownAlign: TTyDropDownAlign;
+    FShowColumnHeaders: Boolean;
     function GetListColumnCount: Integer;
     function GetListColumn(AColumn: Integer): TTyLookupColumn;
     function GetListColumnText(AIndex, AColumn: Integer): string;
+    procedure SetShowColumnHeaders(AValue: Boolean);
     procedure RowsChanged(Sender: TObject);
     procedure RowsResolve(AFields: TList);
     procedure AlignDropDown;
@@ -371,6 +373,7 @@ type
     procedure Loaded; override;
     { #465: the drop-down's rows draw the columns. }
     function CreatePopupList: TTyCustomListBox; override;
+    function PopupHeightFor(ACount, APPI: Integer): Integer; override;
     { #465: the drop-down, once open, lines up as DropDownAlign says. }
     procedure DoDropDown; override;
   public
@@ -395,6 +398,8 @@ type
     property ListColumnText[AIndex, AColumn: Integer]: string read GetListColumnText;
     property DropDownAlign: TTyDropDownAlign read FDropDownAlign write FDropDownAlign
       default daLeft;
+    property ShowColumnHeaders: Boolean read FShowColumnHeaders write SetShowColumnHeaders
+      default False;
   end;
 
   { TTyDBLookupComboBox publishes TTyCustomDBLookupComboBox's properties; everything lives in TTyCustomDBLookupComboBox. }
@@ -483,6 +488,7 @@ type
     property DisplayEmpty;
     property ScrollListDataset;
     property DropDownAlign;
+    property ShowColumnHeaders;
   end;
 
   { A list box that picks a row of ListSource: TTyDBLookupComboBox's mapping as a list. }
@@ -492,9 +498,11 @@ type
     FLookupField: TField;
     { #465: see TTyCustomDBLookupComboBox.FRows. }
     FRows: TStringList;
+    FShowColumnHeaders: Boolean;
     function GetListColumnCount: Integer;
     function GetListColumn(AColumn: Integer): TTyLookupColumn;
     function GetListColumnText(AIndex, AColumn: Integer): string;
+    procedure SetShowColumnHeaders(AValue: Boolean);
     procedure RowsChanged(Sender: TObject);
     procedure RowsResolve(AFields: TList);
     function GetKeyField: string;
@@ -532,6 +540,8 @@ type
     { #465: a row of several list fields is drawn as columns. }
     procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
       const AStyle: TTyStyleSet); override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -550,6 +560,8 @@ type
     property ListColumnCount: Integer read GetListColumnCount;
     property ListColumns[AColumn: Integer]: TTyLookupColumn read GetListColumn;
     property ListColumnText[AIndex, AColumn: Integer]: string read GetListColumnText;
+    property ShowColumnHeaders: Boolean read FShowColumnHeaders write SetShowColumnHeaders
+      default False;
   end;
 
   { TTyDBLookupListBox publishes TTyCustomDBLookupListBox's properties; everything lives in TTyCustomDBLookupListBox. }
@@ -628,6 +640,7 @@ type
     property DisplayEmpty;
     property ReadOnly;
     property ScrollListDataset;
+    property ShowColumnHeaders;
   end;
 
 { #465: where a drop-down APopupWidth wide goes, left edge in screen px, below a field AAnchor
@@ -818,6 +831,7 @@ var
   n, j, charW, gap, x, w, lead, trail, rowEnd: Integer;
   colR, textR: TRect;
   al: TAlignment;
+  CellText: string;
 begin
   n := ARows.ColumnCount;
   if n = 0 then Exit;
@@ -853,8 +867,10 @@ begin
         taLeftJustify: al := taRightJustify;
         taRightJustify: al := taLeftJustify;
       end;
+    if ARow < 0 then CellText := ARows.FCols[j].Title
+    else CellText := ARows.Text(ARow, j);
     if textR.Right > textR.Left then
-      P.DrawText(textR, ARows.Text(ARow, j), AStyle.FontName, AFontPx, AStyle.FontWeight,
+      P.DrawText(textR, CellText, AStyle.FontName, AFontPx, AStyle.FontWeight,
         AStyle.TextColor, al, tlCenter, True);
     x := x + w;
     if j < n - 1 then
@@ -867,6 +883,18 @@ begin
       Inc(x);   // the line's own pixel
     end;
   end;
+end;
+
+procedure PaintLookupHeader(P: TTyPainter; const ARect: TRect; ARows: TLookupRows;
+  const AHeader, ARow: TTyStyleSet; AFontPx: Integer; ARtl: Boolean; ALine: TTyColor);
+var
+  TextStyle: TTyStyleSet;
+begin
+  P.FillBackground(ARect, AHeader.Background, TyCorners(0, 0, 0, 0));
+  TextStyle := ARow;
+  TextStyle.TextColor := AHeader.TextColor;
+  PaintLookupColumns(P, ARect, ARows, -1, TextStyle, AFontPx, ARtl, ALine);
+  P.DrawRule(ARect.Left, ARect.Bottom - 1, ARect.Right, ARect.Bottom - 1, TyColorToBGRA(ALine));
 end;
 
 function TyLookupDropDownLeft(const AAnchor: TRect; APopupWidth: Integer;
@@ -894,7 +922,30 @@ type
   protected
     procedure PaintItemDefault(P: TTyPainter; const ARect: TRect; AIndex: Integer;
       const AStyle: TTyStyleSet); override;
+    function HeaderHeightAt(APPI: Integer): Integer; override;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); override;
   end;
+
+function TTyDBLookupPopupList.HeaderHeightAt(APPI: Integer): Integer;
+var
+  Combo: TTyCustomDBLookupComboBox;
+begin
+  Combo := Owner as TTyCustomDBLookupComboBox;
+  Result := 0;
+  if Combo.ShowColumnHeaders and (Combo.ListColumnCount > 0) then
+    Result := MulDiv(ItemHeight, APPI, TyDesignPPI);
+end;
+
+procedure TTyDBLookupPopupList.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  RowStyle, HeaderStyle: TTyStyleSet;
+begin
+  RowStyle := PartStyle(GetItemStyleTypeKey, '', []);
+  HeaderStyle := PartStyle('TyGridHeader', StyleClass, []);
+  PaintLookupHeader(P, ARect, TLookupRows(TTyCustomDBLookupComboBox(Owner).FRows),
+    HeaderStyle, RowStyle, ResolveFontSize(RowStyle), RtlRowLayout,
+    StyleColor('--grid-line-color', HeaderStyle.BorderColor));
+end;
 
 procedure TTyDBLookupPopupList.PaintItemDefault(P: TTyPainter; const ARect: TRect;
   AIndex: Integer; const AStyle: TTyStyleSet);
@@ -1360,6 +1411,28 @@ begin
   Result := TTyDBLookupPopupList.Create(Self);
 end;
 
+procedure TTyCustomDBLookupComboBox.SetShowColumnHeaders(AValue: Boolean);
+begin
+  if FShowColumnHeaders = AValue then Exit;
+  FShowColumnHeaders := AValue;
+  if PopupList <> nil then PopupList.Invalidate;
+end;
+
+function TTyCustomDBLookupComboBox.PopupHeightFor(ACount, APPI: Integer): Integer;
+var
+  HeaderHeight: Integer;
+begin
+  Result := inherited PopupHeightFor(ACount, APPI);
+  if not FShowColumnHeaders or (ListColumnCount = 0) then Exit;
+  if PopupList <> nil then
+    HeaderHeight := PopupList.ItemHeight
+  else if ItemHeight > 0 then
+    HeaderHeight := ItemHeight
+  else
+    HeaderHeight := ActiveController.Metric('--item-height', 24);
+  Inc(Result, MulDiv(HeaderHeight, APPI, TyDesignPPI));
+end;
+
 procedure TTyCustomDBLookupComboBox.AlignDropDown;
 var
   f: TCustomForm;
@@ -1663,6 +1736,32 @@ end;
 function TTyCustomDBLookupListBox.GetListColumnText(AIndex, AColumn: Integer): string;
 begin
   Result := TLookupRows(FRows).Text(AIndex, AColumn);
+end;
+
+procedure TTyCustomDBLookupListBox.SetShowColumnHeaders(AValue: Boolean);
+begin
+  if FShowColumnHeaders = AValue then Exit;
+  FShowColumnHeaders := AValue;
+  AdjustSize;
+  UpdateScrollBar;
+  Invalidate;
+end;
+
+function TTyCustomDBLookupListBox.HeaderHeightAt(APPI: Integer): Integer;
+begin
+  Result := 0;
+  if FShowColumnHeaders and (ListColumnCount > 0) then
+    Result := MulDiv(ItemHeight, APPI, TyDesignPPI);
+end;
+
+procedure TTyCustomDBLookupListBox.PaintHeader(P: TTyPainter; const ARect: TRect);
+var
+  RowStyle, HeaderStyle: TTyStyleSet;
+begin
+  RowStyle := PartStyle(GetItemStyleTypeKey, '', []);
+  HeaderStyle := PartStyle('TyGridHeader', StyleClass, []);
+  PaintLookupHeader(P, ARect, TLookupRows(FRows), HeaderStyle, RowStyle,
+    ResolveFontSize(RowStyle), RtlRowLayout, StyleColor('--grid-line-color', HeaderStyle.BorderColor));
 end;
 
 procedure TTyCustomDBLookupListBox.PaintItemDefault(P: TTyPainter; const ARect: TRect;

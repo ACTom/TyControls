@@ -17,7 +17,7 @@ unit test.db.lookupcols;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, DB, BufDataset, Variants,
+  Classes, SysUtils, Types, TypInfo, Controls, Forms, Graphics, DB, BufDataset, Variants,
   fpcunit, testregistry, BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Popup, tyControls.ListBox,
   tyControls.ComboBox,
@@ -32,6 +32,7 @@ type
   TProbeLookupCombo = class(TTyDBLookupComboBox)
   public
     function NewPopupList: TTyCustomListBox;
+    function PopupHeight: Integer;
   end;
 
   TDBLookupColumnsTest = class(TTestCase)
@@ -74,6 +75,9 @@ type
     procedure TestDropDownLeftStaysOnTheWorkArea;
     procedure TestDropDownAlignDefaultsAndStreams;
     procedure TestTheDropDownOpensWhereItSays;
+    procedure TestColumnHeadersDoNotBecomeListItems;
+    procedure TestPopupHeightIncludesColumnHeaders;
+    procedure TestPopupHeaderDoesNotSelectARow;
   end;
 
 implementation
@@ -109,6 +113,11 @@ end;
 function TProbeLookupCombo.NewPopupList: TTyCustomListBox;
 begin
   Result := CreatePopupList;
+end;
+
+function TProbeLookupCombo.PopupHeight: Integer;
+begin
+  Result := ComputePopupHeight(96);
 end;
 
 { ============================================================ TDBLookupColumnsTest ===== }
@@ -675,6 +684,88 @@ begin
     AssertEquals('daLeft: the left edges together', tl.X, f.Left);
   finally
     c.CloseUp;
+  end;
+end;
+
+procedure TDBLookupColumnsTest.TestColumnHeadersDoNotBecomeListItems;
+var
+  List: TProbeLookupList;
+  Bmp: TBGRABitmap;
+  Before, Divider: Integer;
+begin
+  FCities.FieldByName('Name').DisplayLabel := 'City';
+  FCities.FieldByName('Name').DisplayWidth := 10;
+  List := NewList('Name;Country');
+  UseTheme(List);
+  List.ItemHeight := 20;
+  Before := List.ItemRect(0).Top;
+  AssertTrue('Object Inspector can enable headers', IsPublishedProp(List, 'ShowColumnHeaders'));
+  AssertEquals('old forms leave column headers off', 0, GetOrdProp(List, 'ShowColumnHeaders'));
+  SetOrdProp(List, 'ShowColumnHeaders', 1);
+  AssertEquals('first item is still a data row', 'Paris', List.Items[0]);
+  AssertEquals(3, List.Items.Count);
+  AssertEquals(Before + List.ItemHeight, List.ItemRect(0).Top);
+  AssertEquals(-1, List.GetIndexAtXY(8, Before + 2));
+  AssertEquals(0, List.GetIndexAtXY(8, Before + List.ItemHeight + 2));
+  AssertEquals('City', List.ListColumns[0].Title);
+  Bmp := RenderList(List, List.Width, List.Height);
+  try
+    Divider := LineX(Bmp, Before + List.ItemHeight + 3, Before + List.ItemHeight + 8);
+    AssertTrue('the data columns are divided', Divider > 0);
+    AssertEquals('header divider aligns with the data rows', Divider,
+      LineX(Bmp, Before + 3, Before + 8));
+    AssertTrue('both drawn column titles have ink',
+      (InkIn(Bmp, 0, Divider - 1, Before + 4, Before + List.ItemHeight - 2) > 0) and
+      (InkIn(Bmp, Divider + 1, 299, Before + 4, Before + List.ItemHeight - 2) > 0));
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TDBLookupColumnsTest.TestPopupHeightIncludesColumnHeaders;
+var
+  Combo: TProbeLookupCombo;
+  Before, Height: Integer;
+  List: TTyCustomListBox;
+begin
+  Combo := NewCombo('Name;Country');
+  UseTheme(Combo);
+  Before := Combo.PopupHeight;
+  List := Combo.NewPopupList;
+  try
+    Height := List.ItemHeight;
+  finally
+    List.Free;
+  end;
+  AssertTrue('Object Inspector can enable popup headers',
+    IsPublishedProp(Combo, 'ShowColumnHeaders'));
+  SetOrdProp(Combo, 'ShowColumnHeaders', 1);
+  AssertEquals('the popup remains tall enough for the same three data rows',
+    Before + Height, Combo.PopupHeight);
+  AssertEquals(3, Combo.Items.Count);
+end;
+
+procedure TDBLookupColumnsTest.TestPopupHeaderDoesNotSelectARow;
+var
+  Combo: TProbeLookupCombo;
+  List: TTyCustomListBox;
+begin
+  Combo := NewCombo('Name;Country');
+  UseTheme(Combo);
+  Combo.ShowColumnHeaders := True;
+  FForm.Show;
+  Application.ProcessMessages;
+  Combo.DropDown;
+  try
+    List := Combo.PopupList;
+    AssertTrue('the real popup opened', Combo.DroppedDown);
+    AssertNotNull(List);
+    AssertTrue('the header reserves space', List.ItemRect(0).Top >= List.ItemHeight);
+    AssertEquals(-1, List.GetIndexAtXY(12, List.ItemRect(0).Top - 3));
+    AssertEquals(0, List.GetIndexAtXY(12, List.ItemRect(0).Top + 3));
+    AssertEquals('Tokyo', List.Items[1]);
+  finally
+    Combo.CloseUp;
   end;
 end;
 

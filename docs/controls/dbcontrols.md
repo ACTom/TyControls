@@ -108,6 +108,8 @@ TranslateUnitResourceStringsEx('', LangDir, 'tycontrols_db', 'tyControls.DB.StrC
 - **`TTyDBListBox`**：选中 `Items.IndexOf(Field.Text)` 那一项，写回选中项的文字。程序设 `ItemIndex` 不算编辑。
 - **`TTyDBLookupComboBox`、`TTyDBLookupListBox`**：显示 `ListSource` 各行的 `ListField`，把选中行的 `KeyField` 写进 `DataField`；`DataField` 本身是查找字段（`fkLookup`）时用字段自己的定义。选中就写进记录。其他照 LCL：`ListFieldIndex`、`LookupCache`、`ScrollListDataset`（不绑 `DataSource` 时也有效：用户选哪一行，`ListSource` 的数据集就移到哪一行，可以拿来做主从表）、`KeyValue`（public，选中行的键；设它只选中行、不改字段，用于不绑 `DataSource` 当普通列表用的场合）、`EmptyValue` / `DisplayEmpty`（列表第一行放一个代表 `EmptyValue` 的空项）、`NullValueKey`（一个快捷键，按下就把字段清成 NULL，0 表示不用）。查找表增删行，列表跟着变。
 
+  `ListField = 'Name;City'` 会并排显示姓名和城市，每个字段的 `DisplayWidth` 参与列宽计算。启用 `ShowColumnHeaders` 后，列表顶部固定显示各字段的 `DisplayLabel`，点击表头保持当前选中项。列标题使用 `TyGridHeader` 样式。对查找下拉框，当 `ItemWidth` 宽于输入框时，`DropDownAlign` 可指定左对齐、右对齐或居中。
+
 ### 其他
 
 - **`TTyDBImage`**：blob 字段里存图片文件本身的格式（PNG、BMP、JPEG……）。默认在前面加一个扩展名头，格式和 LCL 的 `TDBImage` 一样，两边写的数据可以互相读；`WriteHeader` 为 False 时不加。读的时候有头用头，没有就按内容识别；`OnDBImageRead` / `OnDBImageWrite` 让程序读写自己的头。程序给 `Picture` 赋值、`LoadFromFile`、`Clear` 都算用户的改动，马上写进记录，清空的图写成 NULL。`AutoDisplay`、`QuickDraw`（和 LCL 一样不起作用）、`PictureLoaded`、`LoadPicture` 照 LCL。默认可通过 Tab 取得焦点，Ctrl+C、Ctrl+X、Ctrl+V 分别复制、剪切和粘贴，Delete 清空字段，Enter 装载延迟显示的图片。

@@ -3478,6 +3478,7 @@ type
     property DisplayEmpty;
     property ScrollListDataset;
     property DropDownAlign;
+    property ShowColumnHeaders;
   end;
 
   TGenDBLookupListBox = class(TTyCustomDBLookupListBox)
@@ -3555,6 +3556,7 @@ type
     property DisplayEmpty;
     property ReadOnly;
     property ScrollListDataset;
+    property ShowColumnHeaders;
   end;
 
   TGenDBMaskEdit = class(TTyCustomDBMaskEdit)
