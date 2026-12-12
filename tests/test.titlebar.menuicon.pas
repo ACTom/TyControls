@@ -9,11 +9,11 @@ unit test.titlebar.menuicon;
 interface
 
 uses
-  Classes, SysUtils, Types, TypInfo, Controls, Graphics, Forms, Menus, LCLType, LMessages,
+  Classes, SysUtils, Types, TypInfo, Controls, Graphics, Forms, Menus, LCLType, LMessages, LCLIntf,
   BGRABitmap, BGRABitmapTypes,
   fpcunit, testregistry,
   tyControls.Types, tyControls.Controller, tyControls.StyleModel, tyControls.Form,
-  tyControls.Menu, tyControls.Button, tyControls.Painter;
+  tyControls.Menu, tyControls.Button, tyControls.Panel, tyControls.Painter, tyControls.TabSet;
 
 type
   { Pure rules, and the menu as a title bar builds, refreshes, opens and runs it. }
@@ -37,6 +37,9 @@ type
     procedure TestItemsCarryTheCaptionButtonGlyphs;
     procedure TestMenuItemsClickTheCaptionButtons;
     procedure TestRightClickPopsTheDefaultMenu;
+    procedure TestRightClickOnEmptyTabSetForwardsTheContextMessage;
+    procedure TestRightClickOnNestedTabSetUsesTheWindowMenu;
+    procedure TestTabSetContextPopupHonorsItsOwnMenuAndTheTitleBarEvent;
     procedure TestUserPopupMenuWins;
     procedure TestRightClickOnAHostChildBubbles;
     procedure TestOnContextPopupHandledSuppresses;
@@ -571,6 +574,121 @@ begin
     AssertTrue('dropped from the bar (it mirrors with it)', b.Opened.PopupComponent = b);
   finally
     b.Free;
+  end;
+end;
+
+function AddTabStrip(AParent: TWinControl): TTyTabSet;
+begin
+  Result := TTyTabSet.Create(AParent);
+  Result.Parent := AParent;
+  Result.SetBounds(30, 3, 250, 26);
+  Result.Font.PixelsPerInch := 96;
+  Result.TabHeight := 26;
+  Result.Tabs.Add('First');
+  {$IFDEF LCLGTK3}
+  { GTK3 needs a mapped window to supply native screen coordinates. }
+  GetParentForm(Result).Show;
+  Application.ProcessMessages;
+  {$ENDIF}
+  Result.HandleNeeded;
+end;
+
+function ContextClick(AControl: TWinControl; const APt: TPoint): Boolean;
+var p: TPoint;
+begin
+  p := AControl.ClientToScreen(APt);
+  Result := AControl.Perform(LM_CONTEXTMENU, AControl.Handle,
+    LPARAM(MakeLong(Word(p.X), Word(p.Y)))) <> 0;
+end;
+
+procedure TTitleBarWindowMenuTest.TestRightClickOnEmptyTabSetForwardsTheContextMessage;
+var
+  form: TProbeForm;
+  bar: TMenuProbeBar;
+  tabs: TTyTabSet;
+  p: TPoint;
+  handled: Boolean;
+begin
+  form := NewProbeForm(bar);
+  try
+    tabs := AddTabStrip(bar);
+    p := Point(140, 14);
+    AssertEquals('the test point is blank', -1, tabs.IndexOfTabAt(p));
+    AssertTrue('an unclaimed strip message is forwarded', ContextClick(tabs, p));
+    AssertEquals('one menu', 1, bar.OpenCount);
+    AssertTrue('the default window menu', bar.Opened = bar.DefaultWindowMenu);
+    AssertTrue('at the original screen point', bar.OpenedAt = tabs.ClientToScreen(p));
+
+    tabs.ShowAddTabButton := True;
+    AssertFalse('a tab keeps its own context message',
+      ContextClick(tabs, Point(tabs.TabRect(0).Left + 4, 14)));
+    AssertFalse('the trailing add button keeps its own context message',
+      ContextClick(tabs, Point(tabs.ClientWidth - 5, 14)));
+    AssertFalse('the focused strip keeps keyboard menu requests',
+      tabs.Perform(LM_CONTEXTMENU, tabs.Handle, -1) <> 0);
+    AssertEquals('only the background opened the menu', 1, bar.OpenCount);
+
+    tabs.BackgroundHitTestTransparent := False;
+    AssertFalse('the opt-out applies to context messages', ContextClick(tabs, p));
+    bar.CallContextPopup(bar.ScreenToClient(tabs.ClientToScreen(p)), handled);
+    AssertFalse('the bar also refuses an opted-out tab strip', handled);
+    AssertEquals('the opt-out did not open another menu', 1, bar.OpenCount);
+  finally
+    form.Free;
+  end;
+end;
+
+procedure TTitleBarWindowMenuTest.TestRightClickOnNestedTabSetUsesTheWindowMenu;
+var
+  form: TProbeForm;
+  bar: TMenuProbeBar;
+  panel: TTyPanel;
+  tabs: TTyTabSet;
+  p: TPoint;
+  handled: Boolean;
+begin
+  form := NewProbeForm(bar);
+  try
+    panel := TTyPanel.Create(bar);
+    panel.Parent := bar;
+    panel.SetBounds(50, 0, 300, 32);
+    tabs := AddTabStrip(panel);
+    p := Point(144, 14);
+    AssertTrue('an intervening panel does not stop the forwarding', ContextClick(tabs, p));
+    AssertEquals('one menu', 1, bar.OpenCount);
+    p := bar.ScreenToClient(tabs.ClientToScreen(p));
+    bar.CallContextPopup(p, handled);
+    AssertTrue('a context request already at the bar recognizes the same blank point', handled);
+    bar.CallContextPopup(Point(panel.Left + 3, 14), handled);
+    AssertFalse('the empty panel is still an ordinary hosted child', handled);
+  finally
+    form.Free;
+  end;
+end;
+
+procedure TTitleBarWindowMenuTest.TestTabSetContextPopupHonorsItsOwnMenuAndTheTitleBarEvent;
+var
+  form: TProbeForm;
+  bar: TMenuProbeBar;
+  tabs: TTyTabSet;
+  ownMenu: TPopupMenu;
+  p: TPoint;
+begin
+  form := NewProbeForm(bar);
+  try
+    tabs := AddTabStrip(bar);
+    ownMenu := TPopupMenu.Create(form);
+    ownMenu.AutoPopup := False;  // keep the test headless
+    tabs.PopupMenu := ownMenu;
+    p := Point(142, 14);
+    AssertFalse('an explicit tab strip menu retains precedence', ContextClick(tabs, p));
+    AssertEquals('no default window menu yet', 0, bar.OpenCount);
+    tabs.PopupMenu := nil;
+    bar.OnContextPopup := @ClaimContext;
+    AssertTrue('the title bar can claim the forwarded request', ContextClick(tabs, p));
+    AssertEquals('the title bar event prevented the default menu', 0, bar.OpenCount);
+  finally
+    form.Free;
   end;
 end;
 

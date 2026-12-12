@@ -642,6 +642,9 @@ type
       thickness (wrapped captions, a side band): the pages are laid out again and an AutoSize
       strip fits it again. }
     procedure StyleLayoutChanged; override;
+    procedure DoContextPopup(MousePos: TPoint; var Handled: Boolean); override;
+    { Used by the title bar to distinguish a tab from the blank caption area. }
+    function TitleBarHandlesContextAt(AHost: TControl; const APt: TPoint): Boolean;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState;
                         X, Y: Integer); override;
     { Design-time tab clicks. A native page control's header takes clicks in the designer
@@ -1767,6 +1770,28 @@ begin
      (HitRect(FScrollLeftRect, X, Y) or HitRect(FScrollRightRect, X, Y)) then Exit(False);
   if TabButtonAt(X, Y) <> tbkNone then Exit(False);
   if IndexOfTabAt(X, Y) >= 0 then Exit(False);
+end;
+
+function TTyCustomTabStrip.TitleBarHandlesContextAt(AHost: TControl; const APt: TPoint): Boolean;
+begin
+  Result := (AHost <> nil) and (AHost = TitleBarHost) and IsEnabled
+    and (GetPopupMenu = nil) and IsBackgroundAt(APt.X, APt.Y);
+end;
+
+procedure TTyCustomTabStrip.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
+var
+  bar: TControl;
+  screenPoint: TPoint;
+begin
+  inherited DoContextPopup(MousePos, Handled);
+  if Handled or ((MousePos.X = -1) and (MousePos.Y = -1)) then Exit;
+  bar := TitleBarHost;
+  if not TitleBarHandlesContextAt(bar, MousePos) then Exit;
+  { Some widgetsets deliver this message only to the control under the pointer.
+    Route it through the title bar's LCL handler, including its custom popup menu. }
+  screenPoint := ClientToScreen(MousePos);
+  Handled := bar.Perform(LM_CONTEXTMENU, 0,
+    LPARAM(MakeLong(Word(screenPoint.X), Word(screenPoint.Y)))) <> 0;
 end;
 
 function TTyCustomTabStrip.PointIn(AAncestor: TControl; X, Y: Integer): TPoint;

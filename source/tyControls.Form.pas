@@ -220,8 +220,8 @@ type
     function CanMinimizeNow: Boolean;
     function CanMaximizeNow: Boolean;
     function CanCloseNow: Boolean;
-    { A windowed control the HOST placed on the bar (not one of the caption buttons) is under
-      APt: a context request from there bubbled up from it and is not the bar's. }
+    { A context request over an interactive windowed child belongs to that child.
+      Blank space forwarded by a hosted tab strip belongs to the title bar. }
     function HostChildAt(const APt: TPoint): Boolean;
   private
     { macOS: whether the window's own traffic lights stand in for the three buttons below. }
@@ -1305,10 +1305,14 @@ implementation
 uses
   tyControls.Transitions, // TyFormOpacitySetter: the fade keeps a TTyForm's colour key (#452)
   tyControls.ImageDraw,   // TyImageListWarningProc: a TTyForm's design-time message about Images
+  tyControls.TabStrip,   // the tab strip's context hit test
   tyControls.StyleModel   // ResolveOverride + TyMergeStyleSet: the ONE StyleOverride parse/merge
   {$IFDEF LCLCOCOA}, CocoaAll{$ENDIF}
   {$IFDEF WINDOWS}, strings{$ENDIF}   // StrComp(PAnsiChar) for the WM_SETTINGCHANGE area check
   ;
+
+type
+  TTyTabStripContextAccess = class(TTyCustomTabStrip);
 
 {$IFDEF WINDOWS}
 { ============================================================================
@@ -3104,17 +3108,18 @@ end;
 
 function TTyCustomTitleBar.HostChildAt(const APt: TPoint): Boolean;
 var
-  i: Integer;
   c: TControl;
+  childPoint: TPoint;
 begin
-  for i := 0 to ControlCount - 1 do
+  c := ControlAtPos(APt, [capfAllowWinControls, capfOnlyWinControls, capfAllowDisabled,
+    capfRecursive]);
+  if (c = nil) or (c = FMinButton) or (c = FMaxButton) or (c = FCloseButton) then Exit(False);
+  if c is TTyCustomTabStrip then
   begin
-    c := Controls[i];
-    if not (c is TWinControl) or not c.Visible then Continue;
-    if (c = FMinButton) or (c = FMaxButton) or (c = FCloseButton) then Continue;
-    if PtInRect(c.BoundsRect, APt) then Exit(True);
+    childPoint := c.ScreenToClient(ClientToScreen(APt));
+    if TTyTabStripContextAccess(c).TitleBarHandlesContextAt(Self, childPoint) then Exit(False);
   end;
-  Result := False;
+  Result := True;
 end;
 
 function TTyCustomTitleBar.HostChildHasFocus: Boolean;
