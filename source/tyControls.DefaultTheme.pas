@@ -126,7 +126,7 @@ begin
     '  --grid-selected-color:          var(--on-accent);' + LineEnding +
     '  --grid-selected-hover-bg:       var(--grid-selected-bg);' + LineEnding +
     '  --grid-selected-inactive-bg:    alpha(var(--accent), 0.35);' + LineEnding +
-    '  --dbctrlgrid-selected-bg:       alpha(var(--accent), 0.18);' + LineEnding +
+    '  --dbctrlgrid-selected-bg:       mix(var(--surface), var(--accent), 18%);' + LineEnding +
     '  --grid-selected-inactive-color: var(--on-surface);' + LineEnding +
     '  --grid-active-cell-bg:          var(--surface-active);' + LineEnding +
     '  --grid-active-cell-color:       var(--on-surface);' + LineEnding +

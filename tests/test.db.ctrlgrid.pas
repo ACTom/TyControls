@@ -6,7 +6,8 @@ interface
 uses
   Classes, SysUtils, Types, Controls, Graphics, Forms, LCLType, DB,
   fpcunit, testregistry, dbfixtures, tyControls.DB.CtrlGrid, tyControls.DB.Edits,
-  tyControls.ScrollBar;
+  tyControls.ScrollBar, tyControls.Controller, tyControls.BuiltinThemes,
+  tyControls.ColorMath, tyControls.Css.Values;
 
 type
   TDBCtrlGridTest = class(TTestCase)
@@ -31,6 +32,7 @@ type
     procedure TestDesignerProvidesTheTemplateWhenUnbound;
     procedure TestScrollBarTracksRecords;
     procedure TestSelectedColorPaintsTheLivePanel;
+    procedure TestDarkSelectionUsesDarkSurface;
   end;
 
 implementation
@@ -50,7 +52,7 @@ var
 
 procedure TRecordPaintProbe.Paint;
 begin
-  if PaintedText <> nil then PaintedText.Add(Text);
+  if PaintedText <> nil then PaintedText.Add(Text + '@' + IntToStr(Font.PixelsPerInch));
   inherited Paint;
 end;
 
@@ -91,13 +93,18 @@ end;
 
 procedure TDBCtrlGridTest.TestInactivePanelsReadTheirOwnRecords;
 var
-  Editor: TRecordPaintProbe;
+  Editor, Notes: TRecordPaintProbe;
   Bmp: TBitmap;
 begin
   Editor := TRecordPaintProbe.Create(FForm);
   Editor.Parent := FGrid.Panel;
   Editor.SetBounds(8, 8, 145, 32);
   Editor.DataField := 'Name';
+  Notes := TRecordPaintProbe.Create(FForm);
+  Notes.Parent := FGrid.Panel;
+  Notes.SetBounds(8, 42, 145, 28);
+  Notes.DataField := 'ID';
+  Notes.Font.PixelsPerInch := 144;
   AssertEquals('the live editor binds to the grid source', 'Row 01', Editor.Text);
   FGrid.OnPaintPanel := @PaintPanel;
   Bmp := TBitmap.Create;
@@ -105,8 +112,12 @@ begin
     Bmp.SetSize(FGrid.Width, FGrid.Height);
     PaintedText := FSeen;
     TGridAccess(FGrid).PaintWindow(Bmp.Canvas.Handle);
-    AssertTrue('second editor rendering', FSeen.IndexOf('Row 02') >= 0);
-    AssertTrue('third editor rendering', FSeen.IndexOf('Row 03') >= 0);
+    AssertTrue('second editor rendering', FSeen.IndexOf('Row 02@96') >= 0);
+    AssertTrue('third editor rendering', FSeen.IndexOf('Row 03@96') >= 0);
+    AssertTrue('second unnamed control renders its own field at its own DPI',
+      FSeen.IndexOf('2@144') >= 0);
+    AssertTrue('second unnamed control also renders the third row at its own DPI',
+      FSeen.IndexOf('3@144') >= 0);
     AssertTrue('OnPaintPanel reads records from the same buffer index',
       (FSeen.IndexOf('2') >= 0) and (FSeen.IndexOf('3') >= 0));
     AssertEquals('current record unchanged', 1, FFixture.DS.FieldByName('ID').AsInteger);
@@ -276,6 +287,42 @@ begin
     TCustomControlAccess(FGrid.Panel).PaintWindow(Bmp.Canvas.Handle);
     AssertEquals(LongInt(ColorToRGB(clFuchsia)),
       LongInt(ColorToRGB(Bmp.Canvas.Pixels[20, 20])));
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TDBCtrlGridTest.TestDarkSelectionUsesDarkSurface;
+var
+  Theme: TTyStyleController;
+  Editor: TTyDBEdit;
+  Bmp: TBitmap;
+  Index: Integer;
+begin
+  TyRegisterBuiltinThemes;
+  Theme := TTyStyleController.Create(FForm);
+  Theme.ThemeName := 'default';
+  Theme.Mode := 'dark';
+  FGrid.Controller := Theme;
+  Bmp := TBitmap.Create;
+  try
+    Bmp.SetSize(FGrid.Panel.Width, FGrid.Panel.Height);
+    TCustomControlAccess(FGrid.Panel).PaintWindow(Bmp.Canvas.Handle);
+    AssertTrue('the selected panel stays dark over a light host',
+      TyLuminance(TyColorFromLCL(Bmp.Canvas.Pixels[20, 20])) < 0.35);
+    Editor := TTyDBEdit.Create(FForm);
+    Editor.Parent := FGrid.Panel;
+    Editor.Controller := Theme;
+    Editor.SetBounds(8, 8, 145, 32);
+    Editor.DataField := 'Name';
+    Bmp.SetSize(Editor.Width, Editor.Height);
+    TCustomControlAccess(Editor).PaintWindow(Bmp.Canvas.Handle);
+    AssertTrue('editor corners use the grid panel backdrop',
+      TyLuminance(TyColorFromLCL(Bmp.Canvas.Pixels[0, 0])) < 0.35);
+    for Index := 0 to FGrid.ControlCount - 1 do
+      if FGrid.Controls[Index] is TTyScrollBar then
+        AssertSame('the embedded scrollbar follows the grid controller',
+          Theme, TTyScrollBar(FGrid.Controls[Index]).Controller);
   finally
     Bmp.Free;
   end;

@@ -93,7 +93,7 @@
   --grid-selected-color:          var(--on-accent);
   --grid-selected-hover-bg:       var(--grid-selected-bg);
   --grid-selected-inactive-bg:    alpha(var(--accent), 0.35);
-  --dbctrlgrid-selected-bg:       alpha(var(--accent), 0.18);
+  --dbctrlgrid-selected-bg:       mix(var(--surface), var(--accent), 18%);
   --grid-selected-inactive-color: var(--on-surface);
   --grid-active-cell-bg:          var(--surface-active);
   --grid-active-cell-color:       var(--on-surface);

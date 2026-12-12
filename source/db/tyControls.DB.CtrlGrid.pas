@@ -5,7 +5,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Controls, Graphics, DB, LMessages,
-  tyControls.Base, tyControls.ScrollBar;
+  tyControls.Base, tyControls.Controller, tyControls.ScrollBar;
 
 type
   TTyDBCtrlGridOrientation = (cgoVertical, cgoHorizontal);
@@ -53,6 +53,7 @@ type
     procedure SetParent(AParent: TWinControl); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure Resize; override;
+    procedure SetController(AValue: TTyCustomStyleController); override;
     procedure StyleLayoutChanged; override;
     procedure DoEnter; override;
     procedure DoExit; override;
@@ -144,6 +145,7 @@ const
   CSelectedToken = '--dbctrlgrid-selected-bg';
 
 type
+  TControlAccess = class(TControl);
   TWinControlAccess = class(TWinControl);
   TCustomControlAccess = class(TCustomControl);
   TDataLinkAccess = class(TDataLink);
@@ -164,6 +166,7 @@ type
     FGrid: TTyCustomDBCtrlGrid;
     procedure CMControlListChange(var Message: TLMessage); message CM_CONTROLLISTCHANGE;
   protected
+    function CurrentStates: TTyStateSet; override;
     procedure Paint; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -205,6 +208,12 @@ begin
   Result := 'TyDBCtrlGridPanel';
 end;
 
+function TRecordPanel.CurrentStates: TTyStateSet;
+begin
+  Result := inherited CurrentStates;
+  if (FGrid <> nil) and (FGrid.PanelIndex >= 0) then Include(Result, tysSelected);
+end;
+
 procedure TRecordPanel.CMControlListChange(var Message: TLMessage);
 begin
   inherited;
@@ -232,9 +241,11 @@ begin
   FCopies := TFPList.Create;
   FLinks := TFPList.Create;
   FRoot := TRecordPanel.Create(nil);
+  FRoot.Font.PixelsPerInch := AGrid.Panel.Font.PixelsPerInch;
   FRoot.Font.Assign(AGrid.Panel.Font);
   FRoot.Enabled := AGrid.IsEnabled;
   FRoot.Controller := AGrid.ActiveController;
+  FRoot.StyleClass := AGrid.StyleClass;
   FRoot.SetBounds(0, 0, AGrid.Panel.Width, AGrid.Panel.Height);
   FRoot.DisableAlign;
   FSource := TDataSource.Create(nil);
@@ -289,9 +300,16 @@ begin
       end;
       Stream.Position := 0;
       Stream.ReadComponent(Copy);
+      { References are remapped by instance below. Discard the root reader's
+        generated name, which can be identical for multiple unnamed controls. }
+      Copy.Name := '';
     finally
       Stream.Free;
     end;
+    { The LFM stores logical font sizes and the reader creates a design-PPI font.
+      The live template is already scaled to this monitor. }
+    TControlAccess(Copy).Font.PixelsPerInch := TControlAccess(Live).Font.PixelsPerInch;
+    TControlAccess(Copy).Font.Assign(TControlAccess(Live).Font);
     Copy.SetBounds(Live.Left, Live.Top, Live.Width, Live.Height);
     FOrigins.Add(Live);
     FCopies.Add(Copy);
@@ -538,9 +556,26 @@ begin
   UpdateLayout;
 end;
 
+procedure TTyCustomDBCtrlGrid.SetController(AValue: TTyCustomStyleController);
+begin
+  inherited SetController(AValue);
+  if FPanel <> nil then TRecordPanel(FPanel).Controller := AValue;
+  if FScrollBar <> nil then FScrollBar.Controller := AValue;
+end;
+
 procedure TTyCustomDBCtrlGrid.StyleLayoutChanged;
+var
+  Ink: TTyColor;
 begin
   inherited StyleLayoutChanged;
+  if FPanel <> nil then
+  begin
+    TRecordPanel(FPanel).StyleClass := StyleClass;
+    if OwnStyleColor(CSelectedToken, Ink) then
+      TRecordPanel(FPanel).StyleOverride := 'background: ' + TyColorToHex(Ink)
+    else
+      TRecordPanel(FPanel).StyleOverride := '';
+  end;
   UpdateLayout;
 end;
 
@@ -764,15 +799,11 @@ end;
 
 procedure TTyCustomDBCtrlGrid.SetSelectedColor(AValue: TColor);
 var
-  RGB: TColor;
   CSS: string;
 begin
   CSS := '';
   if AValue <> clDefault then
-  begin
-    RGB := ColorToRGB(AValue);
-    CSS := TyColorToHex(TyRGB(RGB and $FF, (RGB shr 8) and $FF, (RGB shr 16) and $FF), False);
-  end;
+    CSS := TyColorToHex(TyColorFromLCL(AValue), False);
   StyleOverride := TyOverrideWith(StyleOverride, CSelectedToken, CSS);
   FPanel.Invalidate;
 end;
