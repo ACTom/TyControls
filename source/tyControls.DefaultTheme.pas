@@ -85,6 +85,9 @@ begin
     '  --paper-selection:  alpha(var(--accent), 0.30);' + LineEnding +
     '  --paper-link:       #0563C1;   /* Word 的"超链接"样式色 */' + LineEnding +
     '  --richedit-colors:  document;' + LineEnding +
+    '  /* 忙碌指示(TTyActivityIndicator)亮起部分的颜色。transparent 表示不另设:用' + LineEnding +
+    '     TyActivityIndicatorFill 的 background。控件的 IndicatorColor 属性就是它在控件自己 StyleOverride 里的写法。 */' + LineEnding +
+    '  --activity-indicator-color: transparent;' + LineEnding +
     '  --muted:            alpha(var(--on-surface), 0.5);' + LineEnding +
     '  --overlay-hover:    alpha(var(--on-surface), 0.12);' + LineEnding +
     '  --disabled-opacity: 0.5;' + LineEnding +
@@ -472,6 +475,10 @@ begin
     '  --scrollbar-auto-hide: -1;' + LineEnding +
     '  --scrollbar-size: 12px;' + LineEnding +
     '  --segmented-pad: 2px;' + LineEnding +
+    '  --shape-brush-style: solid;' + LineEnding +
+    '  --shape-hatch-size: 8px;' + LineEnding +
+    '  --shape-hatch-width: 1px;' + LineEnding +
+    '  --shape-pen-style: solid;' + LineEnding +
     '  --statusbar-control-gap: 4px;' + LineEnding +
     '  --steps-connector-gap: 8px;' + LineEnding +
     '  --steps-connector-length: 32px;' + LineEnding +

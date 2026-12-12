@@ -1135,9 +1135,8 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyPopupMenu, 'Version', TTyVersionEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyForm, 'Version', TTyVersionEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyFrame, 'Version', TTyVersionEditor);
-  // BorderStyle is locked to bsNone (TTyForm is a borderless custom-chrome window) —
-  // hide it from the Object Inspector so it is neither shown nor editable.
-  RegisterPropertyEditor(TypeInfo(TFormBorderStyle), TTyForm, 'BorderStyle', THiddenPropertyEditor);
+  // #486: BorderStyle is no longer locked -- the window stays borderless, and the style says
+  // what its chrome offers (VCL's bsSingle / bsDialog / tool windows) -- so it is shown again.
   // #78: TTyForm does not use Form.Menu (a native menu bar) -- MenuBar makes a TTyMenuBar the
   // window's menu. Still published, inherited from TForm, so a form saved with Menu = ... loads.
   RegisterPropertyEditor(TypeInfo(TMainMenu), TTyForm, 'Menu', THiddenPropertyEditor);

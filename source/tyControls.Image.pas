@@ -2,8 +2,114 @@ unit tyControls.Image;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, ImgList, Types, Controls, Graphics, BGRABitmap, BGRABitmapTypes,
+  Classes, SysUtils, ImgList, Types, Controls, Graphics, ExtCtrls, BGRABitmap, BGRABitmapTypes,
+  BGRAAnimatedGif,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.ImageCollection, tyControls.ImageDraw;
+
+type
+  { #454. What becomes of a frame's area when the next frame is drawn: GIF's disposal method
+    and APNG's dispose_op. tfdNone leaves it, tfdBackground clears the frame's rectangle,
+    tfdPrevious puts back what was there before the frame was drawn. }
+  TTyFrameDispose = (tfdNone, tfdBackground, tfdPrevious);
+
+  { #454. One frame of an animation: its image (owned by the animation), where it goes on the
+    picture, how long it shows, how its pixels go on (a GIF frame's transparent pixels leave
+    what is under them, an APNG frame either blends or replaces) and what becomes of it. }
+  TTyImageFrame = record
+    Image: TBGRABitmap;
+    X, Y: Integer;
+    DelayMs: Integer;
+    DrawMode: TDrawMode;
+    Dispose: TTyFrameDispose;
+  end;
+
+  { #454. The frames of an animated GIF or PNG, and the picture they make at any frame. It keeps
+    one picture and composes it forward frame by frame -- disposals included -- so stepping to
+    the next frame draws one frame; seeking backwards composes again from the first. }
+  TTyImageAnimation = class
+  private
+    FWidth, FHeight, FLoopCount: Integer;
+    FFrames: array of TTyImageFrame;
+    FPicture, FSaved: TBGRABitmap;
+    FCurrent: Integer;
+    function GetFrameCount: Integer;
+    function GetFrameDelayMs(AIndex: Integer): Integer;
+    procedure Compose(AIndex: Integer);
+  public
+    { ALoopCount: how many times the file says to play it, 0 = for ever. }
+    constructor Create(AWidth, AHeight, ALoopCount: Integer);
+    destructor Destroy; override;
+    { Appends a frame; the animation owns AImage from here on. A delay of 10 ms or less is
+      taken as 100 ms, as browsers take it (a GIF that says 0 means "as fast as you like"). }
+    procedure AddFrame(AImage: TBGRABitmap; AX, AY, ADelayMs: Integer; ADrawMode: TDrawMode;
+      ADispose: TTyFrameDispose);
+    { Makes Picture the picture at frame AIndex (clamped to the frames). }
+    procedure Seek(AIndex: Integer);
+    property Width: Integer read FWidth;
+    property Height: Integer read FHeight;
+    property LoopCount: Integer read FLoopCount;
+    property FrameCount: Integer read GetFrameCount;
+    property FrameDelayMs[AIndex: Integer]: Integer read GetFrameDelayMs;
+    { The frame Picture shows; -1 before the first Seek. }
+    property Current: Integer read FCurrent;
+    { The picture at Current, Width x Height; nil before the first Seek. Owned. }
+    property Picture: TBGRABitmap read FPicture;
+  end;
+
+  { #454 (review). The class TPicture reads a .gif file into wherever TyControls is used -- and
+    in a Lazarus IDE with TyControls installed, so a form file names it for a GIF put in at
+    design time. It is BGRABitmap's TBGRAAnimatedGif, all frames kept (TTyImage plays them),
+    with one thing changed: handed to a raster image -- TBitmap.Assign, TPortableNetworkGraphic.
+    Assign, anything that is a TRasterImage -- it gives the FIRST frame with its own alpha, as
+    LCL's TGIFImage did. BGRABitmap's own gave whatever frame its clock was at, with an alpha of
+    0 on Windows (a picture made of it came out empty), and could not be assigned to a PNG at
+    all. Drawn on a canvas (TGraphic.Draw, an LCL TImage) it plays as BGRABitmap's does. }
+  TTyAnimatedGif = class(TBGRAAnimatedGif)
+  protected
+    procedure AssignTo(Dest: TPersistent); override;
+  public
+    { The first frame as it shows, Width x Height, transparent where the frame is; the caller
+      frees it. Empty (0 x 0) for an empty picture. }
+    function FirstFrame: TBGRABitmap;
+  end;
+
+  { The same for an .apng file (BGRABitmap's TBGRAAnimatedPng): it saves as a PNG. }
+  TTyAnimatedPng = class(TTyAnimatedGif)
+  public
+    procedure SaveToStream(Stream: TStream); override; overload;
+    class function GetFileExtensions: string; override;
+  end;
+
+{ #454. How many frames the GIF or PNG in AStream has, read from its blocks without decoding a
+  pixel: a GIF's image descriptors, a PNG's acTL chunk (1 for a PNG without one). 0 for
+  anything else or a stream it cannot read. The position is restored. }
+function TyImageStreamFrameCount(AStream: TStream): Integer;
+
+{ #454. The animation in AStream -- an animated GIF, or an animated PNG when the BGRABitmap in
+  use reads them (11.5.7 and later) -- or nil: a still picture, another format, or a stream it
+  cannot read. Never raises. }
+function TyLoadImageAnimation(AStream: TStream): TTyImageAnimation;
+
+{ #454. The animation AGraphic holds, or nil (a still picture, or a graphic that cannot hold
+  one):
+    - BGRABitmap's TBGRAAnimatedGif / TBGRAAnimatedPng (what TPicture loads a .gif or .apng file
+      as, here and in a Lazarus IDE with BGRABitmap installed): its frames, copied;
+    - LCL's TPortableNetworkGraphic: the APNG in the bytes it was loaded from;
+    - LCL's TGIFImage keeps only its first frame's bytes, so it holds none.
+  The caller frees the result. Never raises. }
+function TyImageAnimationOf(AGraphic: TGraphic): TTyImageAnimation;
+
+{ #454. How many frames AGraphic has, without decoding any: 0 for nil or an empty graphic, 1 for
+  a still one. }
+function TyGraphicFrameCount(AGraphic: TGraphic): Integer;
+
+{ #454. Moves an animation on by AMs of playing time. ADelays are the frames' delays; AFrame is
+  the frame showing and AElapsed how long it has shown; APlays counts the plays finished;
+  ALoops is how many plays there are (0 = for ever). Steps over as many frames as AMs covers.
+  At the end of the last play it stops on the last frame, with AElapsed 0, and returns True
+  (once: called again after that it returns False and moves nothing). Pure, for the tests. }
+function TyAnimationStep(const ADelays: array of Integer; var AFrame, AElapsed, APlays: Integer;
+  AMs, ALoops: Integer): Boolean;
 
 type
   { A themed raster image control. Shows a TPicture (any LCL graphic — PNG/BMP/JPG,
@@ -45,6 +151,30 @@ type
     FImageIndexPending: Boolean; // an ImageIndex write not yet turned into a name (list was nil)
     FImageWidth: Integer;
     FOnPictureChanged: TNotifyEvent;
+    { #454: the animation -- decoded only while Animate is on and the picture animates. }
+    FAnimate: Boolean;
+    FAnimationLoopCount: Integer;
+    FAnimationSpeed: Integer;
+    FAnim: TTyImageAnimation;
+    FAnimChecked: Boolean;       // FAnim is what this picture gives (nil: it does not animate)
+    FAnimFrame, FAnimElapsed, FAnimPlays: Integer;
+    FAnimEnded: Boolean;
+    FAnimTimer: TTimer;
+    FFrameCountKnown: Boolean;   // FFrameCount is this picture's
+    FFrameCount: Integer;
+    FOnAnimationEnd: TNotifyEvent;
+    procedure SetAnimate(AValue: Boolean);
+    procedure SetAnimationLoopCount(AValue: Integer);
+    procedure SetAnimationSpeed(AValue: Integer);
+    function GetAnimationFrame: Integer;
+    procedure SetAnimationFrame(AValue: Integer);
+    function GetAnimationFrameCount: Integer;
+    function GetAnimationPlaying: Boolean;
+    procedure DropAnimation;
+    function EnsureAnimation: Boolean;
+    function LoopsInForce: Integer;
+    procedure UpdateAnimationRunning;
+    procedure AnimationTimer(Sender: TObject);
     procedure SetPicture(AValue: TPicture);
     procedure SetStretch(AValue: Boolean);
     procedure SetProportional(AValue: Boolean);
@@ -80,9 +210,41 @@ type
     procedure CalculatePreferredSize(var PreferredWidth, PreferredHeight: Integer;
       WithThemeSpace: Boolean); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    { #454: the animation has played its last loop: fires OnAnimationEnd. }
+    procedure DoAnimationEnd; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    { #454. Moves the animation on by AMs of real time (times AnimationSpeed), as the timer does
+      -- the step seam for a test or an app that drives the clock itself. True when the frame
+      shown changed. Nothing while Animate is off or the picture does not animate. }
+    function AdvanceAnimation(AMs: Integer): Boolean;
+    { #454. Plays the animation again from its first frame, all its loops. }
+    procedure RestartAnimation;
+    { #454. The frame showing, 0-based; set it to show another (it plays on from there). 0 while
+      Animate is off: the still picture is the picture's own first frame. }
+    property AnimationFrame: Integer read GetAnimationFrame write SetAnimationFrame;
+    { #454. How many frames the picture has: 1 for a still picture, 0 for none. Read from the
+      file's blocks, without decoding. }
+    property AnimationFrameCount: Integer read GetAnimationFrameCount;
+    { #454. Animate is on, the picture animates, and its last loop has not ended. }
+    property AnimationPlaying: Boolean read GetAnimationPlaying;
+    { #454. Plays an animated GIF or PNG in Picture -- what a VCL program used TAnimate or the
+      GIF image's Animate for. The frames step on a timer only while the control can be seen,
+      and not in the form designer. Off, the picture is the still first frame, as before, and
+      nothing is decoded. An APNG needs BGRABitmap 11.5.7 or later and a .png file name (LCL
+      registers no .apng); an image list entry does not animate. }
+    property Animate: Boolean read FAnimate write SetAnimate default False;
+    { #454. How many times it plays: -1 (the default) as the file says (a GIF without a loop
+      count plays once), 0 for ever, N times. At the end it stays on the last frame and
+      OnAnimationEnd fires. }
+    property AnimationLoopCount: Integer read FAnimationLoopCount write SetAnimationLoopCount
+      default -1;
+    { #454. Playing speed in percent of the file's own (VCL's TGIFImage.AnimationSpeed):
+      200 plays twice as fast. 1..1000. }
+    property AnimationSpeed: Integer read FAnimationSpeed write SetAnimationSpeed default 100;
+    { #454. The last loop has ended (never for an animation that plays for ever). }
+    property OnAnimationEnd: TNotifyEvent read FOnAnimationEnd write FOnAnimationEnd;
     { True when there is anything at all to draw: a picture, OR a valid entry in the
       assigned image list. LCL's TCustomImage.HasGraphic (extctrls.pp:577) — the query
       a host uses to decide whether to show a placeholder, so it does not have to reach
@@ -231,7 +393,11 @@ type
     property ImageName;
     property ImageIndex;
     property ImageWidth;
+    property Animate;
+    property AnimationLoopCount;
+    property AnimationSpeed;
     property OnPictureChanged;
+    property OnAnimationEnd;
     property Align;
     property Anchors;
   end;
@@ -279,7 +445,512 @@ function TyImageFitRect(ASrcW, ASrcH, ADstW, ADstH: Integer;
 implementation
 
 uses
-  LCLType;   // MulDiv
+  Math,
+  LCLType,   // MulDiv
+  {$IF BGRABitmapVersion >= 11050700}BGRAReadPng, BGRAPNGComn,{$ENDIF}
+  BGRAGifFormat, GraphType, IntfGraphics;
+
+{ ---- #454 (review): the class a .gif reads into ---- }
+
+function TTyAnimatedGif.FirstFrame: TBGRABitmap;
+begin
+  Result := TBGRABitmap.Create(Width, Height, BGRAPixelTransparent);
+  { the first frame is drawn on a clear picture: nothing before it to dispose of }
+  if (Count > 0) and (FrameImage[0] <> nil) then
+    Result.PutImage(FrameImagePos[0].X, FrameImagePos[0].Y, FrameImage[0], dmSet);
+end;
+
+procedure TTyAnimatedGif.AssignTo(Dest: TPersistent);
+var
+  frame: TBGRABitmap;
+  intf: TLazIntfImage;
+begin
+  if not (Dest is TRasterImage) then
+  begin
+    inherited AssignTo(Dest);     // what BGRABitmap's does for anything else
+    Exit;
+  end;
+  frame := FirstFrame;
+  intf := nil;
+  try
+    { Through an RGBA interface image, the way LCL's own raster images copy into each other:
+      the alpha arrives as it is, a GIF's opaque pixels opaque. }
+    intf := TLazIntfImage.Create(frame.Width, frame.Height, [riqfRGB, riqfAlpha]);
+    intf.CopyPixels(frame);
+    TRasterImage(Dest).LoadFromIntfImage(intf);
+  finally
+    intf.Free;
+    frame.Free;
+  end;
+end;
+
+procedure TTyAnimatedPng.SaveToStream(Stream: TStream);
+begin
+  SaveToStream(Stream, ifPng);
+end;
+
+class function TTyAnimatedPng.GetFileExtensions: string;
+begin
+  Result := 'apng';
+end;
+
+{ ---- #454: animated GIF / PNG ---- }
+
+const
+  cMinFrameDelayMs = 11;      // a delay under this is taken as cDefaultFrameDelayMs
+  cDefaultFrameDelayMs = 100;
+  cMinAnimTickMs = 10;
+
+constructor TTyImageAnimation.Create(AWidth, AHeight, ALoopCount: Integer);
+begin
+  inherited Create;
+  FWidth := Max(1, AWidth);
+  FHeight := Max(1, AHeight);
+  FLoopCount := Max(0, ALoopCount);
+  FCurrent := -1;
+end;
+
+destructor TTyImageAnimation.Destroy;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FFrames) do
+    FFrames[i].Image.Free;
+  FPicture.Free;
+  FSaved.Free;
+  inherited Destroy;
+end;
+
+function TTyImageAnimation.GetFrameCount: Integer;
+begin
+  Result := Length(FFrames);
+end;
+
+function TTyImageAnimation.GetFrameDelayMs(AIndex: Integer): Integer;
+begin
+  if (AIndex < 0) or (AIndex > High(FFrames)) then Exit(cDefaultFrameDelayMs);
+  Result := FFrames[AIndex].DelayMs;
+end;
+
+procedure TTyImageAnimation.AddFrame(AImage: TBGRABitmap; AX, AY, ADelayMs: Integer;
+  ADrawMode: TDrawMode; ADispose: TTyFrameDispose);
+var
+  n: Integer;
+begin
+  n := Length(FFrames);
+  SetLength(FFrames, n + 1);
+  FFrames[n].Image := AImage;
+  FFrames[n].X := AX;
+  FFrames[n].Y := AY;
+  if ADelayMs < cMinFrameDelayMs then ADelayMs := cDefaultFrameDelayMs;
+  FFrames[n].DelayMs := ADelayMs;
+  FFrames[n].DrawMode := ADrawMode;
+  FFrames[n].Dispose := ADispose;
+end;
+
+{ Draws frame AIndex onto the picture as it stands, after the previous frame's disposal. }
+procedure TTyImageAnimation.Compose(AIndex: Integer);
+var
+  prev: Integer;
+begin
+  if FPicture = nil then
+  begin
+    FPicture := TBGRABitmap.Create(FWidth, FHeight, BGRAPixelTransparent);
+    FCurrent := -1;
+  end;
+  if AIndex = 0 then
+    FPicture.Fill(BGRAPixelTransparent)            // a new play starts on a clear picture
+  else
+  begin
+    prev := AIndex - 1;
+    case FFrames[prev].Dispose of
+      tfdBackground:
+        if FFrames[prev].Image <> nil then
+          FPicture.EraseRect(Rect(FFrames[prev].X, FFrames[prev].Y,
+            FFrames[prev].X + FFrames[prev].Image.Width,
+            FFrames[prev].Y + FFrames[prev].Image.Height), 255);
+      tfdPrevious:
+        if FSaved <> nil then
+          FPicture.PutImage(0, 0, FSaved, dmSet);
+    end;
+  end;
+  if FFrames[AIndex].Dispose = tfdPrevious then
+  begin
+    if FSaved = nil then FSaved := TBGRABitmap.Create(FWidth, FHeight);
+    FSaved.PutImage(0, 0, FPicture, dmSet);
+  end;
+  if FFrames[AIndex].Image <> nil then
+    FPicture.PutImage(FFrames[AIndex].X, FFrames[AIndex].Y, FFrames[AIndex].Image,
+      FFrames[AIndex].DrawMode);
+  FCurrent := AIndex;
+end;
+
+procedure TTyImageAnimation.Seek(AIndex: Integer);
+var
+  i: Integer;
+begin
+  if Length(FFrames) = 0 then Exit;
+  if AIndex < 0 then AIndex := 0;
+  if AIndex > High(FFrames) then AIndex := High(FFrames);
+  if AIndex = FCurrent then Exit;
+  if (FCurrent < 0) or (AIndex < FCurrent) then
+  begin
+    // back (or the first time): compose again from the first frame
+    for i := 0 to AIndex do Compose(i);
+  end
+  else
+    for i := FCurrent + 1 to AIndex do Compose(i);
+end;
+
+function ReadBE32(AStream: TStream; out AValue: LongWord): Boolean;
+var
+  b: array[0..3] of Byte;
+begin
+  Result := AStream.Read(b, 4) = 4;
+  if Result then
+    AValue := (LongWord(b[0]) shl 24) or (LongWord(b[1]) shl 16) or (LongWord(b[2]) shl 8)
+      or LongWord(b[3]);
+end;
+
+function PngFrameCount(AStream: TStream): Integer;
+const
+  Sig: array[0..7] of Byte = (137, 80, 78, 71, 13, 10, 26, 10);
+var
+  head: array[0..7] of Byte;
+  len, frames: LongWord;
+  t4: array[0..3] of Char;
+  typ: string;
+  i: Integer;
+begin
+  Result := 0;
+  if AStream.Read(head, 8) <> 8 then Exit;
+  for i := 0 to 7 do
+    if head[i] <> Sig[i] then Exit;
+  Result := 1;
+  // walk the chunks up to the image data: an animation says so (acTL) before IDAT
+  while ReadBE32(AStream, len) do
+  begin
+    if AStream.Read(t4, 4) <> 4 then Exit;
+    typ := t4[0] + t4[1] + t4[2] + t4[3];
+    if (typ = 'IDAT') or (typ = 'IEND') then Exit;
+    if typ = 'acTL' then
+    begin
+      if ReadBE32(AStream, frames) and (frames > 1) and (frames < 100000) then
+        Result := Integer(frames);
+      Exit;
+    end;
+    if len > LongWord(AStream.Size) then Exit;
+    AStream.Seek(Int64(len) + 4, soCurrent);        // the data and its CRC
+  end;
+end;
+
+function GifFrameCount(AStream: TStream): Integer;
+var
+  head: array[0..12] of Byte;
+  b, lbl, sz: Byte;
+  n: Integer;
+
+  function SkipSubBlocks: Boolean;
+  begin
+    Result := False;
+    repeat
+      if AStream.Read(sz, 1) <> 1 then Exit;
+      if sz > 0 then AStream.Seek(sz, soCurrent);
+    until sz = 0;
+    Result := True;
+  end;
+
+  function SkipTable(AFlags: Byte): Boolean;
+  begin
+    if (AFlags and $80) <> 0 then
+      AStream.Seek(3 * (1 shl ((AFlags and 7) + 1)), soCurrent);
+    Result := AStream.Position <= AStream.Size;
+  end;
+
+var
+  desc: array[0..8] of Byte;
+begin
+  Result := 0;
+  if AStream.Read(head, 13) <> 13 then Exit;
+  if (head[0] <> Ord('G')) or (head[1] <> Ord('I')) or (head[2] <> Ord('F')) then Exit;
+  if not SkipTable(head[10]) then Exit;
+  n := 0;
+  while AStream.Read(b, 1) = 1 do
+    case b of
+      $2C:
+        begin
+          if AStream.Read(desc, 9) <> 9 then Break;
+          Inc(n);
+          if not SkipTable(desc[8]) then Break;
+          AStream.Seek(1, soCurrent);               // the LZW minimum code size
+          if not SkipSubBlocks then Break;
+        end;
+      $21:
+        begin
+          if AStream.Read(lbl, 1) <> 1 then Break;
+          if not SkipSubBlocks then Break;
+        end;
+    else
+      Break;                                        // $3B, the trailer, or anything broken
+    end;
+  Result := n;
+end;
+
+function TyImageStreamFrameCount(AStream: TStream): Integer;
+var
+  pos: Int64;
+begin
+  Result := 0;
+  if AStream = nil then Exit;
+  pos := AStream.Position;
+  try
+    try
+      Result := GifFrameCount(AStream);
+      if Result = 0 then
+      begin
+        AStream.Position := pos;
+        Result := PngFrameCount(AStream);
+      end;
+    except
+      Result := 0;
+    end;
+  finally
+    AStream.Position := pos;
+  end;
+end;
+
+const
+  { How a GIF frame's pixels go on: its transparent ones leave what is under them. BGRABitmap
+    11.5.7 carries it on each frame (APNG frames blend or replace); older ones only read GIF.
+    11.5.7 is the release that brought animated PNG (its notes: "support for animated PNG in
+    TBGRAAnimatedGif class"), with BGRAPNGComn and the reader's frames. }
+  GifFrameDrawMode = dmSetExceptTransparent;
+
+function LoadGif(AStream: TStream): TTyImageAnimation;
+var
+  data: TGIFData;
+  i: Integer;
+  disp: TTyFrameDispose;
+begin
+  Result := nil;
+  data := GIFLoadFromStream(AStream);
+  if Length(data.Images) < 2 then
+  begin
+    for i := 0 to High(data.Images) do data.Images[i].Image.Free;
+    Exit;
+  end;
+  Result := TTyImageAnimation.Create(data.Width, data.Height, data.LoopCount);
+  for i := 0 to High(data.Images) do
+  begin
+    case data.Images[i].DisposeMode of
+      BGRAGifFormat.dmErase, BGRAGifFormat.dmEraseArea: disp := tfdBackground;
+      BGRAGifFormat.dmRestore: disp := tfdPrevious;
+    else
+      disp := tfdNone;
+    end;
+    Result.AddFrame(data.Images[i].Image, data.Images[i].Position.X, data.Images[i].Position.Y,
+      data.Images[i].DelayMs, GifFrameDrawMode, disp);
+  end;
+end;
+
+{$IF BGRABitmapVersion >= 11050700}
+function LoadApng(AStream: TStream): TTyImageAnimation;
+var
+  reader: TBGRAReaderPNG;
+  main, frame: TBGRABitmap;
+  fc: TFrameControlChunk;
+  i, delay: Integer;
+  disp: TTyFrameDispose;
+  mode: TDrawMode;
+begin
+  Result := nil;
+  frame := nil;
+  reader := TBGRAReaderPNG.Create;
+  main := TBGRABitmap.Create;
+  try
+    try
+      main.CanvasDrawModeFP := dmSet;
+      reader.ImageRead(AStream, main);
+      if reader.FrameCount < 2 then Exit;
+      Result := TTyImageAnimation.Create(main.Width, main.Height, reader.LoopCount);
+      for i := 0 to reader.FrameCount - 1 do
+      begin
+        fc := reader.FrameControl[i];
+        case fc.DisposeOp of
+          APNG_DISPOSE_OP_BACKGROUND: disp := tfdBackground;
+          APNG_DISPOSE_OP_PREVIOUS: disp := tfdPrevious;
+        else
+          disp := tfdNone;
+        end;
+        if fc.BlendOp = APNG_BLEND_OP_OVER then mode := dmDrawWithTransparency else mode := dmSet;
+        // delay_den 0 means hundredths (the APNG specification)
+        if fc.DelayDenom = 0 then delay := fc.DelayNum * 10
+        else delay := Round(fc.DelayNum / fc.DelayDenom * 1000);
+        if i = reader.MainImageFrameIndex then
+        begin
+          frame := main;
+          main := nil;
+        end
+        else
+        begin
+          frame := TBGRABitmap.Create;
+          frame.CanvasDrawModeFP := dmSet;
+          reader.LoadFrame(i, frame);
+        end;
+        Result.AddFrame(frame, fc.OffsetX, fc.OffsetY, delay, mode, disp);
+        frame := nil;                     // the animation's now
+      end;
+    except
+      { A frame that does not decode (LoadFrame raises): neither it nor the frames read so far
+        are left behind. The caller (TyLoadImageAnimation) turns the exception into nil. }
+      frame.Free;
+      FreeAndNil(Result);
+      raise;
+    end;
+  finally
+    main.Free;
+    reader.Free;
+  end;
+end;
+{$ENDIF}
+
+function TyLoadImageAnimation(AStream: TStream): TTyImageAnimation;
+var
+  pos: Int64;
+  frames: Integer;
+  head: array[0..2] of Byte;
+begin
+  Result := nil;
+  if AStream = nil then Exit;
+  frames := TyImageStreamFrameCount(AStream);   // the cheap look first: most pictures are still
+  if frames < 2 then Exit;
+  pos := AStream.Position;
+  try
+    if AStream.Read(head, 3) <> 3 then Exit;
+    AStream.Position := pos;
+    if (head[0] = Ord('G')) and (head[1] = Ord('I')) and (head[2] = Ord('F')) then
+      Result := LoadGif(AStream)
+    {$IF BGRABitmapVersion >= 11050700}
+    else
+      Result := LoadApng(AStream)
+    {$ENDIF};
+  except
+    FreeAndNil(Result);
+  end;
+  if (Result <> nil) and (Result.FrameCount < 2) then FreeAndNil(Result);
+end;
+
+function DisposeOf(AMode: BGRAGifFormat.TDisposeMode): TTyFrameDispose;
+begin
+  case AMode of
+    BGRAGifFormat.dmErase, BGRAGifFormat.dmEraseArea: Result := tfdBackground;
+    BGRAGifFormat.dmRestore: Result := tfdPrevious;
+  else
+    Result := tfdNone;
+  end;
+end;
+
+function TyImageAnimationOf(AGraphic: TGraphic): TTyImageAnimation;
+var
+  g: TBGRAAnimatedGif;
+  ms: TMemoryStream;
+  i: Integer;
+  frame: TBGRABitmap;
+begin
+  Result := nil;
+  if (AGraphic = nil) or AGraphic.Empty then Exit;
+  try
+    if AGraphic is TBGRAAnimatedGif then
+    begin
+      { its frames as they are: saving it would encode the GIF again, and that needs a colour
+        quantizer the application may not have linked }
+      g := TBGRAAnimatedGif(AGraphic);
+      if g.Count < 2 then Exit;
+      Result := TTyImageAnimation.Create(g.Width, g.Height, g.LoopCount);
+      for i := 0 to g.Count - 1 do
+      begin
+        frame := nil;
+        if g.FrameImage[i] <> nil then frame := g.FrameImage[i].Duplicate as TBGRABitmap;
+        Result.AddFrame(frame, g.FrameImagePos[i].X, g.FrameImagePos[i].Y, g.FrameDelayMs[i],
+          {$IF BGRABitmapVersion >= 11050700}g.FrameDrawMode[i]{$ELSE}GifFrameDrawMode{$ENDIF},
+          DisposeOf(g.FrameDisposeMode[i]));
+      end;
+    end
+    else if AGraphic is TPortableNetworkGraphic then
+    begin
+      // LCL keeps the bytes a PNG was read from (TRasterImage's save stream): an APNG's too
+      ms := TMemoryStream.Create;
+      try
+        AGraphic.SaveToStream(ms);
+        ms.Position := 0;
+        Result := TyLoadImageAnimation(ms);
+      finally
+        ms.Free;
+      end;
+    end;
+  except
+    FreeAndNil(Result);
+  end;
+  if (Result <> nil) and (Result.FrameCount < 2) then FreeAndNil(Result);
+end;
+
+function TyGraphicFrameCount(AGraphic: TGraphic): Integer;
+var
+  ms: TMemoryStream;
+begin
+  if (AGraphic = nil) or AGraphic.Empty then Exit(0);
+  Result := 1;
+  try
+    if AGraphic is TBGRAAnimatedGif then
+      Result := Max(1, TBGRAAnimatedGif(AGraphic).Count)
+    else if AGraphic is TPortableNetworkGraphic then
+    begin
+      ms := TMemoryStream.Create;
+      try
+        AGraphic.SaveToStream(ms);
+        ms.Position := 0;
+        Result := Max(1, TyImageStreamFrameCount(ms));
+      finally
+        ms.Free;
+      end;
+    end;
+  except
+    Result := 1;
+  end;
+end;
+
+function TyAnimationStep(const ADelays: array of Integer; var AFrame, AElapsed, APlays: Integer;
+  AMs, ALoops: Integer): Boolean;
+var
+  n, d: Integer;
+begin
+  Result := False;
+  n := Length(ADelays);
+  if (n = 0) or (AMs <= 0) then Exit;
+  if AFrame < 0 then AFrame := 0;
+  if AFrame >= n then AFrame := n - 1;
+  // the end was reached already: it stays on the last frame
+  if (ALoops > 0) and (APlays >= ALoops) then Exit;
+  Inc(AElapsed, AMs);
+  repeat
+    d := ADelays[AFrame];
+    if d <= 0 then d := cDefaultFrameDelayMs;
+    if AElapsed < d then Break;
+    Dec(AElapsed, d);
+    if AFrame < n - 1 then
+      Inc(AFrame)
+    else
+    begin
+      Inc(APlays);
+      if (ALoops > 0) and (APlays >= ALoops) then
+      begin
+        AElapsed := 0;         // the last frame stays
+        Exit(True);
+      end;
+      AFrame := 0;
+    end;
+  until False;
+end;
 
 function TyImageFitRect(ASrcW, ASrcH, ADstW, ADstH: Integer;
   AStretch, AProportional, ACenter: Boolean): TRect;
@@ -365,14 +1036,207 @@ begin
   FAntialiasingMode := amDontCare;
   FImageIndex := -1;
   FImageWidth := 0;
+  FAnimationLoopCount := -1;
+  FAnimationSpeed := 100;
   SetBounds(0, 0, 90, 90);   // sensible default drop size (mirrors CharImage's ctor)
 end;
 
 destructor TTyCustomImage.Destroy;
 begin
+  FreeAndNil(FAnimTimer);
+  FreeAndNil(FAnim);
   FPicture.OnChange := nil;
   FPicture.Free;
   inherited Destroy;
+end;
+
+{ ---- #454: playing the picture ---- }
+
+procedure TTyCustomImage.DropAnimation;
+begin
+  FreeAndNil(FAnim);
+  FAnimChecked := False;
+  FAnimFrame := 0;
+  FAnimElapsed := 0;
+  FAnimPlays := 0;
+  FAnimEnded := False;
+  if FAnimTimer <> nil then FAnimTimer.Enabled := False;
+end;
+
+function TTyCustomImage.EnsureAnimation: Boolean;
+begin
+  if not FAnimate then Exit(False);
+  if not FAnimChecked then
+  begin
+    FAnimChecked := True;
+    FreeAndNil(FAnim);
+    FAnim := TyImageAnimationOf(FPicture.Graphic);
+    if FAnim <> nil then
+    begin
+      FFrameCount := FAnim.FrameCount;
+      FFrameCountKnown := True;
+      if FAnimFrame >= FAnim.FrameCount then FAnimFrame := FAnim.FrameCount - 1;
+      FAnim.Seek(FAnimFrame);
+    end;
+  end;
+  Result := FAnim <> nil;
+end;
+
+function TTyCustomImage.LoopsInForce: Integer;
+begin
+  if FAnimationLoopCount >= 0 then Result := FAnimationLoopCount
+  else if FAnim <> nil then Result := FAnim.LoopCount
+  else Result := 0;
+end;
+
+procedure TTyCustomImage.UpdateAnimationRunning;
+var
+  ms: Integer;
+begin
+  { Only while it can be seen, and not in the form designer (TTyActivityIndicator, #149): a
+    hidden image steps for nothing. The tick stops it; shown again, it is painted, and Paint
+    starts it here. }
+  if FAnimate and (FAnim <> nil) and not FAnimEnded and (Parent <> nil)
+     and Parent.HandleAllocated and IsVisible and not (csDesigning in ComponentState) then
+  begin
+    if FAnimTimer = nil then
+    begin
+      FAnimTimer := TTimer.Create(Self);
+      FAnimTimer.Enabled := False;
+      FAnimTimer.OnTimer := @AnimationTimer;
+    end;
+    // what is left of the frame showing, in real time at AnimationSpeed
+    ms := MulDiv(Max(1, FAnim.FrameDelayMs[FAnimFrame] - FAnimElapsed), 100, FAnimationSpeed);
+    if ms < cMinAnimTickMs then ms := cMinAnimTickMs;
+    if FAnimTimer.Interval <> Cardinal(ms) then FAnimTimer.Interval := ms;
+    FAnimTimer.Enabled := True;
+  end
+  else if FAnimTimer <> nil then
+    FAnimTimer.Enabled := False;
+end;
+
+procedure TTyCustomImage.AnimationTimer(Sender: TObject);
+var
+  ms: Integer;
+begin
+  FAnimTimer.Enabled := False;
+  if not (FAnimate and (FAnim <> nil) and IsVisible) then Exit;
+  ms := FAnimTimer.Interval;
+  AdvanceAnimation(ms);
+  UpdateAnimationRunning;
+end;
+
+function TTyCustomImage.AdvanceAnimation(AMs: Integer): Boolean;
+var
+  delays: array of Integer;
+  i, before: Integer;
+  ended: Boolean;
+begin
+  Result := False;
+  if not EnsureAnimation or FAnimEnded then Exit;
+  SetLength(delays, FAnim.FrameCount);
+  for i := 0 to High(delays) do delays[i] := FAnim.FrameDelayMs[i];
+  before := FAnimFrame;
+  ended := TyAnimationStep(delays, FAnimFrame, FAnimElapsed, FAnimPlays,
+    MulDiv(AMs, FAnimationSpeed, 100), LoopsInForce);
+  Result := FAnimFrame <> before;
+  if Result then
+  begin
+    FAnim.Seek(FAnimFrame);
+    Invalidate;
+  end;
+  if ended then
+  begin
+    FAnimEnded := True;
+    if FAnimTimer <> nil then FAnimTimer.Enabled := False;
+    DoAnimationEnd;
+  end;
+end;
+
+procedure TTyCustomImage.DoAnimationEnd;
+begin
+  if Assigned(FOnAnimationEnd) then FOnAnimationEnd(Self);
+end;
+
+procedure TTyCustomImage.RestartAnimation;
+begin
+  FAnimFrame := 0;
+  FAnimElapsed := 0;
+  FAnimPlays := 0;
+  FAnimEnded := False;
+  if EnsureAnimation then
+  begin
+    FAnim.Seek(0);
+    Invalidate;
+  end;
+  UpdateAnimationRunning;
+end;
+
+procedure TTyCustomImage.SetAnimate(AValue: Boolean);
+begin
+  if FAnimate = AValue then Exit;
+  FAnimate := AValue;
+  // off: nothing decoded is kept, and the still picture shows; on: decoded at the next paint
+  DropAnimation;
+  Invalidate;
+end;
+
+procedure TTyCustomImage.SetAnimationLoopCount(AValue: Integer);
+begin
+  if AValue < -1 then AValue := -1;
+  if FAnimationLoopCount = AValue then Exit;
+  FAnimationLoopCount := AValue;
+  // an animation that had ended may have plays left now
+  if FAnimEnded and ((LoopsInForce = 0) or (FAnimPlays < LoopsInForce)) then
+  begin
+    FAnimEnded := False;
+    FAnimFrame := 0;
+    FAnimElapsed := 0;
+    if FAnim <> nil then FAnim.Seek(0);
+    Invalidate;
+  end;
+  UpdateAnimationRunning;
+end;
+
+procedure TTyCustomImage.SetAnimationSpeed(AValue: Integer);
+begin
+  if AValue < 1 then AValue := 1;
+  if AValue > 1000 then AValue := 1000;
+  if FAnimationSpeed = AValue then Exit;
+  FAnimationSpeed := AValue;
+  UpdateAnimationRunning;
+end;
+
+function TTyCustomImage.GetAnimationFrame: Integer;
+begin
+  if FAnimate and (FAnim <> nil) then Result := FAnimFrame else Result := 0;
+end;
+
+procedure TTyCustomImage.SetAnimationFrame(AValue: Integer);
+begin
+  if not EnsureAnimation then Exit;
+  if AValue < 0 then AValue := 0;
+  if AValue >= FAnim.FrameCount then AValue := FAnim.FrameCount - 1;
+  FAnimFrame := AValue;
+  FAnimElapsed := 0;
+  FAnim.Seek(AValue);
+  Invalidate;
+  UpdateAnimationRunning;
+end;
+
+function TTyCustomImage.GetAnimationFrameCount: Integer;
+begin
+  if not FFrameCountKnown then
+  begin
+    FFrameCountKnown := True;
+    FFrameCount := TyGraphicFrameCount(FPicture.Graphic);
+  end;
+  Result := FFrameCount;
+end;
+
+function TTyCustomImage.GetAnimationPlaying: Boolean;
+begin
+  Result := FAnimate and (FAnim <> nil) and not FAnimEnded;
 end;
 
 function TTyCustomImage.GetStyleTypeKey: string;
@@ -591,6 +1455,14 @@ end;
 
 procedure TTyCustomImage.PictureChanged(Sender: TObject);
 begin
+  { #454: another picture, another animation (or none): read again at the next paint. }
+  DropAnimation;
+  FFrameCountKnown := False;
+  { BGRABitmap's animated GIF runs its own clock: every time it is drawn or copied it moves to
+    the frame the time says. Paused, the still picture is its first frame, and this control's
+    timer is the only clock (Animate). }
+  if (FPicture.Graphic is TBGRAAnimatedGif) and not TBGRAAnimatedGif(FPicture.Graphic).Paused then
+    TBGRAAnimatedGif(FPicture.Graphic).Pause;
   { A new graphic arrives without knowing what Transparent is set to. }
   ApplyTransparentToGraphic;
   if AutoSize then
@@ -642,7 +1514,7 @@ var
   src, scaled: TBGRABitmap;
   tmp: TBitmap;
   cw, ch: Integer;
-  hasPic: Boolean;
+  hasPic, anim: Boolean;
 begin
   P := TTyPainter.Create;
   try
@@ -661,6 +1533,9 @@ begin
     // zero-size bitmap). Picture WINS over the image list, as in customimage.inc's Paint.
     hasPic := (FPicture.Graphic <> nil) and not FPicture.Graphic.Empty
       and (FPicture.Width > 0) and (FPicture.Height > 0);
+    { #454: playing, the picture is the animation's frame -- decoded once, composed forward a
+      frame at a time -- rather than the graphic's own first frame. }
+    anim := hasPic and EnsureAnimation and (FAnim.Picture <> nil);
     if not (hasPic or HasGraphic) then
     begin
       { An empty image control drew NOTHING, which at design time means an invisible
@@ -683,7 +1558,14 @@ begin
     src := nil;
     tmp := nil;
     try
-      if hasPic then
+      if anim then
+        src := FAnim.Picture.Duplicate as TBGRABitmap
+      else if hasPic and (FPicture.Graphic is TBGRAAnimatedGif) then   // both classes
+        { BGRABitmap's GIF, still: its own picture (paused at the first frame, see
+          PictureChanged). Through a TBitmap it came out empty -- and it is a BGRA bitmap
+          already. }
+        src := TBGRAAnimatedGif(FPicture.Graphic).MemBitmap.Duplicate as TBGRABitmap
+      else if hasPic then
       begin
         tmp := TBitmap.Create;
         tmp.Assign(FPicture.Graphic);
@@ -763,6 +1645,18 @@ end;
 procedure TTyCustomImage.Paint;
 begin
   RenderTo(Canvas, ClientRect, Font.PixelsPerInch);
+  UpdateAnimationRunning;   // #454: steps once it can be seen
 end;
+
+initialization
+  { BGRAAnimatedGif (used above, so initialized before this unit) has registered its own classes
+    for .gif and .apng; TPicture finds the newest registration of an extension. Its classes stay
+    registered by name, so a form file that names TBGRAAnimatedGif still reads. }
+  TPicture.RegisterFileFormat('gif', 'Animated GIF', TTyAnimatedGif);
+  TPicture.RegisterFileFormat('apng', 'Animated PNG', TTyAnimatedPng);
+  RegisterClasses([TTyAnimatedGif, TTyAnimatedPng]);
+
+finalization
+  TPicture.UnregisterGraphicClass(TTyAnimatedGif);   // the PNG one too: it descends from it
 
 end.

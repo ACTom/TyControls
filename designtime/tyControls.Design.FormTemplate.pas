@@ -46,8 +46,9 @@ begin
     + '    Height = 32' + LE
     + '    Top = 0' + LE
     + '    Width = 480' + LE
-    + '    Align = alTop' + LE
-    + '    Caption = ''' + AResourceName + '''' + LE;
+    + '    Align = alTop' + LE;
+  { No Caption for the bar: without one it shows the form's (ParentCaption, #485), here and
+    when the form's Caption is set later. A Caption of its own would switch that off. }
   if AWithController then
     s := s + '    Controller = TyStyleController1' + LE;
   s := s

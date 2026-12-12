@@ -55,7 +55,8 @@ LeftBar.ShowIcon := True;
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `Caption` | `string` | `''` | 标题栏显示的文本。赋值时若值变化则触发 `Invalidate`。 |
+| `Caption` | `string` | `''` | 标题栏显示的文本。`ParentCaption` 为 True 时就是窗体的 `Caption`；在这里赋值就是标题栏自己的文字，同时把 `ParentCaption` 关掉。 |
+| `ParentCaption` | `Boolean` | `True` | 4.0。True：显示窗体的 `Caption`，运行时改 `Form.Caption` 标题栏跟着变（和 VCL、LCL 窗体一样）。False：显示自己的 `Caption`，可以是空的。用法同 LCL 的 `ParentFont`。 |
 | `Align` | `TAlign` | `alNone` | 对齐方式（继承自 LCL，现 published）。新建标题栏时设为 `alTop`。 |
 | `Anchors` | `TAnchors` | `[akLeft, akTop]` | 锚定（继承自 LCL，现 published）。 |
 | `ButtonWidth` | `Integer` | `46` | 每个系统按钮的宽度（逻辑像素）。写入时重排按钮并刷新右侧内缩（`RightInset`）。 |

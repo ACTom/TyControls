@@ -743,6 +743,67 @@ TyTabButton:hover { background: var(--surface-tab-hover); }
 
 New in 4.0.
 
+### 3.15 A shape's dashes and fill patterns
+
+A `TTyShape`'s outline can be dashed and its inside filled with hatching (`Pen.Style` and
+`Brush.Style` of VCL's `TShape`). As with the tokens of §3.4, they go in the theme for every shape, or
+in one shape's `StyleOverride` for that shape alone.
+
+| Token | Values | Default | Meaning |
+|---|---|---|---|
+| `--shape-pen-style` | `solid` / `dashed` / `dotted` / `dash-dot` / `dash-dot-dot` / a list of lengths | `solid` | How the outline is dashed. |
+| `--shape-brush-style` | `solid` / `none` / `horizontal` / `vertical` / `fdiagonal` / `bdiagonal` / `cross` / `diagcross` | `solid` | How the inside is filled. |
+| `--shape-hatch-size` | length | `8px` | The distance between two hatch lines. |
+| `--shape-hatch-width` | length | `1px` | How thick a hatch line is. |
+
+The dash words are measured in border widths, so a thicker border has longer dashes, as a CSS dashed
+border does: `dotted` is 1 on, 1 off, `dashed` 3 on, 3 off, `dash-dot` 3, 2, 1, 2 and `dash-dot-dot`
+3, 2, 1, 2, 1, 2. A 1 px `dotted` or `dashed` outline therefore looks like the tree view's lines of the
+same name (§3.5). Lengths work as in SVG's `stroke-dasharray`: dash first, then gap, in logical pixels
+scaled with the DPI; an odd count is repeated once, so `6px 2px 2px 2px` is a dash-dot line. A value
+it cannot read draws a solid line.
+
+The hatches are VCL's six: `horizontal` lines, `vertical` lines, `fdiagonal` lines from top left to
+bottom right (`\`), `bdiagonal` lines from bottom left to top right (`/`), `cross` a square grid and
+`diagcross` a diagonal one. The lines are drawn in the fill colour (`background`) and nothing is drawn
+between them, so what lies behind the shape shows through, as with a VCL hatch brush in transparent
+mode. The lines start from the control's top left corner, so shapes side by side hatch in step. `none`
+fills nothing and draws the outline only (VCL's `bsClear`).
+
+```css
+/* Every shape of the application gets a dashed outline */
+:root { --shape-pen-style: dashed; }
+```
+
+For one shape:
+
+```text
+background: var(--accent); --shape-brush-style: diagcross; --shape-pen-style: dotted;
+```
+
+Neither changes where a click lands: the gaps of a dashed outline, the space between hatch lines and
+the inside of a `none` shape all count as the shape.
+
+New in 4.0. `TTyShape`'s `PenStyle` and `BrushStyle` properties set the first two tokens in the
+shape's own `StyleOverride`; see [controls/shape.md](controls/shape.md) section 3.
+
+### 3.16 The busy indicator's colour
+
+The lit parts of a `TTyActivityIndicator` (the turning arc, the dots, the lit sectors and spokes, the
+refresh arrow) are drawn in the `background` of the `TyActivityIndicatorFill` rule, unless
+`--activity-indicator-color` is something other than `transparent`.
+
+| Token | Values | Default | Meaning |
+|---|---|---|---|
+| `--activity-indicator-color` | colour | `transparent` | The lit parts' colour. `transparent` means none of its own. |
+
+In the theme it reaches every indicator, in one indicator's `StyleOverride` that one alone. Its
+`IndicatorColor` property sets this token; see
+[controls/activityindicator.md](controls/activityindicator.md) section 3. The dim parts (the track
+ring, the unlit sectors and spokes) stay the `background` of the `TyActivityIndicator` rule.
+
+New in 4.0.
+
 ---
 
 ## 4. Selectors and Style Resolution

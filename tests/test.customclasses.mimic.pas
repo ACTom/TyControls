@@ -211,6 +211,10 @@ type
     property Active;
     property Thickness;
     property Sweep;
+    property IndicatorType;
+    property IndicatorSize;
+    property FrameDelay;
+    property IndicatorColor;
     property Align;
     property Anchors;
   end;
@@ -564,6 +568,10 @@ type
     property Description;
     property Icon;
     property HideInterval;
+    property Delay;
+    property Images;
+    property ImageName;
+    property ImageIndex;
     property Controller;
   end;
 
@@ -6474,7 +6482,11 @@ type
     property ImageName;
     property ImageIndex;
     property ImageWidth;
+    property Animate;
+    property AnimationLoopCount;
+    property AnimationSpeed;
     property OnPictureChanged;
+    property OnAnimationEnd;
     property Align;
     property Anchors;
   end;
@@ -9834,6 +9846,8 @@ type
     property StyleOverride;
     property Controller;
     property Shape;
+    property PenStyle;
+    property BrushStyle;
     property OnShapeClick;
     property OnShapePoints;
     property Align;
@@ -11216,6 +11230,7 @@ type
     property StyleOverride;
     property Controller;
     property Caption;
+    property ParentCaption;
     property TitleAlignment;
     property Align;
     property Anchors;
