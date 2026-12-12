@@ -11,6 +11,7 @@ type
     FState: TCheckBoxState;
     FAllowGrayed: Boolean;
     FAlignment: TLeftRight;
+    FWordWrap: Boolean;
     FRefitting: Boolean;   // guards the AutoSize re-fit in Invalidate against re-entry
     FClicksDisabled: Boolean;
     FOnChange: TNotifyEvent;
@@ -18,7 +19,11 @@ type
     procedure SetState(const AValue: TCheckBoxState);
     procedure SetChecked(const AValue: Boolean);
     procedure SetAlignment(const AValue: TLeftRight);
+    procedure SetWordWrap(const AValue: Boolean);
   protected
+    { #422: a wrapping box's height follows its width, so a new width re-fits AutoSize (the
+      label's DoSetBounds, the same guard). }
+    procedure DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
     { #188: as LCL's -- while it is on, a change of State fires OnChange but not OnClick. For
       code that keeps a box in step with something else (a data field, a select-all box) and
       must not run the box's click handler doing it. }
@@ -100,6 +105,17 @@ type
       宽度两种摆法完全一样(padding + 指示框 + gap + 标题),所以 CalculatePreferredSize
       不用分支。 }
     property Alignment: TLeftRight read FAlignment write SetAlignment default taRightJustify;
+    { #422: the caption wraps onto more lines in the width beside the box -- at spaces, and
+      between two CJK characters (TyWrapTextCJK, the label's wrapping). The box sits beside
+      the FIRST line, as on Windows; the lines stand as a block centred in the control, or from
+      its top when they are taller than it. Off by default, and then nothing changes: one line,
+      cut with '...'. With AutoSize the control keeps its width and takes the height its lines
+      need (without WordWrap AutoSize fits the width only). VCL: TButtonControl.WordWrap. }
+    property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
+    { #422: the height this box needs at AWidth (device px), as AutoSize would size it: the
+      caption wrapped in what AWidth leaves beside the box (WordWrap), or one line, plus the
+      padding, and never less than the box. What a group lays its rows out with. }
+    function PreferredHeightAt(AWidth: Integer): Integer;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   protected
     property Checked: Boolean read GetChecked write SetChecked default False;
@@ -170,6 +186,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TTyCustomRadioButton = class(TTyCustomControl, ITyActionCheckable)
@@ -178,14 +195,18 @@ type
     FChecked: Boolean;
     FGroupIndex: Integer;
     FAlignment: TLeftRight;
+    FWordWrap: Boolean;
     FRefitting: Boolean;   // guards the AutoSize re-fit in Invalidate against re-entry
     FClicksDisabled: Boolean;
     FOnChange: TNotifyEvent;
     procedure SetChecked(const AValue: Boolean);
     procedure SetAlignment(const AValue: TLeftRight);
     procedure SetGroupIndex(const AValue: Integer);
+    procedure SetWordWrap(const AValue: Boolean);
     procedure UncheckSiblings;
   protected
+    { #422: see TTyCustomCheckBox.DoSetBounds. }
+    procedure DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
     { #188: as TTyCustomCheckBox.ClicksDisabled. }
     property ClicksDisabled: Boolean read FClicksDisabled write FClicksDisabled;
     { #172: ITyActionCheckable -- an action's Checked and GroupIndex drive it. }
@@ -233,6 +254,10 @@ type
     { 圆点在标题的哪一侧 —— 见 TTyCheckBox.Alignment,同名同型同默认值
       (LCL 在 TRadioButton 上转发的是同一个 TCustomCheckBox.Alignment)。 }
     property Alignment: TLeftRight read FAlignment write SetAlignment default taRightJustify;
+    { #422: as TTyCheckBox.WordWrap -- the dot sits beside the first line. }
+    property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
+    { #422: as TTyCheckBox.PreferredHeightAt, with the dot's --radio-* tokens. }
+    function PreferredHeightAt(AWidth: Integer): Integer;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   protected
     property Checked: Boolean read FChecked write SetChecked default False;
@@ -300,6 +325,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 implementation
 
@@ -350,6 +376,76 @@ begin
   if rw > AWidth then AWidth := rw;
   if AWidth < 0 then AWidth := 0;
   if AHeight < 1 then AHeight := 1;
+end;
+
+{ #422, shared by the check box and the radio button: the height of ACaption (marks taken out)
+  wrapped at AWrapPx -- TyMeasureTextBlock, so the cached block measure the label uses, with the
+  theme's --line-height. AWrapPx <= 0 = the author's lines only, unwrapped. An empty caption is
+  still one line tall, as MeasureOneLineCaption has it. }
+function WrappedCaptionHeight(AController: TTyCustomStyleController;
+  const ACaption, AFontName: string; AFontSize, AWeight, APPI, AWrapPx: Integer): Integer;
+var
+  disp: string;
+  mp, w: Integer;
+begin
+  TyParseMnemonic(ACaption, disp, mp);
+  if disp = '' then disp := ' ';
+  TyMeasureTextBlock(disp, AFontName, AFontSize, AWeight, APPI, AWrapPx,
+    TyLineHeight(AController), w, Result);
+  if Result < 1 then Result := 1;
+end;
+
+{ #422: the lines RenderTo draws for a wrapping caption: ADisp wrapped at AWidthPx on the canvas
+  TyMeasureTextBlock wraps on (so the drawn lines are the measured lines), the line box, and the
+  top of the block -- centred between ATop and ABottom, or at ATop when taller. }
+procedure LayoutWrappedCaption(AController: TTyCustomStyleController;
+  const ADisp, AFontName: string; AFontSize, AWeight, APPI, AWidthPx, ATop, ABottom: Integer;
+  ALines: TStrings; out ALineH, ABlockTop: Integer);
+var
+  Meas: TBitmap;
+  blockH: Integer;
+begin
+  Meas := TBitmap.Create;
+  try
+    Meas.SetSize(1, 1);
+    TyConfigureMeasureFont(Meas.Canvas, AFontName, AFontSize, AWeight, APPI);
+    ALineH := TyLineHeight(AController);
+    if ALineH > 0 then
+      ALineH := MulDiv(ALineH, APPI, 96)
+    else
+      ALineH := TyNaturalLineHeight(Meas.Canvas);
+    if ALineH < 1 then ALineH := 1;
+    if AWidthPx < 1 then AWidthPx := 1;
+    TyWrapTextCJK(ADisp, AWidthPx, Meas.Canvas, ALines);
+  finally
+    Meas.Free;
+  end;
+  if ALines.Count = 0 then ALines.Add('');
+  blockH := ALines.Count * ALineH;
+  if blockH < ABottom - ATop then
+    ABlockTop := ATop + (ABottom - ATop - blockH) div 2
+  else
+    ABlockTop := ATop;
+end;
+
+{ #422: the lines LayoutWrappedCaption made, drawn from ABlockTop down in the strip
+  [ALeft, ARight), each in its own line box, the mnemonic's underline on the line it fell on.
+  A line wholly below ABottom is not drawn. }
+procedure DrawWrappedCaption(P: TTyPainter; ALines: TStrings; const ADisp: string;
+  AMnemonicPos, ALeft, ARight, ABlockTop, ABottom, ALineH: Integer;
+  const AFontName: string; AFontSize, AWeight: Integer; AColor: TTyColor; AAlign: TAlignment);
+var
+  i, accLine, accPos, ap: Integer;
+  r: TRect;
+begin
+  TyAccelPosInLines(ADisp, AMnemonicPos, ALines, accLine, accPos);
+  for i := 0 to ALines.Count - 1 do
+  begin
+    r := Rect(ALeft, ABlockTop + i * ALineH, ARight, ABlockTop + (i + 1) * ALineH);
+    if r.Top >= ABottom then Break;
+    if i = accLine then ap := TyAccelGatePos(accPos) else ap := 0;
+    P.DrawText(r, ALines[i], AFontName, AFontSize, AWeight, AColor, AAlign, tlCenter, False, ap);
+  end;
 end;
 
 { TTyCustomCheckBox }
@@ -487,10 +583,11 @@ var
   P: TTyPainter;
   S, FrameS, CaptionS: TTyStyleSet;
   ContentRect, BoxRect, TextRect, FullRect: TRect;
-  BoxSize, Gap, BoxTop: Integer;
+  BoxSize, Gap, BoxTop, lineH, blockTop: Integer;
   TextAlign, SideAlign: TAlignment;
   disp: string;
   mp: Integer;
+  Lines: TStringList;
 begin
   P := TTyPainter.Create;
   try
@@ -541,13 +638,6 @@ begin
       BoxRect := Rect(ContentRect.Right - BoxSize, BoxTop, ContentRect.Right, BoxTop + BoxSize)
     else
       BoxRect := Rect(ContentRect.Left, BoxTop, ContentRect.Left + BoxSize, BoxTop + BoxSize);
-    P.FillBackground(BoxRect, S.Background, S.BorderRadius, True);
-    P.StrokeBorder(BoxRect, S.BorderRadius, S.BorderWidth, S.BorderColor);
-    // v3/C5: the check/indeterminate glyph is theme-overridable with an icon-font codepoint.
-    case FState of
-      cbChecked: TyDrawGlyph(P, ActiveController, BoxRect, '--glyph-check', tgCheck, S.TextColor, 2);
-      cbGrayed:  TyDrawGlyph(P, ActiveController, BoxRect, '--glyph-check-indeterminate', tgCheckIndeterminate, S.TextColor, 2);
-    end;
     // The caption takes the strip left over, hugging the indicator from whichever side it
     // is on — so the pair reads as one unit at either alignment instead of drifting apart.
     // The strip is a PHYSICAL rect, so it follows SideAlign; TextAlign is a LOGICAL one the
@@ -566,8 +656,36 @@ begin
     else
       TextAlign := taLeftJustify;
     TyParseMnemonic(Caption, disp, mp);
-    P.DrawText(TextRect, disp, S.FontName, ResolveFontSize(S), S.FontWeight,
-      CaptionS.TextColor, TextAlign, tlCenter, True, TyAccelGatePos(mp));
+    Lines := nil;
+    try
+      if FWordWrap then
+      begin
+        { #422: the caption's lines first, then the box beside the FIRST line -- one line puts
+          it where it always was, the middle of the content. }
+        Lines := TStringList.Create;
+        LayoutWrappedCaption(ActiveController, disp, S.FontName, ResolveFontSize(S),
+          S.FontWeight, APPI, TextRect.Right - TextRect.Left, ContentRect.Top,
+          ContentRect.Bottom, Lines, lineH, blockTop);
+        BoxTop := blockTop + (lineH - BoxSize) div 2;
+        BoxRect := Rect(BoxRect.Left, BoxTop, BoxRect.Right, BoxTop + BoxSize);
+      end;
+      P.FillBackground(BoxRect, S.Background, S.BorderRadius, True);
+      P.StrokeBorder(BoxRect, S.BorderRadius, S.BorderWidth, S.BorderColor);
+      // v3/C5: the check/indeterminate glyph is theme-overridable with an icon-font codepoint.
+      case FState of
+        cbChecked: TyDrawGlyph(P, ActiveController, BoxRect, '--glyph-check', tgCheck, S.TextColor, 2);
+        cbGrayed:  TyDrawGlyph(P, ActiveController, BoxRect, '--glyph-check-indeterminate', tgCheckIndeterminate, S.TextColor, 2);
+      end;
+      if FWordWrap then
+        DrawWrappedCaption(P, Lines, disp, mp, TextRect.Left, TextRect.Right, blockTop,
+          ContentRect.Bottom, lineH, S.FontName, ResolveFontSize(S), S.FontWeight,
+          CaptionS.TextColor, TextAlign)
+      else
+        P.DrawText(TextRect, disp, S.FontName, ResolveFontSize(S), S.FontWeight,
+          CaptionS.TextColor, TextAlign, tlCenter, True, TyAccelGatePos(mp));
+    finally
+      Lines.Free;
+    end;
     // Focus ring on top, hugging the control's OUTER edge — NOT the themed inward offset,
     // which lands under the indicator box. Frames the whole control and is never clipped.
     if (tpOutline in S.Present) and (S.OutlineWidth > 0) then
@@ -600,6 +718,15 @@ var
   S: TTyStyleSet;
   ppi, tw, th, boxSize, gap: Integer;
 begin
+  if FWordWrap then
+  begin
+    { #422: wrapping, the width is the author's -- it is where the caption wraps -- and the
+      height is what its lines need there (the label's split: ShouldAutoAdjust then scales the
+      width with the DPI, as it does for any axis answered 0). }
+    PreferredWidth := 0;
+    PreferredHeight := PreferredHeightAt(Width);
+    Exit;
+  end;
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
@@ -630,6 +757,22 @@ begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
+  boxSize := MulDiv(ActiveController.Metric('--checkbox-size', TyCheckBoxBox), ppi, 96);
+  padH := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
+  if FWordWrap then
+  begin
+    { #422, the label's wrapping floor (TTyLabel.DoUpdateSizeConstraints): no floor at the
+      caption's width -- a wrapping box is MEANT to be narrower than its caption -- only at the
+      box and its gap, the part that cannot wrap; and a height floor that does not move with
+      the width: the author's lines, unwrapped. Any width can only add lines. }
+    Constraints.MinWidth := MulDiv(S.Padding.Left + S.Padding.Right, ppi, 96) + boxSize +
+      MulDiv(ActiveController.Metric('--checkbox-gap', TyCheckBoxGap), ppi, 96);
+    minH := WrappedCaptionHeight(ActiveController, Caption, S.FontName, ResolveFontSize(S),
+      S.FontWeight, ppi, 0) + padH;
+    if boxSize > minH then minH := boxSize;
+    Constraints.MinHeight := minH;
+    Exit;
+  end;
   { 宽度直接问 CalculatePreferredSize —— 那里已经是 RenderTo 的排布
     (padding.Left | 指示框 | gap | 标题 | padding.Right)。在这里把同一条式子再抄一遍,
     就是给"预留的"和"画出来的"留下走偏的机会。 }
@@ -641,12 +784,57 @@ begin
     底部那一行。指示框是按控件中线摆的(它可以占用 padding,一直如此),所以它只要求控件
     本身别比它矮;两者取大的那个。 }
   MeasureCaption(ppi, tw, th);
-  padH := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
-  boxSize := MulDiv(ActiveController.Metric('--checkbox-size', TyCheckBoxBox), ppi, 96);
   minH := th + padH;
   if boxSize > minH then minH := boxSize;
   Constraints.MinWidth := prefW;
   Constraints.MinHeight := minH;
+end;
+
+procedure TTyCustomCheckBox.SetWordWrap(const AValue: Boolean);
+begin
+  if FWordWrap = AValue then Exit;
+  FWordWrap := AValue;
+  { The floor means another thing on each side of the flag, and an AutoSize box fits the
+    other axis: Invalidate refreshes the floor first and then re-fits (see there). }
+  Invalidate;
+end;
+
+procedure TTyCustomCheckBox.DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+var
+  WidthChanged: Boolean;
+begin
+  WidthChanged := AWidth <> Width;
+  inherited DoSetBounds(ALeft, ATop, AWidth, AHeight);
+  if WidthChanged and FWordWrap and AutoSize then
+  begin
+    InvalidatePreferredSize;
+    AdjustSize;
+  end;
+end;
+
+function TTyCustomCheckBox.PreferredHeightAt(AWidth: Integer): Integer;
+var
+  S: TTyStyleSet;
+  ppi, boxSize, gap, textW, tw, th: Integer;
+begin
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  S := CurrentStyle;
+  boxSize := MulDiv(ActiveController.Metric('--checkbox-size', TyCheckBoxBox), ppi, 96);
+  gap := MulDiv(ActiveController.Metric('--checkbox-gap', TyCheckBoxGap), ppi, 96);
+  if FWordWrap then
+  begin
+    { RenderTo's strip, side by side: each padding scaled on its own, as P.Scale does. }
+    textW := AWidth - MulDiv(S.Padding.Left, ppi, 96) - MulDiv(S.Padding.Right, ppi, 96) -
+      boxSize - gap;
+    if textW < 1 then textW := 1;
+    th := WrappedCaptionHeight(ActiveController, Caption, S.FontName, ResolveFontSize(S),
+      S.FontWeight, ppi, textW);
+  end
+  else
+    MeasureCaption(ppi, tw, th);
+  Result := th + MulDiv(S.Padding.Top, ppi, 96) + MulDiv(S.Padding.Bottom, ppi, 96);
+  if boxSize > Result then Result := boxSize;
 end;
 
 procedure TTyCustomCheckBox.TextChanged;
@@ -836,10 +1024,11 @@ var
   P: TTyPainter;
   S, FrameS, CaptionS: TTyStyleSet;
   ContentRect, DotRect, TextRect, FullRect: TRect;
-  BoxSize, Gap, DotRadiusLogical, DotTop: Integer;
+  BoxSize, Gap, DotRadiusLogical, DotTop, lineH, blockTop: Integer;
   TextAlign, SideAlign: TAlignment;
   disp: string;
   mp: Integer;
+  Lines: TStringList;
 begin
   P := TTyPainter.Create;
   try
@@ -882,16 +1071,6 @@ begin
       DotRect := Rect(ContentRect.Right - BoxSize, DotTop, ContentRect.Right, DotTop + BoxSize)
     else
       DotRect := Rect(ContentRect.Left, DotTop, ContentRect.Left + BoxSize, DotTop + BoxSize);
-    // FillBackground/StrokeBorder take a LOGICAL radius (they Scale() internally),
-    // so cap the token (S.BorderRadius, logical) against the dot's LOGICAL half-side.
-    // The dot box is P.Scale(TyCheckBoxBox) device wide → logical half = MulDiv(BoxSize,96,APPI) div 2,
-    // which is 8 at 96ppi. Default TyRadioButton border-radius:8px → Min(8,8)=8 → circle
-    // unchanged; only a SMALLER theme radius squares the corners.
-    DotRadiusLogical := TyClampRadius(S.BorderRadius, MulDiv(BoxSize, 96, APPI) div 2);
-    P.FillBackground(DotRect, S.Background, DotRadiusLogical, True);
-    P.StrokeBorder(DotRect, DotRadiusLogical, S.BorderWidth, S.BorderColor);
-    if FChecked then
-      TyDrawGlyph(P, ActiveController, DotRect, '--glyph-radio', tgRadioDot, S.TextColor, 2);
     // Physical strip from SideAlign, logical text alignment from FAlignment -- see
     // TTyCheckBox.RenderTo for why the two branch conditions differ on purpose.
     if SideAlign = taLeftJustify then
@@ -906,8 +1085,38 @@ begin
     else
       TextAlign := taLeftJustify;
     TyParseMnemonic(Caption, disp, mp);
-    P.DrawText(TextRect, disp, S.FontName, ResolveFontSize(S), S.FontWeight,
-      CaptionS.TextColor, TextAlign, tlCenter, True, TyAccelGatePos(mp));
+    Lines := nil;
+    try
+      if FWordWrap then
+      begin
+        { #422: see TTyCheckBox.RenderTo -- the dot beside the first line. }
+        Lines := TStringList.Create;
+        LayoutWrappedCaption(ActiveController, disp, S.FontName, ResolveFontSize(S),
+          S.FontWeight, APPI, TextRect.Right - TextRect.Left, ContentRect.Top,
+          ContentRect.Bottom, Lines, lineH, blockTop);
+        DotTop := blockTop + (lineH - BoxSize) div 2;
+        DotRect := Rect(DotRect.Left, DotTop, DotRect.Right, DotTop + BoxSize);
+      end;
+      // FillBackground/StrokeBorder take a LOGICAL radius (they Scale() internally),
+      // so cap the token (S.BorderRadius, logical) against the dot's LOGICAL half-side.
+      // The dot box is P.Scale(TyCheckBoxBox) device wide → logical half = MulDiv(BoxSize,96,APPI) div 2,
+      // which is 8 at 96ppi. Default TyRadioButton border-radius:8px → Min(8,8)=8 → circle
+      // unchanged; only a SMALLER theme radius squares the corners.
+      DotRadiusLogical := TyClampRadius(S.BorderRadius, MulDiv(BoxSize, 96, APPI) div 2);
+      P.FillBackground(DotRect, S.Background, DotRadiusLogical, True);
+      P.StrokeBorder(DotRect, DotRadiusLogical, S.BorderWidth, S.BorderColor);
+      if FChecked then
+        TyDrawGlyph(P, ActiveController, DotRect, '--glyph-radio', tgRadioDot, S.TextColor, 2);
+      if FWordWrap then
+        DrawWrappedCaption(P, Lines, disp, mp, TextRect.Left, TextRect.Right, blockTop,
+          ContentRect.Bottom, lineH, S.FontName, ResolveFontSize(S), S.FontWeight,
+          CaptionS.TextColor, TextAlign)
+      else
+        P.DrawText(TextRect, disp, S.FontName, ResolveFontSize(S), S.FontWeight,
+          CaptionS.TextColor, TextAlign, tlCenter, True, TyAccelGatePos(mp));
+    finally
+      Lines.Free;
+    end;
     // Focus ring on top, hugging the control's OUTER edge — NOT the themed inward offset,
     // which lands under the indicator box. Frames the whole control and is never clipped.
     if (tpOutline in S.Present) and (S.OutlineWidth > 0) then
@@ -939,6 +1148,13 @@ var
   S: TTyStyleSet;
   ppi, tw, th, boxSize, gap: Integer;
 begin
+  if FWordWrap then
+  begin
+    { #422: see TTyCheckBox.CalculatePreferredSize. }
+    PreferredWidth := 0;
+    PreferredHeight := PreferredHeightAt(Width);
+    Exit;
+  end;
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
@@ -965,16 +1181,71 @@ begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
+  padH := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
+  dotSize := MulDiv(ActiveController.Metric('--radio-size', TyCheckBoxBox), ppi, 96);
+  if FWordWrap then
+  begin
+    { #422: see TTyCheckBox.DoUpdateSizeConstraints -- the dot and its gap, the author's lines. }
+    Constraints.MinWidth := MulDiv(S.Padding.Left + S.Padding.Right, ppi, 96) + dotSize +
+      MulDiv(ActiveController.Metric('--radio-gap', TyCheckBoxGap), ppi, 96);
+    minH := WrappedCaptionHeight(ActiveController, Caption, S.FontName, ResolveFontSize(S),
+      S.FontWeight, ppi, 0) + padH;
+    if dotSize > minH then minH := dotSize;
+    Constraints.MinHeight := minH;
+    Exit;
+  end;
   prefW := 0;
   prefH := 0;
   CalculatePreferredSize(prefW, prefH, True);
   MeasureCaption(ppi, tw, th);
-  padH := MulDiv(S.Padding.Top + S.Padding.Bottom, ppi, 96);
-  dotSize := MulDiv(ActiveController.Metric('--radio-size', TyCheckBoxBox), ppi, 96);
   minH := th + padH;
   if dotSize > minH then minH := dotSize;
   Constraints.MinWidth := prefW;
   Constraints.MinHeight := minH;
+end;
+
+procedure TTyCustomRadioButton.SetWordWrap(const AValue: Boolean);
+begin
+  if FWordWrap = AValue then Exit;
+  FWordWrap := AValue;
+  Invalidate;   // the floor first, then AutoSize -- see TTyCheckBox.SetWordWrap
+end;
+
+procedure TTyCustomRadioButton.DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+var
+  WidthChanged: Boolean;
+begin
+  WidthChanged := AWidth <> Width;
+  inherited DoSetBounds(ALeft, ATop, AWidth, AHeight);
+  if WidthChanged and FWordWrap and AutoSize then
+  begin
+    InvalidatePreferredSize;
+    AdjustSize;
+  end;
+end;
+
+function TTyCustomRadioButton.PreferredHeightAt(AWidth: Integer): Integer;
+var
+  S: TTyStyleSet;
+  ppi, dotSize, gap, textW, tw, th: Integer;
+begin
+  ppi := Font.PixelsPerInch;
+  if ppi <= 0 then ppi := 96;
+  S := CurrentStyle;
+  dotSize := MulDiv(ActiveController.Metric('--radio-size', TyCheckBoxBox), ppi, 96);
+  gap := MulDiv(ActiveController.Metric('--radio-gap', TyCheckBoxGap), ppi, 96);
+  if FWordWrap then
+  begin
+    textW := AWidth - MulDiv(S.Padding.Left, ppi, 96) - MulDiv(S.Padding.Right, ppi, 96) -
+      dotSize - gap;
+    if textW < 1 then textW := 1;
+    th := WrappedCaptionHeight(ActiveController, Caption, S.FontName, ResolveFontSize(S),
+      S.FontWeight, ppi, textW);
+  end
+  else
+    MeasureCaption(ppi, tw, th);
+  Result := th + MulDiv(S.Padding.Top, ppi, 96) + MulDiv(S.Padding.Bottom, ppi, 96);
+  if dotSize > Result then Result := dotSize;
 end;
 
 procedure TTyCustomRadioButton.TextChanged;

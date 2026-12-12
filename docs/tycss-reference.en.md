@@ -601,6 +601,7 @@ or in the `StyleOverride` of one track bar.
 | `--track-thumb-length` | length | `12px` | The size of the thumb along the track. |
 | `--track-thumb-thickness` | length | fills the track's band | The size of the thumb across the track. More than the band is the band. |
 | `--track-thumb-radius` | length | the `border-radius` of the `TyTrackThumb` rule | The corner radius of the thumb. |
+| `--track-tip-gap` | length | `4px` | How far the value tip shown while a thumb is dragged (`PositionToolTip`, #425) stands from the thumb. The tip itself is the themed hint, styled by `TyHint`. The multi-thumb sliders read it too. |
 
 A circle: as long as it is thick, with the default radius.
 
@@ -1430,8 +1431,8 @@ The following seven keys share one rule block (transparent background + `--on-su
 | typeKey | What it paints | Resolved by |
 |---|---|---|
 | `TyLabel` | Static caption text | `TTyLabel`, `TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands) | `TTyHtmlLabel` |
-| `TyLinkLabel` | The link label's **box** (font/content, not the link ink) | `TTyLinkLabel` |
+| `TyHtmlLabel` | Rich text block (drawn run by run, underline/strikethrough bands); the `:focus` `outline` is drawn round the link that has the keyboard (#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | The link label's **box** (font/content, not the link ink); the `:focus` `outline` is drawn round the link's text (#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | Text with a drop shadow | `TTyShadowLabel` |
 | `TyGlowLabel` | Text with a glow | `TTyGlowLabel` |
 | `TyDivider` | Divider line and its embedded caption | `TTyDivider` |
@@ -1476,6 +1477,7 @@ States: `:disabled` only (`opacity`).
 | `TyRadioButton` | The radio circle | `TTyRadioButton` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleSwitch` | The switch track (`:active` is added while `Checked=True`) | `TTyToggleSwitch` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleKnob` | The switch knob (a tier-a colored surface) | `TTyToggleSwitch` | none |
+| `TyToggleSwitchState` | The state text beside a switch (`ShowStateCaption`, #424); `:active` is added while it is on. Whatever the rule leaves out (the ink, the font) is the switch's own, so a switch with `.on-titlebar` needs no rule of its own; the default theme sets only `font-weight` | `TTyToggleSwitch` | `:active` `:disabled` |
 | `TyTrackBar` | Slider track | `TTyTrackBar` | `:focus` `:disabled` |
 | `TyRangeTrackBar` / `TyMultiTrackBar` / `TyGradientTrackBar` | The multi-thumb sliders themselves; parent key `TyTrackBar`, so without rules of their own they look like `TTyTrackBar` | `TTyRangeTrackBar` / `TTyMultiTrackBar` / `TTyGradientTrackBar` | `:focus` `:disabled` |
 | `TyTrackThumb` | Slider thumb (tier-a). The `:focus` `outline` is drawn **inside** the thumb (`outline-offset` moves it in); the default theme draws a ring in `--on-accent`. The multi-thumb sliders add two variants after a thumb's own class: `.removing` (a thumb dragged off the track that goes on release; the control multiplies its `opacity` into that thumb's colours, `--disabled-opacity` in the default theme) and `.stop` (a stop of `TTyGradientTrackBar`, filled with its own colour; the default theme gives it a 1px `--on-surface` edge). A theme that writes its own `TyTrackThumb` rules has to write these two as well (§8.1) | `TTyTrackBar`, `TTyRangeTrackBar`, `TTyMultiTrackBar`, `TTyGradientTrackBar`, `TTyTrackEdit` | `:hover` `:active` `:focus` (the thumb the arrow keys move, while the control has the focus) |

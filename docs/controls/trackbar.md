@@ -45,6 +45,9 @@ uses tyControls.TrackBar;
 | `TickLabels` | `Boolean` | `False` | 在每条刻度外侧写上它的值，见第 6 节「刻度标签」。默认关——标签要另占一条，已经摆好的窗体不该因此变形。 |
 | `OnFormatTickLabel` | `TTyTrackTickLabelEvent` | `nil` | `procedure(Sender: TObject; AValue: Integer; var AText: string)`：画之前改写某条刻度标签的文字（「1 月」「¥100」）；改成空串就不画这一条。 |
 | `OnDrawThumb` | `TTyTrackDrawThumbEvent` | `nil` | 自己画滑块（三角形、图片、任意形状），见 [第 6 节](#自己画滑块ondrawthumb)。4.0 起。 |
+| `PositionToolTip` | `TTyTrackPositionToolTip` | `tptNone` | （#425，对应 VCL `TTrackBar.PositionToolTip`；LCL 的滑动条没有）用户拖动滑块时，旁边跟着一个显示当前值的提示。`tptNone` 不显示；`tptTop` / `tptBottom` / `tptLeft` / `tptRight` 是提示在滑块的哪一边，另一个方向上对着滑块居中，离滑块 `--track-tip-gap`。提示是库里主题化的提示框（样式 `TyHint`），不管程序用的是哪种提示窗口。键盘和滚轮移动滑块时不显示，和 Windows 一样。 |
+| `PositionToolTipFormat` | `string` | `''` | （#425）提示文字的 `Format` 模式，参数是当前值：`'%d %%'`、`'第 %d 级'`。为空时只显示数字；模式不是「一个整数」的格式（比如 `'%s'`）时也只显示数字。 |
+| `OnFormatPositionToolTip` | `TTyTrackFormatValueEvent` | — | （#425）最后决定提示文字：在 `PositionToolTipFormat` 之后调用，`AText` 改成什么就显示什么（`'低'` / `'中'` / `'高'`）。 |
 | `OnChange` | `TNotifyEvent` | `nil` | `Position` 真实变化时触发（含拖动、点击定位、方向键/翻页键步进、直接赋值）。 |
 | `TabStop` | `Boolean` | `True` | 是否参与 Tab 键导航（构造时自动置为 `True`）。 |
 | `Align` | `TAlign` | — | 父容器内的停靠方式。 |

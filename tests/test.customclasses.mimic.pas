@@ -1349,6 +1349,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenCheckComboBox = class(TTyCustomCheckComboBox)
@@ -1497,6 +1498,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property OnItemChange;
     property OnItemClick;
   end;
@@ -2726,6 +2728,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -3845,6 +3848,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -4099,6 +4103,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
     property DataField;
     property DataSource;
   end;
@@ -4160,6 +4166,9 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
     property DataField;
     property DataSource;
     property ReadOnly;
@@ -5933,6 +5942,9 @@ type
     property MaxThumbs;
     property OnThumbRemoving;
     property OnEditStopColor;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenGridCell = class(TTyCustomGridCell)
@@ -6607,6 +6619,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
   end;
 
   TGenLabeledEdit = class(TTyCustomLabeledEdit)
@@ -6755,6 +6769,14 @@ type
     property OnContextPopup;
     property OnResize;
     property OnChangeBounds;
+    property TabStop;
+    property TabOrder;
+    property OnEnter;
+    property OnExit;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
     property AutoSize;
     property DragMode;
     property DragKind;
@@ -7553,6 +7575,9 @@ type
     property MinThumbs;
     property MaxThumbs;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenNativeStyler = class(TTyCustomNativeStyler)
@@ -8428,6 +8453,7 @@ type
     property Align;
     property Anchors;
     property OnChange;
+    property WordWrap;
   end;
 
   TGenRadioGroup = class(TTyCustomRadioGroup)
@@ -8500,6 +8526,7 @@ type
     property Items;
     property Columns;
     property ColumnLayout;
+    property WordWrap;
     property ItemIndex;
     property OnSelectionChanged;
     property OnItemEnter;
@@ -8587,6 +8614,9 @@ type
     property DraggableRanges;
     property NewRangeWidth;
     property OnThumbRemoving;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenRating = class(TTyCustomRating)
@@ -11176,6 +11206,10 @@ type
     property OnChange;
     property Align;
     property Anchors;
+    property StateCaptions;
+    property ShowStateCaption;
+    property Alignment;
+    property ReadOnly;
   end;
 
   TGenToolBar = class(TTyCustomToolBar)
@@ -11790,6 +11824,9 @@ type
     property TickLabels;
     property OnFormatTickLabel;
     property OnDrawThumb;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
 
   TGenTrackEdit = class(TTyCustomTrackEdit)

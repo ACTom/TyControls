@@ -31,6 +31,8 @@ uses tyControls.CheckBox;   // TTyRadioButton 与 TTyCheckBox 共用此单元
 | `GroupIndex` | `Integer` | `0` | 分组索引。同一 `Parent` 内，只有 `GroupIndex` 相同的 `TTyRadioButton` 之间互斥。不同 `GroupIndex` 的单选按钮彼此独立，从而允许同一父容器内并存多个互斥组，无需为每组使用独立容器。运行时把一个**已选中**的单选按钮改到另一组，它成为那一组唯一选中的一个（组里其余的取消选中）。 |
 | `Caption` | `string` | `''` | 单选按钮右侧显示的文字标签 |
 | `Alignment` | `TLeftRight` | `taRightJustify` | **（API parity 新增）** 圆点在标题的哪一侧，与 [`TTyCheckBox.Alignment`](checkbox.md) 同名同型同默认值（LCL 在 `TRadioButton` 上转发的就是同一个 `TCustomCheckBox.Alignment`）：`taRightJustify`（默认）= 圆点在左、标题在右；`taLeftJustify` = 圆点挪到**右边**，标题靠着它右对齐。类型 `TLeftRight` 是 `TAlignment` 的子界（只有 `taLeftJustify` / `taRightJustify`），来自 FPC 的 `classesh.inc`。两种摆法宽度完全一样，尺寸不受影响。 |
+| `WordWrap` | `Boolean` | `False` | 标题在圆点旁边的那一条里自动换行（#422，对应 VCL 的 `WordWrap`）：在空格处断行，中文在字与字之间断行（和 `TTyLabel` 用同一套断行规则）。圆点对齐第一行，和 Windows 一样；几行文字作为一块在控件里垂直居中，比控件高时从顶上排起。开了 `AutoSize` 时宽度保持不变，高度长到放下所有行（不换行时 `AutoSize` 只管宽度）。最小宽度只剩圆点加间距，最小高度按文字里原本的换行算。关着（默认）时一切照旧：一行，放不下用 `...` 截断。 |
+| `PreferredHeightAt(AWidth)` | 方法 | — | 在宽度 `AWidth` 下需要的高度（像素），和 `AutoSize` 算出来的一样；单选组、复选组按它给每一行定高。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled`，控件不响应交互 |
 | `Font` | `TFont` | 系统默认 | 传递 PPI 给渲染器；字体族与大小优先由主题控制 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式 |

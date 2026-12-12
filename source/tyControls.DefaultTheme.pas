@@ -508,6 +508,7 @@ begin
     '  --toolwindow-tab-area-min: 50px;' + LineEnding +
     '  --toolwindow-tab-pad: 10px;' + LineEnding +
     '  --track-remove-distance: 24px;' + LineEnding +
+    '  --track-tip-gap: 4px;' + LineEnding +
     '  --transfer-arrow-margin: 3px;' + LineEnding +
     '  --transfer-arrow-size: 12px;' + LineEnding +
     '  --transfer-button-gap: 6px;' + LineEnding +
@@ -563,6 +564,9 @@ begin
     '  font-weight: var(--font-weight-normal);' + LineEnding +
     '}' + LineEnding +
     'TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: var(--disabled-opacity); }' + LineEnding +
+    '/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,' + LineEnding +
+    '   with TabStop on) -- drawn round the link''s text, outline-offset from it (negative = out). */' + LineEnding +
+    'TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
     '' + LineEnding +
     'TyEdit {' + LineEnding +
     '  background: var(--input-bg);' + LineEnding +
@@ -1068,6 +1072,10 @@ begin
     'TyScrollThumb:hover  { background: var(--scroll-handle-hover); }' + LineEnding +
     'TyScrollThumb:active { background: var(--accent); }' + LineEnding +
     'TyToggleKnob  { background: #FFFFFF; border-radius: var(--radius-round); }' + LineEnding +
+    '/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.' + LineEnding +
+    '   What this rule leaves out -- the ink, the font -- is the switch''s own, so a switch with .on-titlebar' + LineEnding +
+    '   keeps its title-bar ink without a rule of its own. */' + LineEnding +
+    'TyToggleSwitchState { font-weight: var(--font-weight-normal); }' + LineEnding +
     '' + LineEnding +
     '/* 数字角标 (TTyButton badge): 默认 accent 蓝胶囊;padding 上下0、左右4 留横向呼吸。 */' + LineEnding +
     'TyBadge {' + LineEnding +

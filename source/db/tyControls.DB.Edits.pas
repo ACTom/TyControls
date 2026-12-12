@@ -432,6 +432,8 @@ type
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure SetName(const AValue: TComponentName); override;
     procedure Loaded; override;
+    { False: see ShowAccelChar below. }
+    class function DefaultShowAccelChar: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -441,6 +443,11 @@ type
     property DataField: string read GetDataField write SetDataField;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Caption stored False;
+    { OFF here, as VCL's TDBText sets it (LCL's TDBText keeps the label's True): the text is the
+      field's, so an '&' in it is a character to show, not an accelerator -- with it on, 'AT&T'
+      came out as 'ATT' with an underline. A migrated VCL form never stores the property, so the
+      default has to be VCL's. Turn it on for a field that really holds a mnemonic. }
+    property ShowAccelChar default False;
   end;
 
   { TTyDBText publishes TTyCustomDBText's properties; everything lives in TTyCustomDBText. }
@@ -493,6 +500,8 @@ type
     property WordWrap;
     property Transparent;
     property FocusControl;
+    property EllipsisPosition;
+    property ShowAccelChar;
     property DataField;
     property DataSource;
   end;
@@ -1763,6 +1772,11 @@ begin
   FDataLink.OnDataChange := nil;
   FreeAndNil(FDataLink);
   inherited Destroy;
+end;
+
+class function TTyCustomDBText.DefaultShowAccelChar: Boolean;
+begin
+  Result := False;   // field text is shown as it is (VCL's TDBText)
 end;
 
 function TTyCustomDBText.GetStyleTypeKey: string;

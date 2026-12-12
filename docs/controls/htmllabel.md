@@ -35,14 +35,17 @@ end;
 |---|---|
 | `Html: string` | HTML 子集文本。写它重解析 + 重排 + 重绘。 |
 | `WordWrap: Boolean` | 按宽度自动换行。默认 True。在空格处断行;中日韩文字没有空格，每个字都可以断行(与 `TTyLabel` 的折行规则相同)。比整行还宽的词(例如网址)另起一行，放不下的部分接着折到下一行;链接折开后每一段都能点。 |
-| `OnLinkClick(Sender; const AHref)` | 点击 `<a>` 链接触发。 |
+| `OnLinkClick(Sender; const AHref)` | 点击 `<a>` 链接触发;获得焦点时按 Enter / 空格打开当前链接也触发它(#426)。 |
+| `TabStop: Boolean` | 默认 False。(#426)打开后 Tab 键能进到这个标签，并在它的链接之间走：Tab / Shift+Tab 走到下一个 / 上一个链接，走过最后一个(第一个)才离开标签;方向键在链接之间走但不离开(左 / 上往回，右 / 下往前;从右到左排版时左右对调);Enter 立即打开、空格在松开时打开当前链接。用 Tab 进来落在第一个链接(Shift+Tab 落在最后一个),点击进来落在点的那个链接。当前链接外面画一圈焦点框(`TyHtmlLabel:focus` 的 `outline`);没有链接、或者焦点是点在普通文字上得来的(没有当前链接)时，框画在整个控件的内沿。`TabStop` 关着时它绝不拿焦点(`CanFocus` 为假):方向键也走不到它，点链接照常触发 `OnLinkClick`。 |
+| `FocusedLink: Integer` | (#426)键盘所在的链接,-1 表示没有。可以读写，超出范围写入 -1。 |
+| `LinkCount` / `LinkHref(i)` / `LinkIndexAt(X, Y)` | (#426)链接个数、第 i 个链接的地址、某一点上的链接(没有返回 -1)。相邻、地址相同的几段(中间夹着 `<b>`、`<br>` 也算)是同一个链接。 |
 | `AutoSize` | 按内容自适应尺寸。 |
 
 ## 主题
 
 | typeKey | 画什么 |
 |---|---|
-| `TyHtmlLabel` | 整个控件:背景(默认透明)、正文字色 `color`、`font-family`/`font-size`/`font-weight`、`padding`(内容区四边内缩)、`:disabled { opacity }`。 |
+| `TyHtmlLabel` | 整个控件:背景(默认透明)、正文字色 `color`、`font-family`/`font-size`/`font-weight`、`padding`(内容区四边内缩)、`:disabled { opacity }`;`:focus` 的 `outline` 画在键盘所在的链接外面(#426,默认 `1px var(--focus-ring)`,`outline-offset: -2px` 往外扩 2 像素)。 |
 
 `TyHtmlLabel` 是本控件自己的键,不再借 `TyLabel`。在 `themes/light.tycss` 里它与 `TyLabel`
 写在同一条规则的选择器列表中(`TyLabel, TyHtmlLabel, ... { }`),所以解析出来的值与从前逐字节

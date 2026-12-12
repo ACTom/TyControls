@@ -376,7 +376,12 @@ uses
   test.richedit.paper,
   test.listview.vcl,
   test.shell.vcl,
-  test.shell.notifier;
+  test.shell.notifier,
+  test.tylabel.ellipsis,
+  test.choices.wordwrap,
+  test.toggleswitch.state,
+  test.trackbar.tip,
+  test.linklabel.keys;
 
 type
   TTyTestRunner = class(TTestRunner)

@@ -2342,6 +2342,14 @@ msgstr ""
 msgid "TTyFormSurface is no longer needed and will be removed in TyControls 5.0. Move its controls onto the form: \"Move controls out of the Surface\" on the form's context menu at design time, or scripts/remove-form-surface.py."
 msgstr ""
 
+#: tycontrols.strconsts.rstytoggleswitchoff
+msgid "Off"
+msgstr ""
+
+#: tycontrols.strconsts.rstytoggleswitchon
+msgid "On"
+msgstr ""
+
 #: tycontrols.strconsts.rstytoolwindowactionsextra
 msgid "Unused actions area"
 msgstr ""

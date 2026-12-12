@@ -90,6 +90,7 @@ TyCaptionButton:hover  { background: alpha(var(--primary), 0.10); color: var(--i
 TyCaptionButton:active { background: alpha(var(--primary), 0.16); color: var(--ink); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage         { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 
 /* Default button = M3 "filled tonal": secondary-container fill, tonal ink, full-pill
    20px corners, compact padding, normal weight, faint level-1 elevation. */

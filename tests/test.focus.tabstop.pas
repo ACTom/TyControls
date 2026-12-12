@@ -44,7 +44,7 @@ uses
   tyControls.Transfer, tyControls.Steps,
   { non-focusable side, same extension }
   tyControls.GridPanel, tyControls.ScrollPanel, tyControls.CoolBar, tyControls.ToolBarEx,
-  tyControls.HtmlLabel, tyControls.PreviewBox, tyControls.Form,
+  tyControls.HtmlLabel, tyControls.LinkLabel, tyControls.PreviewBox, tyControls.Form,
   { the data-aware controls (tycontrols_db), both sides }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.DateTime,
   tyControls.DB.Navigator, tyControls.DB.Grid;
@@ -386,11 +386,15 @@ begin
     { The colour tool button is a tool button (#298): the same reason. }
     TTyColorToolButton,
     { TTyHtmlLabel renders markup; it is a LABEL, so it stays out of the focus order like
-      every other label (TTyLinkLabel and friends are graphic controls and cannot be here at
+      every other label (TTyShadowLabel and friends are graphic controls and cannot be here at
       all — this table only holds windowed classes). Its constructor says so explicitly,
       tyControls.HtmlLabel.pas:366, because it descends from TTyCustomControl rather than
       from a label base and would otherwise just inherit LCL's False by accident. }
     TTyHtmlLabel,
+    { #426: TTyLinkLabel is windowed now so that its link CAN take the keyboard, but it stays
+      out of the Tab order until the author puts it there, as VCL's TLinkLabel (TabStop
+      False): a form built before keeps its Tab order. }
+    TTyLinkLabel,
     { TTyPreviewBox displays a rendering; there is nothing to type into it and nothing its
       arrow keys would move. }
     TTyPreviewBox,

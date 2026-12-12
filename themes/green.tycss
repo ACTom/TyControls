@@ -80,6 +80,9 @@ TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyChar
   font-weight: 400;
 }
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: 0.5; }
+/* #426: the ring round the LINK that has the keyboard (a link label, or a link of an HTML label,
+   with TabStop on) -- drawn round the link's text, outline-offset from it (negative = out). */
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }
 
 TyEdit {
   background: alpha(#FFFFFF, 0);
@@ -398,6 +401,10 @@ TyScrollThumb { background: alpha(var(--on-surface), 0.50); border-radius: 4px; 
 TyScrollThumb:hover  { background: alpha(var(--on-surface), 0.65); }
 TyScrollThumb:active { background: var(--accent); }
 TyToggleKnob  { background: #FFFFFF; border-radius: 12px; }
+/* #424: the On / Off text a TTyToggleSwitch shows beside itself (ShowStateCaption); tysActive (:active) while on.
+   What this rule leaves out -- the ink, the font -- is the switch's own, so a switch with .on-titlebar
+   keeps its title-bar ink without a rule of its own. */
+TyToggleSwitchState { font-weight: 400; }
 
 /* 数字角标 (TTyButton badge): accent 绿胶囊。 */
 TyBadge {

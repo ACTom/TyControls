@@ -30,6 +30,10 @@ uses tyControls.ToggleSwitch;
 |------|------|--------|------|
 | `Checked` | `Boolean` | `False` | 当前开关状态。写入时若值变化则触发重绘并调用 `OnChange`（已定义 `default False`，可参与 DFM 差量存储）。挂了 `Action` 时跟着动作的 `Checked` 走；鼠标点击和空格键都会执行动作并触发 `OnClick`。 |
 | `Caption` | `string` | `''` | **（API parity 新增）** 开关**右侧**的文字标签，就是控件本身的 `Caption`（所以动作的标题会显示出来）；放到窗体上时不会自动取成控件名。为空（默认）时只渲染裸开关；非空时开关被约束到左侧固定宽度区（按高度推导的 44:24 比例），文字在右侧左对齐、垂直居中绘制。 |
+| `ShowStateCaption` | `Boolean` | `False` | （#424，对应 VCL 的同名属性）在开关旁边显示状态文字：开着显示 `StateCaptions.CaptionOn`，关着显示 `CaptionOff`。状态文字紧挨着开关，`Caption`（有的话）排在它后面；状态文字那一格按两句里较宽的那句留宽度，所以拨动开关时后面的标题不会跟着挪。`AutoSize` 和最小宽度都把这一格算进去。默认关（VCL 默认开）：已经放在窗体上的开关不会凭空多出文字。 |
+| `StateCaptions` | `TTyToggleSwitchStateCaptions` | `CaptionOn = '开'/'On'`、`CaptionOff = '关'/'Off'` | （#424）两句状态文字。默认值来自资源字符串 `rsTyToggleSwitchOn` / `rsTyToggleSwitchOff`，跟着库的翻译走；只有改过的那句才写进窗体文件，所以英文界面设计的窗体在中文下显示中文。 |
+| `Alignment` | `TLeftRight` | `taRightJustify` | （#424，VCL 和复选框都用这个名字和类型）文字在哪一边。`taRightJustify`（默认，和以前一样）：开关在左边，文字在右边；`taLeftJustify`：开关挪到**右边缘**，状态文字紧挨在它左边，`Caption` 从左边缘开始——就是设置页里常见的「Wi-Fi ……… 开 [开关]」那一行。 |
+| `ReadOnly` | `Boolean` | `False` | （#424，对应 VCL 的同名属性）用户拨不动：鼠标点击、空格键、快捷键都不起作用，也不触发 `OnChange` / `OnClick`；但外观照常（不是禁用的样子），也照样能获得焦点、在 Tab 顺序里。代码改 `Checked`、调 `Toggle` 和动作照常生效。数据感知的 `TTyDBToggleSwitch` 用自己的 `ReadOnly`（数据链接的只读）。 |
 | `OnChange` | `TNotifyEvent` | `nil` | `Checked` 值发生变化时触发（无论是点击、按键还是直接赋值）。 |
 | `Align` | `TAlign` | — | 父容器内的停靠方式。 |
 | `Anchors` | `TAnchors` | — | 锚点布局。 |

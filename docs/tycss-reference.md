@@ -577,6 +577,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 | `--track-thumb-length` | 长度 | `12px` | 滑块沿滑轨方向的大小。 |
 | `--track-thumb-thickness` | 长度 | 占满滑轨所在的带 | 滑块垂直于滑轨方向的大小。超过那条带就按带算。 |
 | `--track-thumb-radius` | 长度 | `TyTrackThumb` 规则的 `border-radius` | 滑块的圆角。 |
+| `--track-tip-gap` | 长度 | `4px` | 拖动滑块时数值提示（`PositionToolTip`，#425）离滑块多远。提示框本身是主题化的提示，样式在 `TyHint`。多滑块控件也认。 |
 
 圆形:长和厚相等,圆角用默认值。
 
@@ -1377,8 +1378,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | typeKey | 画什么 | 谁解析 |
 |---|---|---|
 | `TyLabel` | 静态标题文字 | `TTyLabel`、`TTyLabeledEdit.EditLabel` |
-| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带) | `TTyHtmlLabel` |
-| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色) | `TTyLinkLabel` |
+| `TyHtmlLabel` | 富文本块(逐 run 绘制、下划线/删除线带);`:focus` 的 `outline` 画在键盘所在的链接外面(#426) | `TTyHtmlLabel` |
+| `TyLinkLabel` | 超链接标签的**盒子**(字体/内容,不含链接墨色);`:focus` 的 `outline` 画在链接文字外面(#426) | `TTyLinkLabel` |
 | `TyShadowLabel` | 带投影的文字 | `TTyShadowLabel` |
 | `TyGlowLabel` | 带光晕的文字 | `TTyGlowLabel` |
 | `TyDivider` | 分隔线及其嵌入标题 | `TTyDivider` |
@@ -1423,6 +1424,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyRadioButton` | 单选钮的圆圈 | `TTyRadioButton` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleSwitch` | 开关的轨道(`Checked=True` 时追加 `:active`) | `TTyToggleSwitch` | `:hover` `:active` `:focus` `:disabled` |
 | `TyToggleKnob` | 开关旋钮(tier-a 着色面) | `TTyToggleSwitch` | 无状态 |
+| `TyToggleSwitchState` | 开关旁边的状态文字（`ShowStateCaption`，#424）；开着时追加 `:active`。这条规则没写的（墨色、字体）取开关自己的，所以带 `.on-titlebar` 的开关不用另写规则；默认主题只给了 `font-weight` | `TTyToggleSwitch` | `:active` `:disabled` |
 | `TyTrackBar` | 滑杆轨道 | `TTyTrackBar` | `:focus` `:disabled` |
 | `TyRangeTrackBar` / `TyMultiTrackBar` / `TyGradientTrackBar` | 多滑块控件本体,父键 `TyTrackBar`(没写自己的规则时与 `TTyTrackBar` 一样) | `TTyRangeTrackBar` / `TTyMultiTrackBar` / `TTyGradientTrackBar` | `:focus` `:disabled` |
 | `TyTrackThumb` | 滑杆滑块(tier-a);`:focus` 的 `outline` 画在滑块**内侧**(`outline-offset` 往里缩),默认主题用 `--on-accent` 画一圈环。多滑块控件会在滑块自己的类后面再加两个变体:`.removing`(拖出轨道、松手就删的滑块;控件把它的 `opacity` 乘到这个滑块的颜色上,默认主题取 `--disabled-opacity`)、`.stop`(`TTyGradientTrackBar` 的色标;用色标自己的颜色填充,默认主题加 1px `--on-surface` 的边)。写了自己 `TyTrackThumb` 规则的主题要连这两个变体一起写(§8.1) | `TTyTrackBar`、`TTyRangeTrackBar`、`TTyMultiTrackBar`、`TTyGradientTrackBar`、`TTyTrackEdit` | `:hover` `:active` `:focus`(控件有焦点时方向键要动的那个滑块) |

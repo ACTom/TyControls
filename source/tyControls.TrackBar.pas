@@ -2,8 +2,13 @@ unit tyControls.TrackBar;
 {$mode objfpc}{$H+}
 interface
 uses
-  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, ExtCtrls,
+  Classes, SysUtils, Types, Math, Controls, Graphics, LCLType, ExtCtrls, Forms,
   tyControls.Types, tyControls.Painter, tyControls.Base, tyControls.Controller, tyControls.Animation;
+const
+  { #425: the gap between a value tip and its thumb, logical px, when the theme's
+    --track-tip-gap says nothing. }
+  TyTrackTipGapDefault = 4;
+
 type
   TTyTrackOrientation = (toHorizontal, toVertical);
   { Which side of the groove the ticks sit on. LCL: TTickMark = (tmBottomRight,
@@ -19,6 +24,15 @@ type
   { Hands the text of one tick label to the application before it is measured and drawn:
     "Jan" for 1, "$100" for 100. An empty AText leaves that tick without a label. }
   TTyTrackTickLabelEvent = procedure(Sender: TObject; AValue: Integer; var AText: string) of object;
+
+  { #425: where the value tip shows while a thumb is dragged -- VCL's TPositionToolTip (ptNone,
+    ptTop, ptLeft, ptBottom, ptRight), with own identifiers as the other enums here. The side
+    of the THUMB the tip sits on: above, below, left or right of it, centred on it the other
+    way -- on either orientation. }
+  TTyTrackPositionToolTip = (tptNone, tptTop, tptLeft, tptBottom, tptRight);
+  { #425: the text of the value tip for AValue, already formatted by PositionToolTipFormat;
+    change AText to show something else ('50 %', 'Medium'). }
+  TTyTrackFormatValueEvent = procedure(Sender: TObject; AValue: Integer; var AText: string) of object;
 
   { Owner-draw: one thumb, asked before it is painted (#242). On TTyTrackBar AIndex is 0; on
     the multi-thumb bars it is the thumb's index. ARect is the thumb as it is painted, in
@@ -107,6 +121,10 @@ type
     FPosAnim: TTyAnimator;      // 0..1 traversal driving FAnimFrom -> FAnimTo
     FAnimFrom, FAnimTo: Single; // displayed-thumb-position endpoints (Min..Max units)
     FTimer: TTimer;             // lazy; only created when actually animating
+    FPositionToolTip: TTyTrackPositionToolTip;
+    FPositionToolTipFormat: string;
+    FOnFormatPositionToolTip: TTyTrackFormatValueEvent;
+    FTipWnd: THintWindow;       // #425: lazy; the value tip while a thumb is dragged
     procedure SetMin(const AValue: Integer);
     procedure SetMax(const AValue: Integer);
     procedure SetPosition(const AValue: Integer);
@@ -158,6 +176,16 @@ type
     { #147: the mouse capture taken away mid-drag ends the drag. }
     procedure CaptureChanged; override;
     procedure EndDragLost;
+    { #425: the value tip follows the drag -- shown (or moved, with the new value) while the
+      thumb is dragged and PositionToolTip is not tptNone, gone otherwise. Called wherever a
+      drag starts, steps or ends. }
+    procedure UpdatePositionTip;
+    { #425: put the tip AText beside AThumb (the thumb's hit rectangle, client px) on
+      PositionToolTip's side; and take it away. The window is a TTyHintWindow -- the themed
+      hint, TyHint in the theme -- made on first use. Virtual so a test can watch the requests
+      without a window on the screen. }
+    procedure ShowPositionTip(const AText: string; const AThumb: TRect); virtual;
+    procedure HidePositionTip; virtual;
     procedure MouseLeave; override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
       MousePos: TPoint): Boolean; override;
@@ -264,6 +292,22 @@ type
       own. See TTyTrackDrawThumbEvent. }
     property OnDrawThumb: TTyTrackDrawThumbEvent read FOnDrawThumb write SetOnDrawThumb;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { #425: a tip with the value follows the thumb while the user drags it -- VCL's
+      PositionToolTip (LCL's TTrackBar has none). tptNone (the default) shows nothing; the
+      others name the side of the thumb it sits on, --track-tip-gap away. It is the library's
+      themed hint (TyHint), whatever hint window the application uses. Keys and the wheel move
+      the thumb without it, as on Windows. }
+    property PositionToolTip: TTyTrackPositionToolTip read FPositionToolTip
+      write FPositionToolTip default tptNone;
+    { #425: the tip's text as a Format pattern of the value: '%d %%', 'Level %d'. Empty (the
+      default) shows the bare number; a pattern that does not take one integer shows it too. }
+    property PositionToolTipFormat: string read FPositionToolTipFormat write FPositionToolTipFormat;
+    { #425: the tip's text, last word: after PositionToolTipFormat, for what a pattern cannot say
+      ('Low' / 'Medium' / 'High'). }
+    property OnFormatPositionToolTip: TTyTrackFormatValueEvent read FOnFormatPositionToolTip
+      write FOnFormatPositionToolTip;
+    { #425: what the tip says for AValue: PositionToolTipFormat, then OnFormatPositionToolTip. }
+    function PositionToolTipText(AValue: Integer): string;
   end;
 
   { TTyTrackBar publishes TTyCustomTrackBar's properties; everything lives in TTyCustomTrackBar. }
@@ -339,7 +383,26 @@ type
     property TickLabels;
     property OnFormatTickLabel;
     property OnDrawThumb;
+    property PositionToolTip;
+    property PositionToolTipFormat;
+    property OnFormatPositionToolTip;
   end;
+
+{ #425: where a value tip ATipW x ATipH goes, AGap from AThumb (screen px) on APlace's side and
+  centred on it the other way, then moved inside AWork (the monitor's work area; an empty AWork
+  moves nothing). tptNone gives an empty rectangle. Shared with the multi-thumb bars. }
+function TyTrackTipRect(const AThumb, AWork: TRect; ATipW, ATipH, AGap: Integer;
+  APlace: TTyTrackPositionToolTip): TRect;
+{ #425: AText formatted for AValue: Format(AFormat, [AValue]), or the bare number when AFormat is
+  empty or does not take one integer. }
+function TyTrackTipText(const AFormat: string; AValue: Integer): string;
+{ #425: the value tip on AControl's screen: AWnd (a TTyHintWindow, made on first use, owned by
+  AControl) showing AText beside AThumb (AControl's client px) on APlace's side, AGap px away --
+  moved and re-captioned in place while it is up, so a drag does not flicker it. Nothing without
+  a window handle. TyHideTrackTip takes it away. }
+procedure TyShowTrackTip(AControl: TWinControl; var AWnd: THintWindow; const AText: string;
+  const AThumb: TRect; APlace: TTyTrackPositionToolTip; AGap: Integer);
+procedure TyHideTrackTip(AWnd: THintWindow);
 
 function TyTrackThumbOffset(AMainLen, AThumbLen, AMin, AMax, APos: Integer; AInvert: Boolean): Integer;
 function TyTrackPosFromOffset(AMainLen, AThumbLen, AMin, AMax, AOffset: Integer; AInvert: Boolean): Integer;
@@ -392,6 +455,83 @@ procedure TyDrawTrackThumb(APainter: TTyPainter; const AR: TRect; const AStyle: 
 function TyTrackAutoTickStride(AMin, AMax, AFrequency, ALenPx: Integer): Int64;
 
 implementation
+
+uses
+  tyControls.Hint;
+
+function TyTrackTipRect(const AThumb, AWork: TRect; ATipW, ATipH, AGap: Integer;
+  APlace: TTyTrackPositionToolTip): TRect;
+var
+  cx, cy, dx, dy: Integer;
+begin
+  Result := Rect(0, 0, 0, 0);
+  if APlace = tptNone then Exit;
+  cx := (AThumb.Left + AThumb.Right) div 2;
+  cy := (AThumb.Top + AThumb.Bottom) div 2;
+  case APlace of
+    tptTop:    Result := Rect(cx - ATipW div 2, AThumb.Top - AGap - ATipH, 0, 0);
+    tptBottom: Result := Rect(cx - ATipW div 2, AThumb.Bottom + AGap, 0, 0);
+    tptLeft:   Result := Rect(AThumb.Left - AGap - ATipW, cy - ATipH div 2, 0, 0);
+  else         Result := Rect(AThumb.Right + AGap, cy - ATipH div 2, 0, 0);   // tptRight
+  end;
+  Result.Right := Result.Left + ATipW;
+  Result.Bottom := Result.Top + ATipH;
+  { On the screen: moved in from whichever edge it crosses, the left / top edge winning when
+    the tip is larger than the work area. }
+  if (AWork.Right > AWork.Left) and (AWork.Bottom > AWork.Top) then
+  begin
+    dx := 0;
+    dy := 0;
+    if Result.Right > AWork.Right then dx := AWork.Right - Result.Right;
+    if Result.Left + dx < AWork.Left then dx := AWork.Left - Result.Left;
+    if Result.Bottom > AWork.Bottom then dy := AWork.Bottom - Result.Bottom;
+    if Result.Top + dy < AWork.Top then dy := AWork.Top - Result.Top;
+    OffsetRect(Result, dx, dy);
+  end;
+end;
+
+function TyTrackTipText(const AFormat: string; AValue: Integer): string;
+begin
+  Result := IntToStr(AValue);
+  if AFormat = '' then Exit;
+  try
+    Result := Format(AFormat, [AValue]);
+  except
+    on EConvertError do Result := IntToStr(AValue);   // '%s', '%d %d': not a pattern of one integer
+  end;
+end;
+
+procedure TyShowTrackTip(AControl: TWinControl; var AWnd: THintWindow; const AText: string;
+  const AThumb: TRect; APlace: TTyTrackPositionToolTip; AGap: Integer);
+var
+  r, scr, work: TRect;
+  tl: TPoint;
+  mon: TMonitor;
+begin
+  if (APlace = tptNone) or not AControl.HandleAllocated then Exit;
+  if AWnd = nil then AWnd := TTyHintWindow.Create(AControl);
+  r := AWnd.CalcHintRect(0, AText, nil);
+  tl := AControl.ClientToScreen(AThumb.TopLeft);
+  scr := Rect(tl.X, tl.Y, tl.X + AThumb.Right - AThumb.Left, tl.Y + AThumb.Bottom - AThumb.Top);
+  mon := Screen.MonitorFromRect(scr);
+  if mon <> nil then work := mon.WorkareaRect else work := Rect(0, 0, 0, 0);
+  r := TyTrackTipRect(scr, work, r.Right - r.Left, r.Bottom - r.Top, AGap, APlace);
+  if AWnd.Visible then
+  begin
+    { Up already: a new value and a new place, without the hide-and-show ActivateHint does
+      for a new text -- one flicker per drag step otherwise. }
+    AWnd.Caption := AText;
+    AWnd.SetBounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+    AWnd.Invalidate;
+  end
+  else
+    AWnd.ActivateWithBounds(r, AText);
+end;
+
+procedure TyHideTrackTip(AWnd: THintWindow);
+begin
+  if (AWnd <> nil) and AWnd.Visible then AWnd.Hide;
+end;
 
 function TyTrackAutoTickStride(AMin, AMax, AFrequency, ALenPx: Integer): Int64;
 var
@@ -1374,8 +1514,34 @@ begin
   begin
     FDragging := True;
     if FOrientation = toVertical then DragTo(Y) else DragTo(X);
+    UpdatePositionTip;
     Invalidate;
   end;
+end;
+
+function TTyCustomTrackBar.PositionToolTipText(AValue: Integer): string;
+begin
+  Result := TyTrackTipText(FPositionToolTipFormat, AValue);
+  if Assigned(FOnFormatPositionToolTip) then FOnFormatPositionToolTip(Self, AValue, Result);
+end;
+
+procedure TTyCustomTrackBar.UpdatePositionTip;
+begin
+  if FDragging and (FPositionToolTip <> tptNone) then
+    ShowPositionTip(PositionToolTipText(FPosition), ThumbRect)
+  else
+    HidePositionTip;
+end;
+
+procedure TTyCustomTrackBar.ShowPositionTip(const AText: string; const AThumb: TRect);
+begin
+  TyShowTrackTip(Self, FTipWnd, AText, AThumb, FPositionToolTip,
+    MulDiv(StyleMetric('--track-tip-gap', TyTrackTipGapDefault), Font.PixelsPerInch, 96));
+end;
+
+procedure TTyCustomTrackBar.HidePositionTip;
+begin
+  TyHideTrackTip(FTipWnd);
 end;
 
 procedure TTyCustomTrackBar.MouseMove(Shift: TShiftState; X, Y: Integer);
@@ -1390,6 +1556,7 @@ begin
   if FDragging then
   begin
     if FOrientation = toVertical then DragTo(Y) else DragTo(X);
+    UpdatePositionTip;
     Invalidate;
   end
   else
@@ -1409,6 +1576,7 @@ begin
   if Button = mbLeft then
   begin
     FDragging := False;
+    UpdatePositionTip;   // the drag is over: the tip goes
     Invalidate;
   end;
 end;
@@ -1425,6 +1593,7 @@ end;
 procedure TTyCustomTrackBar.EndDragLost;
 begin
   FDragging := False;
+  UpdatePositionTip;
   Invalidate;
 end;
 

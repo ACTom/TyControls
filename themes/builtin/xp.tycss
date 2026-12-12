@@ -147,6 +147,7 @@ TyCaptionButton.close:hover  { background: linear-gradient(90deg, #F9C4AF 0%, #E
 TyCaptionButton.close:active { background: linear-gradient(90deg, #B23018 0%, #8C2310 100%); }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { color: var(--on-surface); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { opacity: 0.5; }
 
 /* Default button: silver-white rounded gradient, soft blue-grey edge; orange Luna glow on hover,

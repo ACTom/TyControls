@@ -2406,3 +2406,11 @@ msgstr "最小化(&N)"
 #: tycontrols.strconsts.rstywindowmenurestore
 msgid "&Restore"
 msgstr "还原(&R)"
+
+#: tycontrols.strconsts.rstytoggleswitchon
+msgid "On"
+msgstr "开"
+
+#: tycontrols.strconsts.rstytoggleswitchoff
+msgid "Off"
+msgstr "关"

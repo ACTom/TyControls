@@ -156,6 +156,7 @@ TyCaptionButton.close:hover  { background: #C42B1C; color: #FFFFFF; }
 TyCaptionButton.close:active { background: #B0271A; color: #FFFFFF; }
 
 TyLabel, TyHtmlLabel, TyLinkLabel, TyShadowLabel, TyGlowLabel, TyDivider, TyCharImage          { color: var(--ink); }
+TyLinkLabel:focus, TyHtmlLabel:focus { outline: 1px var(--focus-ring); outline-offset: -2px; }   /* #426: round the link that has the keyboard */
 TyLabel:disabled, TyHtmlLabel:disabled, TyLinkLabel:disabled, TyShadowLabel:disabled, TyGlowLabel:disabled, TyDivider:disabled, TyCharImage:disabled { color: var(--ink-dim); }
 
 /* Default button: soft-rounded card, near-invisible hairline, faint 2px shadow, TIGHT

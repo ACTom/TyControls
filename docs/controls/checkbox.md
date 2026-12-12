@@ -32,6 +32,8 @@ uses tyControls.CheckBox;
 | `Checked` | `Boolean` | `False` | 复选框当前勾选状态；赋值会触发重绘（已定义 `default False`，可参与 DFM 差量存储）。挂了 `Action` 时跟着动作的 `Checked` 走（与 LCL 的 `TButtonActionLink` 相同：两边一致时才联动，动作推过来的状态不会再执行一次动作） |
 | `Caption` | `string` | `''` | 复选框右侧显示的文字标签 |
 | `Alignment` | `TLeftRight` | `taRightJustify` | **（API parity 新增）** 指示框在标题的哪一侧。**这个名字在 LCL 里说的不是标题对齐**：`taRightJustify`（默认）= 指示框在左、标题在右（一直以来的样子）；`taLeftJustify` = 指示框挪到**右边**，标题靠着它右对齐。类型 `TLeftRight` 是 `TAlignment` 的子界（只有 `taLeftJustify` / `taRightJustify`），来自 FPC 的 `classesh.inc`。对应 LCL 的 `TCustomCheckBox.Alignment`（`stdctrls.pp:1358`，LCL 靠 `BS_RIGHTBUTTON` 实现，见 `include/customcheckbox.inc:269-274`）。两种摆法宽度完全一样，所以 `AutoSize` / 尺寸下限不受影响。用途：右侧选项列表，以及 RTL 语言的常规顺序。 |
+| `WordWrap` | `Boolean` | `False` | 标题在指示框旁边的那一条里自动换行（#422，对应 VCL 的 `WordWrap`）：在空格处断行，中文在字与字之间断行（和 `TTyLabel` 用同一套断行规则）。指示框对齐第一行，和 Windows 一样；几行文字作为一块在控件里垂直居中，比控件高时从顶上排起。开了 `AutoSize` 时宽度保持不变，高度长到放下所有行（不换行时 `AutoSize` 只管宽度）。最小宽度只剩指示框加间距，最小高度按文字里原本的换行算。关着（默认）时一切照旧：一行，放不下用 `...` 截断。 |
+| `PreferredHeightAt(AWidth)` | 方法 | — | 在宽度 `AWidth` 下需要的高度（像素），和 `AutoSize` 算出来的一样；单选组、复选组按它给每一行定高。 |
 | `Enabled` | `Boolean` | `True` | 为 `False` 时触发 `:disabled`，控件不响应交互 |
 | `Font` | `TFont` | 系统默认 | 传递 PPI 给渲染器；字体族与大小优先由主题控制 |
 | `Align` | `TAlign` | `alNone` | 父容器内的停靠方式 |
