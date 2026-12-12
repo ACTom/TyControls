@@ -71,7 +71,7 @@ const
   { Checked against the sources by TTbCoverageTests.TestThePartTableMatchesTheSources: every
     typeKey a unit names in a string literal is in its row; what a row adds by hand (keys
     built by concatenation) must be a catalogue typeKey. }
-  cTbPartRows: array[0..54] of TTbPartRow = (
+  cTbPartRows: array[0..56] of TTbPartRow = (
     (U: 'tyControls.Accordion'; K: 'TyAccordion,TyAccordionSplitter'),
     (U: 'tyControls.ActivityIndicator'; K: 'TyActivityIndicator,TyActivityIndicatorFill'),
     (U: 'tyControls.Alert'; K: 'TyAlert,TyAlertAction,TyAlertClose'),
@@ -79,10 +79,10 @@ const
     (U: 'tyControls.Base'; K: 'TyForm'),
     (U: 'tyControls.Breadcrumb'; K: 'TyBreadcrumb,TyBreadcrumbItem'),
     (U: 'tyControls.Button'; K: 'TyBadge,TyButton'),
-    (U: 'tyControls.Calendar'; K: 'TyCalendar,TyCalendarCell,TyCalendarTitle,TyCalendarWeekday'),
+    (U: 'tyControls.Calendar'; K: 'TyCalendar,TyCalendarCell,TyCalendarMark,TyCalendarTitle,TyCalendarWeekday'),
     (U: 'tyControls.Card'; K: 'TyCard,TyCardActions,TyCardHeader'),
     (U: 'tyControls.CheckBox'; K: 'TyCheckBox,TyRadioButton'),
-    (U: 'tyControls.CheckListBox'; K: 'TyCheckBox'),
+    (U: 'tyControls.CheckListBox'; K: 'TyCheckBox,TyCheckListHeader'),
     (U: 'tyControls.CircularProgress'; K: 'TyCircularProgress,TyCircularProgressFill'),
     (U: 'tyControls.ComboBox'; K: 'TyComboBox,TyListBox,TyTextHint'),
     (U: 'tyControls.DateTimePicker'; K: 'TyCalendar,TyCheckBox,TyDateTimePicker,TyTextSelection'),
@@ -92,6 +92,7 @@ const
     (U: 'tyControls.Edit'; K: 'TyButton,TyEdit,TyTextHint,TyTextSelection'),
     (U: 'tyControls.Empty'; K: 'TyEmpty,TyEmptyImage'),
     (U: 'tyControls.ExPanel'; K: 'TyExPanel,TyExPanelActions,TyExPanelHeader'),
+    (U: 'tyControls.FlowPanel'; K: 'TyFlowPanel'),
     (U: 'tyControls.Form'; K: 'TyCaptionButton,TyForm,TyTitleBar'),
     (U: 'tyControls.FormSurface'; K: 'TyFormSurface'),
     (U: 'tyControls.Frame'; K: 'TyForm,TyFrame'),
@@ -108,7 +109,7 @@ const
       out -- the base deliberately does not define them) }
     (U: 'tyControls.GridPanel'; K: 'TyGridPanel,TyGridPanelCell'),
     (U: 'tyControls.GroupBox'; K: 'TyGroupBox'),
-    (U: 'tyControls.HeaderControl'; K: 'TyHeaderControl,TyTreeHeaderSection'),
+    (U: 'tyControls.HeaderControl'; K: 'TyCheckBox,TyHeaderControl,TyTreeHeaderSection'),
     (U: 'tyControls.LinkLabel'; K: 'TyLinkLabel,TyLinkLabelLink'),
     (U: 'tyControls.ListBox'; K: 'TyListBox,TyListItem'),
     (U: 'tyControls.ListView'; K: 'TyListView,TyListViewCheckBox,TyListViewGroupFooter,TyListViewGroupHeader,' +
@@ -127,18 +128,19 @@ const
     (U: 'tyControls.ScrollContent'; K: 'TyScrollContent'),
     (U: 'tyControls.SpinEdit'; K: 'TyButton,TySpinEdit,TyTextHint,TyTextSelection'),
     (U: 'tyControls.Splitter'; K: 'TySplitter'),
+    (U: 'tyControls.StackPanel'; K: 'TyStackPanel'),
     (U: 'tyControls.StatusBar'; K: 'TyStatusBar'),
     (U: 'tyControls.TabSet'; K: 'TyTab,TyTabSet'),
     (U: 'tyControls.TabSheet'; K: 'TyTabSheet'),
-    (U: 'tyControls.TabStrip'; K: 'TyTab,TyTabClose'),
+    (U: 'tyControls.TabStrip'; K: 'TyTab,TyTabButton,TyTabClose,TyTabSelection'),
     (U: 'tyControls.Tag'; K: 'TyTag,TyTagClose'),
-    (U: 'tyControls.ToggleSwitch'; K: 'TyToggleKnob,TyToggleSwitch'),
+    (U: 'tyControls.ToggleSwitch'; K: 'TyToggleKnob,TyToggleSwitch,TyToggleSwitchState'),
     (U: 'tyControls.ToolBar'; K: 'TyToolBar,TyToolSeparator'),
     (U: 'tyControls.TrackBar'; K: 'TyTrackBar,TyTrackGroove,TyTrackSelection,TyTrackThumb'),
     (U: 'tyControls.TreeView'; K: 'TyTreeCheckBox,TyTreeHeader,TyTreeHeaderSection,TyTreeNode,TyTreeView'),
     (U: 'tyControls.TyLabel'; K: 'TyLabel'),
     (U: 'tyControls.UpDown'; K: 'TyButton,TyUpDown'),
-    (U: 'tyControls.ValueListEditor'; K: 'TyListBox,TyValueListEditor,TyValueListEditorDivider,' +
+    (U: 'tyControls.ValueListEditor'; K: 'TyGridHeader,TyListBox,TyValueListEditor,TyValueListEditorDivider,' +
       'TyValueListEditorExpander,TyValueListEditorGroup,TyValueListEditorKey,TyValueListEditorRow,' +
       'TyValueListEditorValue'));
 
