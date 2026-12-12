@@ -3,12 +3,13 @@ object MainForm: TMainForm
   Height = 890
   Top = 90
   Width = 1200
-  Caption = 'TyControls — containers & layout (Phase 5)'
+  Caption = 'TyControls — Containers and layout'
   ClientHeight = 890
   ClientWidth = 1200
   Font.Height = -12
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
+  Constraints.MinWidth = 858
   OnCreate = FormCreate
   TitleBar = TitleBar1
   object TitleBar1: TTyTitleBar
@@ -37,934 +38,1357 @@ object MainForm: TMainForm
       OnChange = ThemeComboChange
     end
   end
-  object DivLeft: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 42
-    Width = 530
-    Caption = 'Divider TTyDivider — left-aligned (title + line on the right)'
-    Alignment = taLeftJustify
-  end
-  object DivCenter: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 68
-    Width = 530
-    Caption = 'Centered title'
-    Alignment = taCenter
-  end
-  object DivRight: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 94
-    Width = 530
-    Caption = 'Right align'
-    Alignment = taRightJustify
-  end
-  object DivBevel: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 126
-    Width = 530
-    Caption = 'Decorative border TTyBevel'
-    Alignment = taLeftJustify
-  end
-  object LblBox: TTyLabel
-    Left = 20
-    Height = 18
-    Top = 152
-    Width = 300
-    Caption = 'Box / Frame (sunken / raised)'
-  end
-  object BevelBox: TTyBevel
-    Left = 20
-    Height = 56
-    Top = 172
-    Width = 116
-    Shape = tbsBox
-    Style = tbsLowered
-  end
-  object BevelFrameLo: TTyBevel
-    Left = 148
-    Height = 56
-    Top = 172
-    Width = 116
-    Shape = tbsFrame
-    Style = tbsLowered
-  end
-  object BevelFrameHi: TTyBevel
-    Left = 276
-    Height = 56
-    Top = 172
-    Width = 116
-    Shape = tbsFrame
-    Style = tbsRaised
-  end
-  object LblLines: TTyLabel
-    Left = 410
-    Height = 18
-    Top = 152
-    Width = 140
-    Caption = 'Single edge line'
-  end
-  object BevelTopLine: TTyBevel
-    Left = 410
-    Height = 3
-    Top = 180
-    Width = 140
-    Shape = tbsTopLine
-    Style = tbsLowered
-  end
-  object BevelBottomLine: TTyBevel
-    Left = 410
-    Height = 3
-    Top = 208
-    Width = 140
-    Shape = tbsBottomLine
-    Style = tbsRaised
-  end
-  object DivPaint: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 240
-    Width = 530
-    Caption = 'Custom-drawn surface TTyPaintPanel (OnPaintSurface)'
-    Alignment = taLeftJustify
-  end
-  object PaintSurface1: TTyPaintPanel
-    Left = 20
-    Height = 90
-    Top = 266
-    Width = 530
-    OnPaintSurface = PaintSurface
-  end
-  object DivGroups: TTyDivider
-    Left = 570
-    Height = 22
-    Top = 42
-    Width = 290
-    Caption = 'Group container Radio / Check / ToolGroup'
-    Alignment = taLeftJustify
-  end
-  object RadioSize: TTyRadioGroup
-    Left = 570
-    Height = 94
-    Top = 68
-    Width = 290
-    Caption = 'Size (2 columns · exclusive single-select)'
-    Columns = 2
-    Items.Strings = (
-      'Extra small'
-      'Small'
-      'Medium'
-      'Large'
-    )
-    ItemIndex = 1
-    OnSelectionChanged = RadioSizeSelectionChanged
-  end
-  object CheckFeatures: TTyCheckGroup
-    Left = 570
-    Height = 128
-    Top = 170
-    Width = 290
-    Caption = 'Enable features (2 columns · independent multi-select)'
-    Columns = 2
-    Items.Strings = (
-      'Auto-save'
-      'Spell check'
-      'Dark'
-      'Row number'
-      'Auto indent'
-      'Code folding'
-    )
-    OnItemChange = CheckFeaturesItemChange
-  end
-  object ToolClip: TTyToolGroupPanel
-    Left = 570
-    Height = 88
-    Top = 306
-    Width = 290
-    Caption = 'Clipboard (streaming toolbar button)'
-    object BtnCut: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 64
-      Caption = 'Cut'
-      StyleClass = 'ghost'
-    end
-    object BtnCopy: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 64
-      Caption = 'Copy'
-      StyleClass = 'ghost'
-    end
-    object BtnPaste: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 64
-      Caption = 'Paste'
-      StyleClass = 'ghost'
-    end
-    object BtnFormat: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 72
-      Caption = 'Format'
-      StyleClass = 'ghost'
-    end
-  end
-  object DivScroll: TTyDivider
-    Left = 880
-    Height = 22
-    Top = 42
-    Width = 300
-    Caption = 'Scroll / collapse containers (the box below scrolls on BOTH axes)'
-    Alignment = taLeftJustify
-  end
-  object ExAdvanced: TTyExPanel
-    Left = 880
-    Height = 116
-    Top = 68
-    Width = 300
-    Caption = 'Advanced options (click title to collapse)'
-    OnExpand = ExPanelExpand
-    OnCollapse = ExPanelCollapse
-    object ChkWrap: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 34
-      Width = 200
-      Caption = 'Word wrap'
-    end
-    object ChkMinimap: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 60
-      Width = 200
-      Caption = 'Show minimap'
-    end
-    object ChkWhitespace: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 86
-      Width = 200
-      Caption = 'Show whitespace'
-    end
-  end
-  object ScrollDemo: TTyScrollBox
-    Left = 880
-    Height = 200
-    Top = 192
-    Width = 300
-    object SbView: TTyScrollContent
-      Left = 1
-      Height = 198
-      Top = 1
-      Width = 298
-      object SbBtn1: TTyButton
-        Left = 12
-        Height = 32
-        Top = 10
-        Width = 420
-        Caption = 'Item 1'
-      end
-      object SbBtn2: TTyButton
-        Left = 12
-        Height = 32
-        Top = 50
-        Width = 420
-        Caption = 'Item 2'
-      end
-      object SbBtn3: TTyButton
-        Left = 12
-        Height = 32
-        Top = 90
-        Width = 420
-        Caption = 'Item 3'
-      end
-      object SbBtn4: TTyButton
-        Left = 12
-        Height = 32
-        Top = 130
-        Width = 420
-        Caption = 'Item 4'
-      end
-      object SbBtn5: TTyButton
-        Left = 12
-        Height = 32
-        Top = 170
-        Width = 420
-        Caption = 'Item 5'
-      end
-      object SbBtn6: TTyButton
-        Left = 12
-        Height = 32
-        Top = 210
-        Width = 420
-        Caption = 'Item 6'
-      end
-      object SbBtn7: TTyButton
-        Left = 12
-        Height = 32
-        Top = 250
-        Width = 420
-        Caption = 'Item 7'
-      end
-      object SbBtn8: TTyButton
-        Left = 12
-        Height = 32
-        Top = 290
-        Width = 420
-        Caption = 'Item 8'
-      end
-      object SbBtn9: TTyButton
-        Left = 12
-        Height = 32
-        Top = 330
-        Width = 420
-        Caption = 'Item 9'
-      end
-      object SbBtn10: TTyButton
-        Left = 12
-        Height = 32
-        Top = 370
-        Width = 420
-        Caption = 'Item 10'
-      end
-    end
-  end
-  object DivLayout: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 404
-    Width = 1160
-    Caption = 'Grid layout TTyGridPanel / relative layout TTyRelativePanel / grouped list TTyListGroupPanel / header strip TTyHeaderControl'
-    Alignment = taLeftJustify
-  end
-  object GridForm: TTyGridPanel
-    Left = 20
-    Height = 138
-    Top = 434
-    Width = 290
-    ColumnCount = 2
-    RowCount = 3
-    ColumnSizes = '60, *'
-    Spacing = 6
-    object GfLabelCell0: TTyGridCell
-      Col = 0
-      Row = 0
-      Padding = 2
-      object LblUser: TTyLabel
+  object ExamplePages: TTyPageControl
+    Left = 0
+    Top = 34
+    Width = 1200
+    Height = 856
+    Align = alClient
+    ActivePageIndex = 0
+    object ContainersPage: TTyTabSheet
+      Caption = 'Containers'
+      Width = 1198
+      Height = 824
+      object ContainersPageScroll: TTyScrollBox
         Align = alClient
-        Caption = 'Username'
+        Width = 1198
+        Height = 824
+        object ContainersPageContent: TTyScrollContent
+          Left = 1
+          Top = 1
+          Width = 1196
+          Height = 822
+          object DivLeft: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 6
+            Width = 530
+            Caption = 'Divider TTyDivider — left-aligned (title + line on the right)'
+            Alignment = taLeftJustify
+          end
+          object DivCenter: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 32
+            Width = 530
+            Caption = 'Centered title'
+            Alignment = taCenter
+          end
+          object DivRight: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 58
+            Width = 530
+            Caption = 'Right align'
+            Alignment = taRightJustify
+          end
+          object DivBevel: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 90
+            Width = 530
+            Caption = 'Decorative border TTyBevel'
+            Alignment = taLeftJustify
+          end
+          object LblBox: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 116
+            Width = 300
+            Caption = 'Box / Frame (sunken / raised)'
+          end
+          object BevelBox: TTyBevel
+            Left = 20
+            Height = 56
+            Top = 136
+            Width = 116
+            Shape = tbsBox
+            Style = tbsLowered
+          end
+          object BevelFrameLo: TTyBevel
+            Left = 148
+            Height = 56
+            Top = 136
+            Width = 116
+            Shape = tbsFrame
+            Style = tbsLowered
+          end
+          object BevelFrameHi: TTyBevel
+            Left = 276
+            Height = 56
+            Top = 136
+            Width = 116
+            Shape = tbsFrame
+            Style = tbsRaised
+          end
+          object LblLines: TTyLabel
+            Left = 410
+            Height = 18
+            Top = 116
+            Width = 140
+            Caption = 'Single edge line'
+          end
+          object BevelTopLine: TTyBevel
+            Left = 410
+            Height = 3
+            Top = 144
+            Width = 140
+            Shape = tbsTopLine
+            Style = tbsLowered
+          end
+          object BevelBottomLine: TTyBevel
+            Left = 410
+            Height = 3
+            Top = 172
+            Width = 140
+            Shape = tbsBottomLine
+            Style = tbsRaised
+          end
+          object DivPaint: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 204
+            Width = 530
+            Caption = 'Custom-drawn surface TTyPaintPanel (OnPaintSurface)'
+            Alignment = taLeftJustify
+          end
+          object PaintSurface1: TTyPaintPanel
+            Left = 20
+            Height = 90
+            Top = 230
+            Width = 530
+            OnPaintSurface = PaintSurface
+          end
+          object DivGroups: TTyDivider
+            Left = 570
+            Height = 22
+            Top = 6
+            Width = 290
+            Caption = 'Group container Radio / Check / ToolGroup'
+            Alignment = taLeftJustify
+          end
+          object RadioSize: TTyRadioGroup
+            Left = 570
+            Height = 94
+            Top = 32
+            Width = 290
+            Caption = 'Size (2 columns · exclusive single-select)'
+            Columns = 2
+            Items.Strings = (
+              'Extra small'
+              'Small'
+              'Medium'
+              'Large'
+            )
+            ItemIndex = 1
+            OnSelectionChanged = RadioSizeSelectionChanged
+          end
+          object CheckFeatures: TTyCheckGroup
+            Left = 570
+            Height = 128
+            Top = 134
+            Width = 290
+            Caption = 'Enable features (2 columns · independent multi-select)'
+            Columns = 2
+            Items.Strings = (
+              'Auto-save'
+              'Spell check'
+              'Dark'
+              'Row number'
+              'Auto indent'
+              'Code folding'
+            )
+            OnItemChange = CheckFeaturesItemChange
+          end
+          object ToolClip: TTyToolGroupPanel
+            Left = 570
+            Height = 88
+            Top = 270
+            Width = 290
+            Caption = 'Clipboard (streaming toolbar button)'
+            object BtnCut: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 64
+              Caption = 'Cut'
+              StyleClass = 'ghost'
+            end
+            object BtnCopy: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 64
+              Caption = 'Copy'
+              StyleClass = 'ghost'
+            end
+            object BtnPaste: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 64
+              Caption = 'Paste'
+              StyleClass = 'ghost'
+            end
+            object BtnFormat: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 72
+              Caption = 'Format'
+              StyleClass = 'ghost'
+            end
+          end
+          object DivScroll: TTyDivider
+            Left = 880
+            Height = 22
+            Top = 6
+            Width = 300
+            Caption = 'Scroll / collapse containers (the box below scrolls on BOTH axes)'
+            Alignment = taLeftJustify
+          end
+          object ExAdvanced: TTyExPanel
+            Left = 880
+            Height = 116
+            Top = 32
+            Width = 300
+            Caption = 'Advanced options (click title to collapse)'
+            OnExpand = ExPanelExpand
+            OnCollapse = ExPanelCollapse
+            object ChkWrap: TTyCheckBox
+              Left = 16
+              Height = 22
+              Top = 34
+              Width = 200
+              Caption = 'Word wrap'
+            end
+            object ChkMinimap: TTyCheckBox
+              Left = 16
+              Height = 22
+              Top = 60
+              Width = 200
+              Caption = 'Show minimap'
+            end
+            object ChkWhitespace: TTyCheckBox
+              Left = 16
+              Height = 22
+              Top = 86
+              Width = 200
+              Caption = 'Show whitespace'
+            end
+          end
+          object ScrollDemo: TTyScrollBox
+            Left = 880
+            Height = 200
+            Top = 156
+            Width = 300
+            object SbView: TTyScrollContent
+              Left = 1
+              Height = 198
+              Top = 1
+              Width = 298
+              object SbBtn1: TTyButton
+                Left = 12
+                Height = 32
+                Top = 10
+                Width = 420
+                Caption = 'Item 1'
+              end
+              object SbBtn2: TTyButton
+                Left = 12
+                Height = 32
+                Top = 50
+                Width = 420
+                Caption = 'Item 2'
+              end
+              object SbBtn3: TTyButton
+                Left = 12
+                Height = 32
+                Top = 90
+                Width = 420
+                Caption = 'Item 3'
+              end
+              object SbBtn4: TTyButton
+                Left = 12
+                Height = 32
+                Top = 130
+                Width = 420
+                Caption = 'Item 4'
+              end
+              object SbBtn5: TTyButton
+                Left = 12
+                Height = 32
+                Top = 170
+                Width = 420
+                Caption = 'Item 5'
+              end
+              object SbBtn6: TTyButton
+                Left = 12
+                Height = 32
+                Top = 210
+                Width = 420
+                Caption = 'Item 6'
+              end
+              object SbBtn7: TTyButton
+                Left = 12
+                Height = 32
+                Top = 250
+                Width = 420
+                Caption = 'Item 7'
+              end
+              object SbBtn8: TTyButton
+                Left = 12
+                Height = 32
+                Top = 290
+                Width = 420
+                Caption = 'Item 8'
+              end
+              object SbBtn9: TTyButton
+                Left = 12
+                Height = 32
+                Top = 330
+                Width = 420
+                Caption = 'Item 9'
+              end
+              object SbBtn10: TTyButton
+                Left = 12
+                Height = 32
+                Top = 370
+                Width = 420
+                Caption = 'Item 10'
+              end
+            end
+          end
+          object DivLayout: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 368
+            Width = 1160
+            Caption = 'Grouped list and header strip'
+            Alignment = taLeftJustify
+          end
+          object ListGroups: TTyListGroupPanel
+            Left = 20
+            Height = 148
+            Top = 398
+            Width = 290
+            OnGroupToggle = ListGroupsGroupToggle
+            OnItemClick = ListGroupsItemClick
+          end
+          object HeaderCols: TTyHeaderControl
+            Left = 330
+            Height = 26
+            Top = 420
+            Width = 230
+            OnSectionClick = HeaderColsSectionClick
+            OnSectionResize = HeaderColsSectionResize
+          end
+          object LblHeader: TTyLabel
+            Left = 330
+            Height = 18
+            Top = 396
+            Width = 230
+            Caption = 'Click to sort · drag to resize'
+          end
+          object DivBands: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 556
+            Width = 1160
+            Caption = 'Overflow toolbar TTyToolBarEx / Rebar TTyCoolBar'
+            Alignment = taLeftJustify
+          end
+          object BarTools: TTyToolBarEx
+            Left = 20
+            Height = 32
+            Top = 584
+            Width = 560
+            Align = alNone
+            Wrapable = False
+            ButtonHeight = 26
+            object BarBtn1: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 1'
+            end
+            object BarBtn2: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 2'
+            end
+            object BarBtn3: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 3'
+            end
+            object BarBtn4: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 4'
+            end
+            object BarBtn5: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 5'
+            end
+            object BarBtn6: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 6'
+            end
+            object BarBtn7: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 7'
+            end
+            object BarBtn8: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 8'
+            end
+            object BarBtn9: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 9'
+            end
+            object BarBtn10: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 10'
+            end
+            object BarBtn11: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 11'
+            end
+            object BarBtn12: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 12'
+            end
+          end
+          object Rebar: TTyCoolBar
+            Left = 600
+            Height = 66
+            Top = 584
+            Width = 360
+            Align = alNone
+            BandHeight = 30
+            object Band1: TTyToolBarEx
+              Left = 0
+              Height = 30
+              Top = 0
+              Width = 170
+              Align = alNone
+              Wrapable = False
+              ButtonHeight = 22
+              Indent = 2
+              object RebarOpen: TTyButton
+                Left = 0
+                Height = 22
+                Top = 0
+                Width = 60
+                Caption = 'Open'
+              end
+              object RebarSave: TTyButton
+                Left = 0
+                Height = 22
+                Top = 0
+                Width = 60
+                Caption = 'Save'
+              end
+              object RebarPrint: TTyButton
+                Left = 0
+                Height = 22
+                Top = 0
+                Width = 60
+                Caption = 'Print'
+              end
+            end
+            object Band2: TTyEdit
+              Left = 0
+              Height = 30
+              Top = 0
+              Width = 140
+              TextHint = 'Search…'
+            end
+          end
+          object LblRebar: TTyLabel
+            Left = 972
+            Height = 70
+            Top = 584
+            Width = 208
+            Caption = 'Each band hosts a real control. Drag a grip down for its own row, back up to rejoin the row above (which gives up width to make room), sideways to move its left boundary, past a neighbour to reorder.'
+            Layout = tlTop
+            WordWrap = True
+          end
+          object LblGrip: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 624
+            Width = 540
+            Caption = 'Bottom-right → size grip TTySizeBox (drag to resize the window)'
+          end
+          object DivMore: TTyDivider
+            Left = 20
+            Height = 22
+            Top = 654
+            Width = 1160
+            Caption = 'More container modes — wrapping toolbar · auto-pan scroll container · a panel that starts collapsed · vertical edge lines · an invisible spacer'
+            Alignment = taLeftJustify
+          end
+          object LblWrap: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 680
+            Width = 560
+            Caption = 'Wrapable = True — the same 12 commands wrap to a second row instead of collapsing into »'
+          end
+          object BarWrap: TTyToolBarEx
+            Left = 20
+            Height = 64
+            Top = 702
+            Width = 560
+            Align = alNone
+            Wrapable = True
+            ButtonHeight = 26
+            object WrapBtn1: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 1'
+            end
+            object WrapBtn2: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 2'
+            end
+            object WrapBtn3: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 3'
+            end
+            object WrapBtn4: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 4'
+            end
+            object WrapBtn5: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 5'
+            end
+            object WrapBtn6: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 6'
+            end
+            object WrapBtn7: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 7'
+            end
+            object WrapBtn8: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 8'
+            end
+            object WrapBtn9: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 79
+              Caption = 'Command 9'
+            end
+            object WrapBtn10: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 10'
+            end
+            object WrapBtn11: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 11'
+            end
+            object WrapBtn12: TTyButton
+              Left = 0
+              Height = 26
+              Top = 0
+              Width = 86
+              Caption = 'Command 12'
+            end
+          end
+          object LblVLines: TTyLabel
+            Left = 20
+            Height = 18
+            Top = 776
+            Width = 400
+            Caption = 'Vertical edges — tbsLeftLine (sunken), tbsRightLine (raised):'
+          end
+          object BevelLeftLine: TTyBevel
+            Left = 20
+            Height = 30
+            Top = 798
+            Width = 3
+            Shape = tbsLeftLine
+            Style = tbsLowered
+          end
+          object BevelRightLine: TTyBevel
+            Left = 80
+            Height = 30
+            Top = 798
+            Width = 3
+            Shape = tbsRightLine
+            Style = tbsRaised
+          end
+          object LblSpacer: TTyLabel
+            Left = 430
+            Height = 18
+            Top = 776
+            Width = 170
+            Caption = 'tbsSpacer = invisible gap'
+          end
+          object BevelSpacerA: TTyBevel
+            Left = 430
+            Height = 30
+            Top = 798
+            Width = 62
+            Shape = tbsBox
+            Style = tbsLowered
+          end
+          object BevelSpacer: TTyBevel
+            Left = 492
+            Height = 30
+            Top = 798
+            Width = 46
+            Shape = tbsSpacer
+          end
+          object BevelSpacerB: TTyBevel
+            Left = 538
+            Height = 30
+            Top = 798
+            Width = 62
+            Shape = tbsBox
+            Style = tbsRaised
+          end
+          object LblPan: TTyLabel
+            Left = 600
+            Height = 34
+            Top = 680
+            Width = 280
+            Caption = 'TTyScrollPanel — press in the empty strip and drag toward the top/bottom edge: it keeps scrolling.'
+            Layout = tlTop
+            WordWrap = True
+          end
+          object PanDemo: TTyScrollPanel
+            Left = 600
+            Height = 110
+            Top = 718
+            Width = 280
+            OnMouseDown = PanDemoMouseDown
+            OnMouseMove = PanDemoMouseMove
+            OnMouseUp = PanDemoMouseUp
+            AutoPan = True
+            EdgeMargin = 24
+            MaxSpeed = 16
+            object PanView: TTyScrollContent
+              Left = 1
+              Height = 108
+              Top = 1
+              Width = 278
+              object PanBtn1: TTyButton
+                Left = 12
+                Height = 32
+                Top = 10
+                Width = 130
+                Caption = 'Row 1'
+              end
+              object PanBtn2: TTyButton
+                Left = 12
+                Height = 32
+                Top = 50
+                Width = 130
+                Caption = 'Row 2'
+              end
+              object PanBtn3: TTyButton
+                Left = 12
+                Height = 32
+                Top = 90
+                Width = 130
+                Caption = 'Row 3'
+              end
+              object PanBtn4: TTyButton
+                Left = 12
+                Height = 32
+                Top = 130
+                Width = 130
+                Caption = 'Row 4'
+              end
+              object PanBtn5: TTyButton
+                Left = 12
+                Height = 32
+                Top = 170
+                Width = 130
+                Caption = 'Row 5'
+              end
+              object PanBtn6: TTyButton
+                Left = 12
+                Height = 32
+                Top = 210
+                Width = 130
+                Caption = 'Row 6'
+              end
+              object PanBtn7: TTyButton
+                Left = 12
+                Height = 32
+                Top = 250
+                Width = 130
+                Caption = 'Row 7'
+              end
+              object PanBtn8: TTyButton
+                Left = 12
+                Height = 32
+                Top = 290
+                Width = 130
+                Caption = 'Row 8'
+              end
+              object PanBtn9: TTyButton
+                Left = 12
+                Height = 32
+                Top = 330
+                Width = 130
+                Caption = 'Row 9'
+              end
+              object PanBtn10: TTyButton
+                Left = 12
+                Height = 32
+                Top = 370
+                Width = 130
+                Caption = 'Row 10'
+              end
+            end
+          end
+          object LblAlignScroll: TTyLabel
+            Left = 950
+            Height = 18
+            Top = 454
+            Width = 230
+            Caption = 'TTyScrollBox with ALIGNED children'
+          end
+          object AlignScrollDemo: TTyScrollBox
+            Left = 950
+            Height = 76
+            Top = 476
+            Width = 230
+            object AsBtn1: TTyButton
+              Left = 0
+              Height = 28
+              Top = 0
+              Width = 230
+              Align = alTop
+              Caption = 'alTop row 1'
+            end
+            object AsBtn2: TTyButton
+              Left = 0
+              Height = 28
+              Top = 28
+              Width = 230
+              Align = alTop
+              Caption = 'alTop row 2'
+            end
+            object AsBtn3: TTyButton
+              Left = 0
+              Height = 28
+              Top = 56
+              Width = 230
+              Align = alTop
+              Caption = 'alTop row 3'
+            end
+            object AsBtn4: TTyButton
+              Left = 0
+              Height = 28
+              Top = 84
+              Width = 230
+              Align = alTop
+              Caption = 'alTop row 4'
+            end
+          end
+          object LblEx2: TTyLabel
+            Left = 900
+            Height = 18
+            Top = 680
+            Width = 280
+            Caption = 'Starts collapsed · 500 ms open/close ease:'
+          end
+          object ExDisplay: TTyExPanel
+            Left = 900
+            Height = 100
+            Top = 702
+            Width = 280
+            Caption = 'Display options (click to expand)'
+            Collapsed = True
+            AnimationDuration = 500
+            OnExpand = ExPanelExpand
+            OnCollapse = ExPanelCollapse
+            object ChkRuler: TTyCheckBox
+              Left = 16
+              Height = 22
+              Top = 34
+              Width = 200
+              Caption = 'Show ruler'
+            end
+            object ChkGuides: TTyCheckBox
+              Left = 16
+              Height = 22
+              Top = 60
+              Width = 200
+              Caption = 'Show guides'
+            end
+          end
+        end
+      end
+      object LblLog: TTyLabel
+        BorderSpacing.Right = 25
+        BorderSpacing.Left = 20
+        AutoSize = False
+        Align = alBottom
+        Height = 23
+        Caption = 'Status — group / header / list / panel events report here'
       end
     end
-    object GfEditCell0: TTyGridCell
-      Col = 1
-      Row = 0
-      Padding = 2
-      object EditUser: TTyEdit
-        Align = alClient
-        TextHint = 'Login name'
+    object LayoutPage: TTyTabSheet
+      Caption = 'Layout'
+      Width = 1198
+      Height = 824
+      object FlowGroup: TTyGroupBox
+        Left = 14
+        Top = 12
+        Width = 468
+        Height = 215
+        Caption = 'Wrapping flow'
+        object FlowDirection: TTyButton
+          Left = 12
+          Top = 22
+          Width = 120
+          Height = 32
+          Caption = 'Reverse flow'
+          OnClick = FlowDirectionClick
+        end
+        object AutoWrap: TTyCheckBox
+          Left = 151
+          Top = 26
+          Width = 208
+          Height = 25
+          Caption = 'Wrap at the edge'
+          Checked = True
+          OnChange = AutoWrapChange
+        end
+        object Flow: TTyFlowPanel
+          Left = 12
+          Top = 66
+          Width = 440
+          Height = 127
+          Spacing = 8
+          ControlList = <
+            item
+              Control = FlowInbox
+            end
+            item
+              Control = FlowReview
+            end
+            item
+              Control = FlowExport
+              WrapAfter = waForce
+            end
+            item
+              Control = FlowSort
+            end
+            item
+              Control = FlowShare
+            end
+            item
+              Control = FlowArchive
+            end
+            item
+              Control = FlowSettings
+            end>
+          object FlowInbox: TTyButton
+            Left = 0
+            Top = 0
+            Width = 82
+            Height = 32
+            Caption = 'Inbox'
+            OnClick = LayoutExampleClick
+          end
+          object FlowReview: TTyButton
+            Left = 0
+            Top = 0
+            Width = 105
+            Height = 32
+            Caption = 'Review'
+            OnClick = LayoutExampleClick
+          end
+          object FlowExport: TTyButton
+            Left = 0
+            Top = 0
+            Width = 159
+            Height = 32
+            Caption = 'Export documents'
+            OnClick = LayoutExampleClick
+          end
+          object FlowSort: TTyButton
+            Left = 0
+            Top = 0
+            Width = 88
+            Height = 32
+            Caption = 'Sort'
+            OnClick = LayoutExampleClick
+          end
+          object FlowShare: TTyButton
+            Left = 0
+            Top = 0
+            Width = 101
+            Height = 32
+            Caption = 'Share'
+            OnClick = LayoutExampleClick
+          end
+          object FlowArchive: TTyButton
+            Left = 0
+            Top = 0
+            Width = 128
+            Height = 32
+            Caption = 'Archive'
+            OnClick = LayoutExampleClick
+          end
+          object FlowSettings: TTyButton
+            Left = 0
+            Top = 0
+            Width = 131
+            Height = 32
+            Caption = 'Settings'
+            OnClick = LayoutExampleClick
+          end
+        end
+      end
+      object StackGroup: TTyGroupBox
+        Left = 494
+        Top = 12
+        Width = 684
+        Height = 215
+        Caption = 'Stack with per-control alignment'
+        Anchors = [akLeft, akTop, akRight]
+        object Stack: TTyStackPanel
+          Left = 12
+          Top = 22
+          Width = 656
+          Height = 180
+          Anchors = [akLeft, akTop, akRight]
+          HorizontalPositioning = sphpFill
+          Spacing = 7
+          ControlCollection = <
+            item
+              Control = StackHint
+            end
+            item
+              Control = StackField
+            end
+            item
+              Control = StackOption
+            end
+            item
+              Control = StackAlign
+              HorizontalPositioning = sphpRight
+            end>
+          object StackHint: TTyLabel
+            Left = 0
+            Top = 0
+            Width = 390
+            Height = 24
+            Caption = 'Fields fill the stack. The action has its own alignment.'
+            AutoSize = False
+          end
+          object StackField: TTyEdit
+            Left = 0
+            Top = 0
+            Width = 296
+            Height = 32
+            TextHint = 'Try typing here'
+          end
+          object StackOption: TTyCheckBox
+            Left = 0
+            Top = 0
+            Width = 296
+            Height = 25
+            Caption = 'Keep these settings'
+          end
+          object StackAlign: TTyButton
+            Left = 0
+            Top = 0
+            Width = 170
+            Height = 32
+            Caption = 'Change alignment'
+            OnClick = StackAlignClick
+          end
+        end
+      end
+      object GridGroup: TTyGroupBox
+        Left = 14
+        Top = 245
+        Width = 468
+        Height = 239
+        Caption = 'Grid with a spanning heading and an auto-sized column'
+        object GridForm: TTyGridPanel
+          RowSizes = '30,*,*,*'
+          Left = 12
+          Height = 196
+          Top = 22
+          Width = 440
+          ColumnCount = 2
+          RowCount = 4
+          ColumnSizes = 'auto,*'
+          Spacing = 6
+          object GridHeadingCell: TTyGridCell
+            Col = 0
+            Row = 0
+            ColSpan = 2
+            Padding = 2
+            object GridHeading: TTyLabel
+              Align = alClient
+              Caption = 'Contact details'
+            end
+          end
+          object GfLabelCell0: TTyGridCell
+            Col = 0
+            Row = 1
+            Padding = 2
+            object LblUser: TTyLabel
+              Align = alClient
+              Caption = 'Username'
+            end
+          end
+          object GfEditCell0: TTyGridCell
+            Col = 1
+            Row = 1
+            Padding = 2
+            object EditUser: TTyEdit
+              Align = alClient
+              TextHint = 'Login name'
+            end
+          end
+          object GfLabelCell1: TTyGridCell
+            Col = 0
+            Row = 2
+            Padding = 2
+            object LblMail: TTyLabel
+              Align = alClient
+              Caption = 'Mailbox'
+            end
+          end
+          object GfEditCell1: TTyGridCell
+            Col = 1
+            Row = 2
+            Padding = 2
+            object EditMail: TTyEdit
+              Align = alClient
+              TextHint = 'name@example.com'
+            end
+          end
+          object GfLabelCell2: TTyGridCell
+            Col = 0
+            Row = 3
+            Padding = 2
+            object LblPhone: TTyLabel
+              Align = alClient
+              Caption = 'Phone'
+            end
+          end
+          object GfEditCell2: TTyGridCell
+            Col = 1
+            Row = 3
+            Padding = 2
+            object EditPhone: TTyEdit
+              Align = alClient
+              TextHint = 'Phone number'
+            end
+          end
+        end
+      end
+      object RelativeGroup: TTyGroupBox
+        Left = 494
+        Top = 245
+        Width = 684
+        Height = 239
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'Relative rules stored in the form'
+        object RelForm: TTyRelativePanel
+          Anchors = [akLeft, akTop, akRight]
+          Left = 12
+          Height = 196
+          Top = 22
+          Width = 656
+          ControlCollection = <
+            item
+              Control = BtnTitle
+              AlignHorizontalCenterWithPanel = True
+              AlignTopWithPanel = True
+            end
+            item
+              Control = BtnCancel
+              AlignRightWithPanel = True
+              AlignBottomWithPanel = True
+            end
+            item
+              Control = BtnOK
+              LeftOf = BtnCancel
+              AlignBottomWith = BtnCancel
+            end
+            item
+              Control = RelativeEntry
+              AlignLeftWithPanel = True
+              AlignRightWithPanel = True
+              Below = BtnTitle
+            end>
+          object BtnTitle: TTyButton
+            Left = 0
+            Height = 26
+            Top = 0
+            Width = 120
+            Caption = 'Sign in'
+            StyleClass = 'ghost'
+          end
+          object BtnCancel: TTyButton
+            Left = 0
+            Height = 30
+            Top = 0
+            Width = 90
+            Caption = 'Cancel'
+          end
+          object BtnOK: TTyButton
+            Left = 0
+            Height = 30
+            Top = 0
+            Width = 90
+            Caption = 'OK'
+          end
+          object RelativeEntry: TTyEdit
+            Left = 8
+            Top = 38
+            Width = 640
+            Height = 34
+            TextHint = 'Resize the window to stretch this field'
+          end
+        end
+      end
+      object LayoutResult: TTyLabel
+        Left = 18
+        Top = 496
+        Width = 1164
+        Height = 27
+        AutoSize = False
+        Anchors = [akLeft, akTop, akRight]
       end
     end
-    object GfLabelCell1: TTyGridCell
-      Col = 0
-      Row = 1
-      Padding = 2
-      object LblMail: TTyLabel
-        Align = alClient
-        Caption = 'Mailbox'
-      end
-    end
-    object GfEditCell1: TTyGridCell
-      Col = 1
-      Row = 1
-      Padding = 2
-      object EditMail: TTyEdit
-        Align = alClient
-        TextHint = 'name@example.com'
-      end
-    end
-    object GfLabelCell2: TTyGridCell
-      Col = 0
-      Row = 2
-      Padding = 2
-      object LblPhone: TTyLabel
-        Align = alClient
-        Caption = 'Phone'
-      end
-    end
-    object GfEditCell2: TTyGridCell
-      Col = 1
-      Row = 2
-      Padding = 2
-      object EditPhone: TTyEdit
-        Align = alClient
-        TextHint = 'Phone number'
-      end
-    end
-  end
-  object RelForm: TTyRelativePanel
-    Left = 330
-    Height = 138
-    Top = 434
-    Width = 290
-    object BtnTitle: TTyButton
+    object NavigationPage: TTyTabSheet
       Left = 0
-      Height = 26
       Top = 0
-      Width = 120
-      Caption = 'Sign in'
-      StyleClass = 'ghost'
-    end
-    object BtnCancel: TTyButton
-      Left = 0
-      Height = 30
-      Top = 0
-      Width = 90
-      Caption = 'Cancel'
-    end
-    object BtnOK: TTyButton
-      Left = 0
-      Height = 30
-      Top = 0
-      Width = 90
-      Caption = 'OK'
-    end
-  end
-  object ListGroups: TTyListGroupPanel
-    Left = 640
-    Height = 148
-    Top = 434
-    Width = 290
-    OnGroupToggle = ListGroupsGroupToggle
-    OnItemClick = ListGroupsItemClick
-  end
-  object HeaderCols: TTyHeaderControl
-    Left = 950
-    Height = 26
-    Top = 456
-    Width = 230
-    OnSectionClick = HeaderColsSectionClick
-    OnSectionResize = HeaderColsSectionResize
-  end
-  object LblHeader: TTyLabel
-    Left = 950
-    Height = 18
-    Top = 432
-    Width = 230
-    Caption = 'Click to sort · drag to resize'
-  end
-  object DivBands: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 592
-    Width = 1160
-    Caption = 'Overflow toolbar TTyToolBarEx / Rebar TTyCoolBar'
-    Alignment = taLeftJustify
-  end
-  object BarTools: TTyToolBarEx
-    Left = 20
-    Height = 32
-    Top = 620
-    Width = 560
-    Align = alNone
-    Wrapable = False
-    ButtonHeight = 26
-    object BarBtn1: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 1'
-    end
-    object BarBtn2: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 2'
-    end
-    object BarBtn3: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 3'
-    end
-    object BarBtn4: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 4'
-    end
-    object BarBtn5: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 5'
-    end
-    object BarBtn6: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 6'
-    end
-    object BarBtn7: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 7'
-    end
-    object BarBtn8: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 8'
-    end
-    object BarBtn9: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 9'
-    end
-    object BarBtn10: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 10'
-    end
-    object BarBtn11: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 11'
-    end
-    object BarBtn12: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 12'
-    end
-  end
-  object Rebar: TTyCoolBar
-    Left = 600
-    Height = 66
-    Top = 620
-    Width = 360
-    Align = alNone
-    BandHeight = 30
-    object Band1: TTyToolBarEx
-      Left = 0
-      Height = 30
-      Top = 0
-      Width = 170
-      Align = alNone
-      Wrapable = False
-      ButtonHeight = 22
-      Indent = 2
-      object RebarOpen: TTyButton
-        Left = 0
-        Height = 22
-        Top = 0
-        Width = 60
-        Caption = 'Open'
-      end
-      object RebarSave: TTyButton
-        Left = 0
-        Height = 22
-        Top = 0
-        Width = 60
-        Caption = 'Save'
-      end
-      object RebarPrint: TTyButton
-        Left = 0
-        Height = 22
-        Top = 0
-        Width = 60
-        Caption = 'Print'
-      end
-    end
-    object Band2: TTyEdit
-      Left = 0
-      Height = 30
-      Top = 0
-      Width = 140
-      TextHint = 'Search…'
-    end
-  end
-  object LblRebar: TTyLabel
-    Left = 972
-    Height = 70
-    Top = 620
-    Width = 208
-    Caption = 'Each band hosts a real control. Drag a grip down for its own row, back up to rejoin the row above (which gives up width to make room), sideways to move its left boundary, past a neighbour to reorder.'
-    Layout = tlTop
-    WordWrap = True
-  end
-  object LblGrip: TTyLabel
-    Left = 20
-    Height = 18
-    Top = 660
-    Width = 540
-    Caption = 'Bottom-right → size grip TTySizeBox (drag to resize the window)'
-  end
-  object DivMore: TTyDivider
-    Left = 20
-    Height = 22
-    Top = 690
-    Width = 1160
-    Caption = 'More container modes — wrapping toolbar · auto-pan scroll container · a panel that starts collapsed · vertical edge lines · an invisible spacer'
-    Alignment = taLeftJustify
-  end
-  object LblWrap: TTyLabel
-    Left = 20
-    Height = 18
-    Top = 716
-    Width = 560
-    Caption = 'Wrapable = True — the same 12 commands wrap to a second row instead of collapsing into »'
-  end
-  object BarWrap: TTyToolBarEx
-    Left = 20
-    Height = 64
-    Top = 738
-    Width = 560
-    Align = alNone
-    Wrapable = True
-    ButtonHeight = 26
-    object WrapBtn1: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 1'
-    end
-    object WrapBtn2: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 2'
-    end
-    object WrapBtn3: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 3'
-    end
-    object WrapBtn4: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 4'
-    end
-    object WrapBtn5: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 5'
-    end
-    object WrapBtn6: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 6'
-    end
-    object WrapBtn7: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 7'
-    end
-    object WrapBtn8: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 8'
-    end
-    object WrapBtn9: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 79
-      Caption = 'Command 9'
-    end
-    object WrapBtn10: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 10'
-    end
-    object WrapBtn11: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 11'
-    end
-    object WrapBtn12: TTyButton
-      Left = 0
-      Height = 26
-      Top = 0
-      Width = 86
-      Caption = 'Command 12'
-    end
-  end
-  object LblVLines: TTyLabel
-    Left = 20
-    Height = 18
-    Top = 812
-    Width = 400
-    Caption = 'Vertical edges — tbsLeftLine (sunken), tbsRightLine (raised):'
-  end
-  object BevelLeftLine: TTyBevel
-    Left = 20
-    Height = 30
-    Top = 834
-    Width = 3
-    Shape = tbsLeftLine
-    Style = tbsLowered
-  end
-  object BevelRightLine: TTyBevel
-    Left = 80
-    Height = 30
-    Top = 834
-    Width = 3
-    Shape = tbsRightLine
-    Style = tbsRaised
-  end
-  object LblSpacer: TTyLabel
-    Left = 430
-    Height = 18
-    Top = 812
-    Width = 170
-    Caption = 'tbsSpacer = invisible gap'
-  end
-  object BevelSpacerA: TTyBevel
-    Left = 430
-    Height = 30
-    Top = 834
-    Width = 62
-    Shape = tbsBox
-    Style = tbsLowered
-  end
-  object BevelSpacer: TTyBevel
-    Left = 492
-    Height = 30
-    Top = 834
-    Width = 46
-    Shape = tbsSpacer
-  end
-  object BevelSpacerB: TTyBevel
-    Left = 538
-    Height = 30
-    Top = 834
-    Width = 62
-    Shape = tbsBox
-    Style = tbsRaised
-  end
-  object LblPan: TTyLabel
-    Left = 600
-    Height = 34
-    Top = 716
-    Width = 280
-    Caption = 'TTyScrollPanel — press in the empty strip and drag toward the top/bottom edge: it keeps scrolling.'
-    Layout = tlTop
-    WordWrap = True
-  end
-  object PanDemo: TTyScrollPanel
-    Left = 600
-    Height = 110
-    Top = 754
-    Width = 280
-    OnMouseDown = PanDemoMouseDown
-    OnMouseMove = PanDemoMouseMove
-    OnMouseUp = PanDemoMouseUp
-    AutoPan = True
-    EdgeMargin = 24
-    MaxSpeed = 16
-    object PanView: TTyScrollContent
-      Left = 1
-      Height = 108
-      Top = 1
-      Width = 278
-      object PanBtn1: TTyButton
-        Left = 12
+      Width = 1198
+      Height = 824
+      Caption = 'Navigation'
+      object NavToggle: TTyButton
+        Left = 14
+        Top = 14
+        Width = 142
         Height = 32
-        Top = 10
-        Width = 130
-        Caption = 'Row 1'
+        Caption = 'Open or close'
+        OnClick = NavToggleClick
       end
-      object PanBtn2: TTyButton
-        Left = 12
-        Height = 32
-        Top = 50
+      object NavOverlay: TTyCheckBox
+        Left = 173
+        Top = 19
         Width = 130
-        Caption = 'Row 2'
+        Height = 25
+        Caption = 'Overlay'
+        OnChange = NavOverlayChange
       end
-      object PanBtn3: TTyButton
-        Left = 12
-        Height = 32
-        Top = 90
-        Width = 130
-        Caption = 'Row 3'
+      object NavNarrow: TTyCheckBox
+        Left = 320
+        Top = 19
+        Width = 230
+        Height = 25
+        Caption = 'Narrow when closed'
+        OnChange = NavNarrowChange
       end
-      object PanBtn4: TTyButton
-        Left = 12
-        Height = 32
-        Top = 130
-        Width = 130
-        Caption = 'Row 4'
-      end
-      object PanBtn5: TTyButton
-        Left = 12
-        Height = 32
-        Top = 170
-        Width = 130
-        Caption = 'Row 5'
-      end
-      object PanBtn6: TTyButton
-        Left = 12
-        Height = 32
-        Top = 210
-        Width = 130
-        Caption = 'Row 6'
-      end
-      object PanBtn7: TTyButton
-        Left = 12
-        Height = 32
-        Top = 250
-        Width = 130
-        Caption = 'Row 7'
-      end
-      object PanBtn8: TTyButton
-        Left = 12
-        Height = 32
-        Top = 290
-        Width = 130
-        Caption = 'Row 8'
-      end
-      object PanBtn9: TTyButton
-        Left = 12
-        Height = 32
-        Top = 330
-        Width = 130
-        Caption = 'Row 9'
-      end
-      object PanBtn10: TTyButton
-        Left = 12
-        Height = 32
-        Top = 370
-        Width = 130
-        Caption = 'Row 10'
+      object NavStage: TTyPanel
+        Left = 14
+        Top = 60
+        Width = 1164
+        Height = 722
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        object NavOverview: TTyPanel
+          Left = 178
+          Top = 0
+          Width = 986
+          Height = 722
+          Align = alClient
+          Visible = True
+          object NavOverviewTitle: TTyLabel
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 27
+            Width = 916
+            Height = 35
+            Caption = 'Overview'
+            AutoSize = False
+            StyleOverride = 'font-size: var(--font-size-title); font-weight: bold;'
+          end
+          object NavOverviewText: TTyLabel
+            WordWrap = True
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 73
+            Width = 916
+            Height = 52
+            Caption = 'Use the menu button or Open or close to change the pane.'
+            AutoSize = False
+          end
+        end
+        object NavActivity: TTyPanel
+          Left = 178
+          Top = 0
+          Width = 986
+          Height = 722
+          Align = alClient
+          Visible = False
+          object NavActivityTitle: TTyLabel
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 27
+            Width = 916
+            Height = 35
+            Caption = 'Activity'
+            AutoSize = False
+            StyleOverride = 'font-size: var(--font-size-title); font-weight: bold;'
+          end
+          object NavActivityText: TTyLabel
+            WordWrap = True
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 73
+            Width = 916
+            Height = 52
+            Caption = 'This page is linked to a navigation item in the form file.'
+            AutoSize = False
+          end
+        end
+        object NavNotes: TTyPanel
+          Left = 178
+          Top = 0
+          Width = 986
+          Height = 722
+          Align = alClient
+          Visible = False
+          object NavNotesTitle: TTyLabel
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 27
+            Width = 916
+            Height = 35
+            Caption = 'Notes'
+            AutoSize = False
+            StyleOverride = 'font-size: var(--font-size-title); font-weight: bold;'
+          end
+          object NavNotesText: TTyLabel
+            WordWrap = True
+            Anchors = [akLeft, akTop, akRight]
+            Left = 24
+            Top = 73
+            Width = 916
+            Height = 52
+            Caption = 'Use the arrow keys to move between items, then press Enter.'
+            AutoSize = False
+          end
+        end
+        object Split: TTySplitView
+          Left = 0
+          Top = 0
+          Width = 176
+          Height = 470
+          OpenedWidth = 176
+          CompactWidth = 58
+          CloseStyle = svcCompact
+          object Navigation: TTyNavigationView
+            Left = 0
+            Top = 0
+            Width = 175
+            Height = 470
+            Align = alClient
+            ShowMenuButton = True
+            Images = NavIcons
+            ItemsDraggable = True
+            Items = <
+              item
+                Caption = 'Overview'
+                ImageName = 'house'
+                Control = NavOverview
+              end
+              item
+                Caption = 'Activity'
+                ImageName = 'activity'
+                Control = NavActivity
+              end
+              item
+                Caption = 'Notes'
+                ImageName = 'file-text'
+                Control = NavNotes
+              end>
+            ItemIndex = 0
+          end
+        end
       end
     end
-  end
-  object LblAlignScroll: TTyLabel
-    Left = 950
-    Height = 18
-    Top = 490
-    Width = 230
-    Caption = 'TTyScrollBox with ALIGNED children'
-  end
-  object AlignScrollDemo: TTyScrollBox
-    Left = 950
-    Height = 76
-    Top = 512
-    Width = 230
-    object AsBtn1: TTyButton
-      Left = 0
-      Height = 28
-      Top = 0
-      Width = 230
-      Align = alTop
-      Caption = 'alTop row 1'
-    end
-    object AsBtn2: TTyButton
-      Left = 0
-      Height = 28
-      Top = 28
-      Width = 230
-      Align = alTop
-      Caption = 'alTop row 2'
-    end
-    object AsBtn3: TTyButton
-      Left = 0
-      Height = 28
-      Top = 56
-      Width = 230
-      Align = alTop
-      Caption = 'alTop row 3'
-    end
-    object AsBtn4: TTyButton
-      Left = 0
-      Height = 28
-      Top = 84
-      Width = 230
-      Align = alTop
-      Caption = 'alTop row 4'
-    end
-  end
-  object LblEx2: TTyLabel
-    Left = 900
-    Height = 18
-    Top = 716
-    Width = 280
-    Caption = 'Starts collapsed · 500 ms open/close ease:'
-  end
-  object ExDisplay: TTyExPanel
-    Left = 900
-    Height = 100
-    Top = 738
-    Width = 280
-    Caption = 'Display options (click to expand)'
-    Collapsed = True
-    AnimationDuration = 500
-    OnExpand = ExPanelExpand
-    OnCollapse = ExPanelCollapse
-    object ChkRuler: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 34
-      Width = 200
-      Caption = 'Show ruler'
-    end
-    object ChkGuides: TTyCheckBox
-      Left = 16
-      Height = 22
-      Top = 60
-      Width = 200
-      Caption = 'Show guides'
-    end
-  end
-  object LblLog: TTyLabel
-    Left = 20
-    Height = 18
-    Top = 868
-    Width = 1100
-    Caption = 'Status — group / header / list / panel events report here'
   end
   object Grip: TTySizeBox
     Left = 1180
@@ -972,5 +1396,12 @@ object MainForm: TMainForm
     Top = 866
     Width = 16
     Anchors = [akRight, akBottom]
+  end
+  object NavIcons: TTyLucideImageList
+    Names.Strings = (
+      'house'
+      'activity'
+      'file-text'
+    )
   end
 end

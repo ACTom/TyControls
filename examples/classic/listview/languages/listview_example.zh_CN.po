@@ -235,3 +235,47 @@ msgstr "ItemCount = %d，行对象 = 0   ·   仍只重排一次"
 #, object-pascal-format
 msgid "Row %d · value %.6d"
 msgstr "第 %d 行 · 值 %.6d"
+
+#: tmainform.listviewpage.caption
+msgid "List view"
+msgstr "列表视图"
+
+#: tmainform.templatepage.caption
+msgid "Template list"
+msgstr "模板列表"
+
+#: tmainform.listhint.caption
+msgid "A single row template displays 500 items. Flag any row or jump to row 250."
+msgstr "用一份模板显示 500 行。可标记任意行，也可跳转到第 250 行。"
+
+#: tmainform.jumpbutton.caption
+msgid "Jump to row 250"
+msgstr "跳到第 250 行"
+
+#: tmainform.listresult.caption
+msgid "Click an item or use the arrow keys to select it."
+msgstr "单击条目或用方向键选择。"
+
+#: umain.rsworkitem
+msgid "Work item %d"
+msgstr "工作项 %d"
+
+#: umain.rsready
+msgid "Ready for review"
+msgstr "待审阅"
+
+#: umain.rsflagged
+msgid "Flagged"
+msgstr "已标记"
+
+#: umain.rsflag
+msgid "Flag"
+msgstr "标记"
+
+#: umain.rsunflag
+msgid "Unflag"
+msgstr "取消标记"
+
+#: umain.rsselectedrow
+msgid "Selected row %d"
+msgstr "已选中第 %d 行"

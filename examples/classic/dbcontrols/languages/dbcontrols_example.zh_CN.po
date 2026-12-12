@@ -35,6 +35,34 @@ msgstr "只读"
 msgid "Clear photo"
 msgstr "清除照片"
 
+#: tmainform.fieldspage.caption
+msgid "Fields"
+msgstr "字段"
+
+#: tmainform.cardspage.caption
+msgid "Contact cards"
+msgstr "联系人卡片"
+
+#: tmainform.cardshint.caption
+msgid "Select a contact to edit its fields and formatted note. Use the navigator to post or cancel."
+msgstr "选择联系人即可编辑字段和富文本备注。用导航器提交或取消修改。"
+
+#: tmainform.cardsgroup.caption
+msgid "Contact cards  ·  DBCtrlGrid"
+msgstr "联系人卡片  ·  DBCtrlGrid"
+
+#: tmainform.cardnamelabel.caption
+msgid "Full name"
+msgstr "姓名"
+
+#: tmainform.carddepartmentlabel.caption
+msgid "Department"
+msgstr "部门"
+
+#: tmainform.richnotegroup.caption
+msgid "Formatted note  ·  DBRichEdit"
+msgstr "富文本备注  ·  DBRichEdit"
+
 #: tmainform.lblname.caption
 msgid "Name  ·  DBEdit"
 msgstr "姓名  ·  DBEdit"
@@ -221,3 +249,23 @@ msgstr "插入中"
 #: umain.rsstateother
 msgid "busy"
 msgstr "忙"
+
+#: umain.rsrichheading
+msgid "Personnel note"
+msgstr "人员备注"
+
+#: umain.rsrichhint
+msgid "Edit this formatted note, then use the navigator to post or cancel."
+msgstr "编辑此富文本备注，然后用导航器提交或取消修改。"
+
+#: umain.rslinnote
+msgid "Leads the desktop client team."
+msgstr "负责桌面客户端团队。"
+
+#: umain.rsmarianote
+msgid "Prefers the night shift; speaks three languages."
+msgstr "偏好夜班，会说三种语言。"
+
+#: umain.rskenjinote
+msgid "On leave until next quarter."
+msgstr "休假至下季度。"

@@ -2,10 +2,12 @@ object MainForm: TMainForm
   Left = 0
   Height = 691
   Top = 0
-  Width = 487
+  Width = 952
   Caption = 'TTyEdit example'
   ClientHeight = 691
-  ClientWidth = 487
+  ClientWidth = 952
+  Constraints.MinWidth = 952
+  Constraints.MinHeight = 691
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
@@ -14,12 +16,12 @@ object MainForm: TMainForm
     Left = 0
     Height = 34
     Top = 0
-    Width = 487
+    Width = 952
     Align = alTop
     Caption = 'TTyEdit  ·  TyControls'
     TitleAlignment = taLeftJustify
     object DarkSwitch: TTyToggleSwitch
-      Left = 112
+      Left = 577
       Height = 24
       Top = 5
       Width = 74
@@ -28,7 +30,7 @@ object MainForm: TMainForm
       OnChange = DarkSwitchChange
     end
     object ThemeCombo: TTyComboBox
-      Left = 194
+      Left = 659
       Height = 26
       Top = 4
       Width = 120
@@ -252,7 +254,7 @@ object MainForm: TMainForm
     Left = 160
     Height = 30
     Top = 546
-    Width = 303
+    Width = 276
     Caption = 'Copy the password box (nothing leaves it)'
     OnClick = BtnCopyPwdClick
   end
@@ -285,5 +287,151 @@ object MainForm: TMainForm
     Top = 639
     Width = 412
     Caption = '(the first edit box''s content will show here)'
+  end
+  object SearchGroup: TTyGroupBox
+    Left = 460
+    Top = 48
+    Width = 468
+    Height = 218
+    Anchors = [akLeft, akTop, akRight]
+    Caption = 'Search box and filter'
+    object FindBox: TTySearchBox
+      Left = 12
+      Top = 22
+      Width = 436
+      Height = 34
+      Anchors = [akLeft, akTop, akRight]
+      TextHint = 'Filter the sample titles'
+      SearchDelay = 250
+      OnInvokeSearch = FindBoxInvokeSearch
+    end
+    object SearchResults: TTyListBox
+      Left = 12
+      Top = 62
+      Width = 436
+      Height = 112
+      Anchors = [akLeft, akTop, akRight]
+    end
+    object SearchResult: TTyLabel
+      Left = 12
+      Top = 177
+      Width = 436
+      Height = 25
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+    end
+  end
+  object HotKeyGroup: TTyGroupBox
+    Left = 460
+    Top = 275
+    Width = 468
+    Height = 97
+    Caption = 'Hotkey capture'
+    Anchors = [akLeft, akTop, akRight]
+    object HotKey: TTyHotKey
+      Left = 12
+      Top = 22
+      Width = 212
+      Height = 34
+      OnChange = HotKeyChange
+    end
+    object HotKeyResult: TTyLabel
+      Left = 12
+      Top = 62
+      Width = 420
+      Height = 24
+      Caption = 'Press a shortcut, or Backspace to clear.'
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+    end
+  end
+  object EditButtonGroup: TTyGroupBox
+    Left = 460
+    Top = 381
+    Width = 468
+    Height = 97
+    Caption = 'Edit with two buttons'
+    Anchors = [akLeft, akTop, akRight]
+    object TwoButtons: TTyEditButton
+      Left = 12
+      Top = 22
+      Width = 432
+      Height = 34
+      TextHint = 'Enter a label'
+      Anchors = [akLeft, akTop, akRight]
+      ButtonCaption = 'Use'
+      ButtonWidth = 66
+      SecondButton.Caption = 'Clear'
+      SecondButton.Visible = True
+      SecondButton.Width = 66
+      OnButtonClick = UseLabelClick
+      OnSecondButtonClick = ClearLabelClick
+    end
+    object EditResult: TTyLabel
+      Left = 12
+      Top = 62
+      Width = 424
+      Height = 25
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+    end
+  end
+  object NumberGroup: TTyGroupBox
+    Left = 460
+    Top = 487
+    Width = 468
+    Height = 184
+    Caption = 'Expression, steps and wrap'
+    Anchors = [akLeft, akTop, akRight]
+    object NumberEdit: TTyNumericEdit
+      Left = 12
+      Top = 22
+      Width = 231
+      Height = 34
+      AcceptExpressions = True
+      SmallStep = 1
+      LargeStep = 10
+      Wrap = True
+      MaxValue = 100
+      Decimals = 2
+      Text = '20.00'
+      DisplayFormat = '#,##0.00'
+      OnEditingDone = NumberEditingDone
+      OnInvalidExpression = NumberInvalidExpression
+    end
+    object NumberExample: TTyButton
+      Left = 258
+      Top = 23
+      Width = 175
+      Height = 32
+      Caption = 'Try (6+3)*4'
+      OnClick = NumberExampleClick
+    end
+    object NumberHint: TTyLabel
+      Left = 12
+      Top = 63
+      Width = 426
+      Height = 24
+      Caption = 'Arrows change the value by 1, Page Up and Page Down by 10.'
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+    end
+    object NumberRange: TTyLabel
+      Left = 12
+      Top = 91
+      Width = 426
+      Height = 24
+      Caption = 'The value wraps at 0 and 100.'
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+    end
+    object NumberResult: TTyLabel
+      Left = 12
+      Top = 125
+      Width = 426
+      Height = 30
+      AutoSize = False
+      Anchors = [akLeft, akTop, akRight]
+    end
   end
 end

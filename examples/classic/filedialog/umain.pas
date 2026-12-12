@@ -1,12 +1,14 @@
 unit umain;
 
-{ File-dialog demo -- all six variants live here:
+{ File-dialog demo -- four pairs of components:
 
   Plain    TTyOpenDialog / TTySaveDialog                 (places + list + look-in + filter + file name)
   Picture  TTyOpenPictureDialog / TTySavePictureDialog   (image preview on the right)
   Preview  TTyOpenPreviewDialog / TTySavePreviewDialog   (image/text preview on the right + custom OnPreview)
 
-  All six are NON-VISUAL COMPONENTS dropped in umain.lfm: Title / Filter / FilterIndex / FileName /
+  Text     TTyOpenTextFileDialog / TTySaveTextFileDialog (encoding selection and file I/O)
+
+  All eight are NON-VISUAL COMPONENTS dropped in umain.lfm: Title / Filter / FilterIndex / FileName /
   DefaultExt / Options and the OnShow / OnClose / OnCanClose / OnPreview events are Object-Inspector
   settings, exactly as you would wire them in your own form. The code below only fills in InitialDir
   (a runtime path) and handles the events.
@@ -38,7 +40,8 @@ uses
   tyControls.Controller, tyControls.Form, tyControls.TyLabel, tyControls.Button,
   tyControls.Memo, tyControls.Divider, tyControls.ComboBox, tyControls.ToggleSwitch, tyControls.BuiltinThemes,
   tyControls.CheckBox, tyControls.PaintPanel,
-  tyControls.PreviewBox, tyControls.Dialogs.FileDialog;
+  tyControls.PreviewBox, tyControls.Dialogs.FileDialog, tyControls.Dialogs.TextFile,
+  tyControls.PageControl, tyControls.TabSheet;
 
 type
   TMainForm = class(TTyForm)
@@ -49,6 +52,14 @@ type
     BtnOpen:  TTyButton;
     BtnSave:  TTyButton;
     ChkVetoSave: TTyCheckBox;
+    ChkAutoRefresh: TTyCheckBox;
+    DialogPages: TTyPageControl;
+    BrowsePage: TTyTabSheet;
+    TextPage: TTyTabSheet;
+    LblTextNote: TTyLabel;
+    BtnOpenText: TTyButton;
+    BtnSaveText: TTyButton;
+    TextMemo: TTyMemo;
     LblOpenNote: TTyLabel;
     LblSaveNote: TTyLabel;
     DivPic:   TTyDivider;
@@ -66,17 +77,22 @@ type
     BtnGlobOpenPrev: TTyButton;
     BtnGlobSavePrev: TTyButton;
     ResultMemo: TTyMemo;
-    { The six dialog components -- designed in umain.lfm, not built in code. }
+    { The dialog components are designed in umain.lfm. }
     DlgOpen:     TTyOpenDialog;
     DlgSave:     TTySaveDialog;
     DlgOpenPic:  TTyOpenPictureDialog;
     DlgSavePic:  TTySavePictureDialog;
     DlgOpenPrev: TTyOpenPreviewDialog;
     DlgSavePrev: TTySavePreviewDialog;
+    DlgOpenText: TTyOpenTextFileDialog;
+    DlgSaveText: TTySaveTextFileDialog;
 
     procedure FormCreate(Sender: TObject);
     procedure BtnOpenClick(Sender: TObject);
     procedure BtnSaveClick(Sender: TObject);
+    procedure ChkAutoRefreshChange(Sender: TObject);
+    procedure BtnOpenTextClick(Sender: TObject);
+    procedure BtnSaveTextClick(Sender: TObject);
     procedure BtnOpenPicClick(Sender: TObject);
     procedure BtnSavePicClick(Sender: TObject);
     procedure BtnOpenPrevClick(Sender: TObject);
@@ -125,6 +141,15 @@ resourcestring
   rsTitleSavePic  = 'Save picture';
   rsTitleOpenPrev = 'Open preview';
   rsTitleSavePrev = 'Save preview';
+  rsTitleOpenText = 'Open text file';
+  rsTitleSaveText = 'Save text file';
+  rsTextSample = 'Try saving this text as UTF-8 or UTF-16.';
+  rsTextOpened = 'Opened %s (%s)';
+  rsTextSaved = 'Saved %s (%s)';
+  rsTextReadError = 'Could not open the text file: %s';
+  rsTextWriteError = 'Could not save the text file: %s';
+  rsTextEncodingInvalid = 'Choose one of the listed encodings.';
+  rsTextEncodingLoss = 'The selected encoding cannot represent all of this text.';
   rsOnShow  = '--- OnShow: the Open dialog is up ---';
   rsOnClose = '--- OnClose: the Open dialog is gone ---';
   rsVetoed  = 'Save: OnCanClose returned False — the dialog stays open';
@@ -174,8 +199,7 @@ begin
     ThemeCombo.Items.Add(TyBuiltinThemeNames[i]);
   ThemeCombo.ItemIndex := ThemeCombo.Items.IndexOf('default');
 
-  { Everything else about the six dialogs is designed in the .lfm; only the start directory
-    is a runtime value, so only it is set here. }
+  { Set the initial directory at runtime and keep the component settings in the .lfm. }
   home := ExcludeTrailingPathDelimiter(GetUserDir);
   DlgOpen.InitialDir     := home;
   DlgSave.InitialDir     := home;
@@ -183,6 +207,10 @@ begin
   DlgSavePic.InitialDir  := home;
   DlgOpenPrev.InitialDir := home;
   DlgSavePrev.InitialDir := home;
+  DlgOpenText.InitialDir := home;
+  DlgSaveText.InitialDir := home;
+  TextMemo.Text := 'Café · 中文' + LineEnding + rsTextSample;
+  ChkAutoRefreshChange(ChkAutoRefresh);
   { A pinned folder is a runtime path too. It is listed under "Pinned" in the Save dialog. }
   DlgSave.PinnedFolders.Add(ExcludeTrailingPathDelimiter(GetTempDir));
 
@@ -282,6 +310,114 @@ end;
 procedure TMainForm.BtnSaveClick(Sender: TObject);
 begin
   Report(rsTitleSave, DlgSave.Execute, DlgSave);
+end;
+
+procedure TMainForm.ChkAutoRefreshChange(Sender: TObject);
+var
+  watchFolders: Boolean;
+begin
+  watchFolders := ChkAutoRefresh.Checked;
+  DlgOpen.AutoRefresh := watchFolders;
+  DlgSave.AutoRefresh := watchFolders;
+  DlgOpenPic.AutoRefresh := watchFolders;
+  DlgSavePic.AutoRefresh := watchFolders;
+  DlgOpenPrev.AutoRefresh := watchFolders;
+  DlgSavePrev.AutoRefresh := watchFolders;
+  DlgOpenText.AutoRefresh := watchFolders;
+  DlgSaveText.AutoRefresh := watchFolders;
+end;
+
+function TextFileEncoding(AIndex: Integer): TEncoding;
+begin
+  { The dialog only returns an encoding choice. TEncoding handles bytes and
+    retains Unicode surrogate pairs when writing UTF-16. }
+  if (AIndex < Low(TyTextFileEncodingIds)) or (AIndex > High(TyTextFileEncodingIds)) then
+    raise EConvertError.Create(rsTextEncodingInvalid);
+  case TyTextFileEncodingIds[AIndex] of
+    'utf8', 'utf8bom': Result := TEncoding.UTF8;
+    'ucs2le': Result := TEncoding.Unicode;
+    'ucs2be': Result := TEncoding.BigEndianUnicode;
+    'ansi': Result := TEncoding.ANSI;
+  else
+    raise EConvertError.Create(rsTextEncodingInvalid);
+  end;
+end;
+
+procedure TMainForm.BtnOpenTextClick(Sender: TObject);
+var
+  stream: TMemoryStream;
+  encoding: TEncoding;
+  bytes, preamble: TBytes;
+  index, start: Integer;
+begin
+  if not DlgOpenText.Execute then
+  begin
+    Report(rsTitleOpenText, False, DlgOpenText);
+    Exit;
+  end;
+
+  stream := TMemoryStream.Create;
+  try
+    try
+      index := DlgOpenText.EncodingIndex;
+      encoding := TextFileEncoding(index);
+      stream.LoadFromFile(DlgOpenText.FileName);
+      bytes := nil;
+      SetLength(bytes, stream.Size);
+      if Length(bytes) > 0 then stream.ReadBuffer(bytes[0], Length(bytes));
+      preamble := encoding.GetPreamble;
+      start := 0;
+      if (Length(preamble) > 0) and (Length(bytes) >= Length(preamble)) and
+        CompareMem(@bytes[0], @preamble[0], Length(preamble)) then start := Length(preamble);
+      TextMemo.Text := UTF8Encode(encoding.GetString(bytes, start, Length(bytes) - start));
+      DlgSaveText.EncodingIndex := index;
+      DlgSaveText.InitialDir := ExtractFileDir(DlgOpenText.FileName);
+      ResultMemo.Lines.Add(Format(rsTextOpened,
+        [ExtractFileName(DlgOpenText.FileName), DlgOpenText.Encodings[index]]));
+    except
+      on E: Exception do ResultMemo.Lines.Add(Format(rsTextReadError, [E.Message]));
+    end;
+  finally
+    stream.Free;
+  end;
+end;
+
+procedure TMainForm.BtnSaveTextClick(Sender: TObject);
+var
+  stream: TFileStream;
+  encoding: TEncoding;
+  bytes, preamble: TBytes;
+  contents: UnicodeString;
+  index: Integer;
+begin
+  if not DlgSaveText.Execute then
+  begin
+    Report(rsTitleSaveText, False, DlgSaveText);
+    Exit;
+  end;
+
+  try
+    index := DlgSaveText.EncodingIndex;
+    encoding := TextFileEncoding(index);
+    contents := UTF8Decode(TextMemo.Text);
+    bytes := encoding.GetBytes(contents);
+    if encoding.GetString(bytes) <> contents then
+      raise EConvertError.Create(rsTextEncodingLoss);
+    if TyTextFileEncodingIds[index] <> 'utf8' then preamble := encoding.GetPreamble;
+    stream := TFileStream.Create(DlgSaveText.FileName, fmCreate);
+    try
+      if Length(preamble) > 0 then stream.WriteBuffer(preamble[0], Length(preamble));
+      if Length(bytes) > 0 then stream.WriteBuffer(bytes[0], Length(bytes));
+    finally
+      stream.Free;
+    end;
+    DlgOpenText.FileName := DlgSaveText.FileName;
+    DlgOpenText.EncodingIndex := index;
+    ResultMemo.Lines.Add(Format(rsTextSaved,
+      [ExtractFileName(DlgSaveText.FileName), DlgSaveText.Encodings[index]]));
+  except
+    on E: Exception do ResultMemo.Lines.Add(Format(rsTextWriteError, [E.Message]));
+  end;
 end;
 
 procedure TMainForm.BtnOpenPicClick(Sender: TObject);

@@ -10,6 +10,7 @@ object MainForm: TMainForm
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
   OnCreate = FormCreate
+  OnDestroy = FormDestroy
   TitleBar = TitleBar1
   object TitleBar1: TTyTitleBar
     Left = 0
@@ -36,142 +37,238 @@ object MainForm: TMainForm
       OnChange = ThemeComboChange
     end
   end
-  object BtnUp: TTyButton
-    Left = 16
-    Height = 30
-    Top = 46
-    Width = 100
-    Caption = 'Up one level'
-    OnClick = BtnUpClick
+  object Pages: TTyPageControl
+    Left = 0
+    Top = 34
+    Width = 1024
+    Height = 766
+    Align = alClient
+    ActivePageIndex = 0
+    object BrowserPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 1022
+      Height = 734
+      Caption = 'File browser'
+      object BtnUp: TTyButton
+        Left = 16
+        Height = 30
+        Top = 12
+        Width = 100
+        Caption = 'Up one level'
+        OnClick = BtnUpClick
+      end
+      object ChkHidden: TTyCheckBox
+        Left = 130
+        Height = 22
+        Top = 16
+        Width = 100
+        Caption = 'Show/hide'
+        OnChange = ChkHiddenChange
+      end
+      object ChkGroup: TTyCheckBox
+        Left = 242
+        Height = 22
+        Top = 16
+        Width = 120
+        Caption = 'Group by type'
+        OnChange = ChkGroupChange
+      end
+      object ChkFoldersFirst: TTyCheckBox
+        Left = 374
+        Height = 22
+        Top = 16
+        Width = 110
+        Caption = 'Folders first'
+        Checked = True
+        OnChange = ChkFoldersFirstChange
+      end
+      object ChkMulti: TTyCheckBox
+        Left = 496
+        Height = 22
+        Top = 16
+        Width = 110
+        Caption = 'Multi-select'
+        Checked = True
+        OnChange = ChkMultiChange
+      end
+      object BtnRefresh: TTyButton
+        Left = 618
+        Height = 30
+        Top = 12
+        Width = 90
+        Caption = 'Refresh'
+        OnClick = BtnRefreshClick
+      end
+      object LblView: TTyLabel
+        Left = 722
+        Height = 20
+        Top = 16
+        Width = 44
+        Caption = 'View:'
+      end
+      object ViewCombo: TTyComboBox
+        Left = 770
+        Height = 30
+        Top = 12
+        Width = 106
+        OnChange = ViewComboChange
+      end
+      object ChkAuto: TTyCheckBox
+        Left = 889
+        Height = 22
+        Top = 16
+        Width = 117
+        Caption = 'Auto-refresh'
+        OnChange = ChkAutoChange
+      end
+      object LblLookIn: TTyLabel
+        Left = 16
+        Height = 20
+        Top = 56
+        Width = 62
+        Caption = 'Look in:'
+      end
+      object LookIn: TTyShellComboBox
+        Left = 84
+        Height = 30
+        Top = 50
+        Width = 922
+        Anchors = [akTop, akLeft, akRight]
+        OnSelectPath = LookInSelectPath
+      end
+      object Tree1: TTyShellTreeView
+        Left = 16
+        Height = 534
+        Top = 90
+        Width = 300
+        Anchors = [akTop, akLeft, akBottom]
+        OnPathChange = Tree1PathChange
+      end
+      object List1: TTyShellListView
+        Left = 328
+        Height = 534
+        Top = 90
+        Width = 678
+        Anchors = [akTop, akLeft, akRight, akBottom]
+        MultiSelect = True
+        OnFileActivate = List1FileActivate
+        OnDirectoryChange = List1DirectoryChange
+        OnSelectItem = List1SelectItem
+      end
+      object LblHint: TTyLabel
+        Left = 16
+        Height = 20
+        Top = 632
+        Width = 990
+        Anchors = [akLeft, akRight, akBottom]
+        Caption = 'Pick a View style; clear "Folders first" and click Name twice to drop folders below files; Refresh keeps the selection'
+      end
+      object LblFilter: TTyLabel
+        Left = 16
+        Height = 20
+        Top = 668
+        Width = 62
+        Anchors = [akLeft, akBottom]
+        Caption = 'File type:'
+      end
+      object FilterCombo: TTyFilterComboBox
+        Left = 84
+        Height = 30
+        Top = 662
+        Width = 360
+        Anchors = [akLeft, akBottom]
+        OnFilterChange = FilterComboFilterChange
+      end
+      object LblSelection: TTyLabel
+        Left = 456
+        Height = 20
+        Top = 668
+        Width = 552
+        Anchors = [akLeft, akRight, akBottom]
+        Caption = 'Ctrl/Shift-click rows: SelCount and SelectedFile report the selection here'
+      end
+      object LblStatus: TTyLabel
+        Left = 16
+        Height = 20
+        Top = 702
+        Width = 990
+        Anchors = [akLeft, akRight, akBottom]
+        Caption = 'Double-click a folder to enter, double-click a file to open, F2 to rename'
+      end
+    end
+    object ShellPage: TTyTabSheet
+      Left = 0
+      Top = 0
+      Width = 1022
+      Height = 734
+      Caption = 'File watching'
+      object WatchHint: TTyLabel
+        Left = 14
+        Top = 17
+        Width = 992
+        Height = 24
+        Caption = 'Watch a private temporary folder and see each batch reported by the notifier.'
+        AutoSize = False
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object WatchStart: TTyButton
+        Left = 14
+        Top = 56
+        Width = 148
+        Height = 32
+        Caption = 'Start watching'
+        OnClick = WatchStartClick
+      end
+      object WatchCreate: TTyButton
+        Left = 174
+        Top = 56
+        Width = 148
+        Height = 32
+        Caption = 'Create sample'
+        OnClick = WatchCreateClick
+        Enabled = False
+      end
+      object WatchRename: TTyButton
+        Left = 334
+        Top = 56
+        Width = 148
+        Height = 32
+        Caption = 'Rename sample'
+        OnClick = WatchRenameClick
+        Enabled = False
+      end
+      object WatchRemove: TTyButton
+        Left = 494
+        Top = 56
+        Width = 148
+        Height = 32
+        Caption = 'Remove sample'
+        OnClick = WatchRemoveClick
+        Enabled = False
+      end
+      object WatchStatus: TTyLabel
+        Left = 14
+        Top = 106
+        Width = 992
+        Height = 27
+        AutoSize = False
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object WatchLog: TTyMemo
+        Left = 14
+        Top = 145
+        Width = 992
+        Height = 568
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        ReadOnly = True
+        ScrollBars = ssAutoVertical
+      end
+    end
   end
-  object ChkHidden: TTyCheckBox
-    Left = 130
-    Height = 22
-    Top = 50
-    Width = 100
-    Caption = 'Show/hide'
-    OnChange = ChkHiddenChange
-  end
-  object ChkGroup: TTyCheckBox
-    Left = 242
-    Height = 22
-    Top = 50
-    Width = 120
-    Caption = 'Group by type'
-    OnChange = ChkGroupChange
-  end
-  object ChkFoldersFirst: TTyCheckBox
-    Left = 374
-    Height = 22
-    Top = 50
-    Width = 110
-    Caption = 'Folders first'
-    Checked = True
-    OnChange = ChkFoldersFirstChange
-  end
-  object ChkMulti: TTyCheckBox
-    Left = 496
-    Height = 22
-    Top = 50
-    Width = 110
-    Caption = 'Multi-select'
-    Checked = True
-    OnChange = ChkMultiChange
-  end
-  object BtnRefresh: TTyButton
-    Left = 618
-    Height = 30
-    Top = 46
-    Width = 90
-    Caption = 'Refresh'
-    OnClick = BtnRefreshClick
-  end
-  object LblView: TTyLabel
-    Left = 722
-    Height = 20
-    Top = 50
-    Width = 44
-    Caption = 'View:'
-  end
-  object ViewCombo: TTyComboBox
-    Left = 770
-    Height = 30
-    Top = 46
-    Width = 150
-    OnChange = ViewComboChange
-  end
-  object LblLookIn: TTyLabel
-    Left = 16
-    Height = 20
-    Top = 90
-    Width = 62
-    Caption = 'Look in:'
-  end
-  object LookIn: TTyShellComboBox
-    Left = 84
-    Height = 30
-    Top = 84
-    Width = 924
-    Anchors = [akTop, akLeft, akRight]
-    OnSelectPath = LookInSelectPath
-  end
-  object Tree1: TTyShellTreeView
-    Left = 16
-    Height = 568
-    Top = 124
-    Width = 300
-    Anchors = [akTop, akLeft, akBottom]
-    OnPathChange = Tree1PathChange
-  end
-  object List1: TTyShellListView
-    Left = 328
-    Height = 568
-    Top = 124
-    Width = 680
-    Anchors = [akTop, akLeft, akRight, akBottom]
-    MultiSelect = True
-    OnFileActivate = List1FileActivate
-    OnDirectoryChange = List1DirectoryChange
-    OnSelectItem = List1SelectItem
-  end
-  object LblHint: TTyLabel
-    Left = 16
-    Height = 20
-    Top = 700
-    Width = 992
-    Anchors = [akLeft, akRight, akBottom]
-    Caption = 'Pick a View style; clear "Folders first" and click Name twice to drop folders below files; Refresh keeps the selection'
-  end
-  object LblFilter: TTyLabel
-    Left = 16
-    Height = 20
-    Top = 736
-    Width = 62
-    Anchors = [akLeft, akBottom]
-    Caption = 'File type:'
-  end
-  object FilterCombo: TTyFilterComboBox
-    Left = 84
-    Height = 30
-    Top = 730
-    Width = 360
-    Anchors = [akLeft, akBottom]
-    OnFilterChange = FilterComboFilterChange
-  end
-  object LblSelection: TTyLabel
-    Left = 456
-    Height = 20
-    Top = 736
-    Width = 552
-    Anchors = [akLeft, akRight, akBottom]
-    Caption = 'Ctrl/Shift-click rows: SelCount and SelectedFile report the selection here'
-  end
-  object LblStatus: TTyLabel
-    Left = 16
-    Height = 20
-    Top = 770
-    Width = 992
-    Anchors = [akLeft, akRight, akBottom]
-    Caption = 'Double-click a folder to enter, double-click a file to open, F2 to rename'
+  object Watch: TTyShellChangeNotifier
+    Active = False
+    WatchSubTree = False
+    OnChange = WatchChange
   end
 end

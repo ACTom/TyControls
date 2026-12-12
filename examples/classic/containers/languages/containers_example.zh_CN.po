@@ -12,8 +12,8 @@ msgstr ""
 # --- .lfm captions/text/hints (auto-generated, msgid=English source) ---
 
 #: tmainform.caption
-msgid "TyControls — containers & layout (Phase 5)"
-msgstr "TyControls — 容器与布局(Phase 5)"
+msgid "TyControls — Containers and layout"
+msgstr "TyControls — 容器与布局"
 
 #: tmainform.titlebar1.caption
 msgid "Containers & layout  ·  TyControls"
@@ -144,8 +144,8 @@ msgid "Item 10"
 msgstr "第 10 项"
 
 #: tmainform.divlayout.caption
-msgid "Grid layout TTyGridPanel / relative layout TTyRelativePanel / grouped list TTyListGroupPanel / header strip TTyHeaderControl"
-msgstr "网格布局 TTyGridPanel / 相对布局 TTyRelativePanel / 分组列表 TTyListGroupPanel / 列头条 TTyHeaderControl"
+msgid "Grouped list and header strip"
+msgstr "分组列表和列头条"
 
 #: tmainform.lbluser.caption
 msgid "Username"
@@ -513,3 +513,130 @@ msgstr "alTop 第 3 行"
 #: tmainform.asbtn4.caption
 msgid "alTop row 4"
 msgstr "alTop 第 4 行"
+
+#: tmainform.containerspage.caption
+msgid "Containers"
+msgstr "容器"
+
+#: tmainform.layoutpage.caption
+msgid "Layout"
+msgstr "布局"
+
+#: tmainform.navigationpage.caption
+msgid "Navigation"
+msgstr "导航"
+
+#: tmainform.flowgroup.caption
+msgid "Wrapping flow"
+msgstr "可换行的流式布局"
+
+#: tmainform.flowdirection.caption
+msgid "Reverse flow"
+msgstr "反转排列方向"
+
+#: tmainform.autowrap.caption
+msgid "Wrap at the edge"
+msgstr "到边缘时换行"
+
+#: tmainform.flowinbox.caption
+msgid "Inbox"
+msgstr "收件箱"
+
+#: tmainform.flowreview.caption
+msgid "Review"
+msgstr "审阅"
+
+#: tmainform.flowexport.caption
+msgid "Export documents"
+msgstr "导出文档"
+
+#: tmainform.flowsort.caption
+msgid "Sort"
+msgstr "排序"
+
+#: tmainform.flowshare.caption
+msgid "Share"
+msgstr "分享"
+
+#: tmainform.flowarchive.caption
+msgid "Archive"
+msgstr "归档"
+
+#: tmainform.flowsettings.caption
+msgid "Settings"
+msgstr "设置"
+
+#: tmainform.stackgroup.caption
+msgid "Stack with per-control alignment"
+msgstr "可单独对齐控件的堆叠布局"
+
+#: tmainform.stackhint.caption
+msgid "Fields fill the stack. The action has its own alignment."
+msgstr "输入区填满堆叠面板，按钮可单独对齐。"
+
+#: tmainform.stackfield.texthint
+msgid "Try typing here"
+msgstr "在此输入"
+
+#: tmainform.stackoption.caption
+msgid "Keep these settings"
+msgstr "保留这些设置"
+
+#: tmainform.stackalign.caption
+msgid "Change alignment"
+msgstr "更改对齐方式"
+
+#: tmainform.gridgroup.caption
+msgid "Grid with a spanning heading and an auto-sized column"
+msgstr "网格跨列标题和自适应列宽"
+
+#: tmainform.gridheading.caption
+msgid "Contact details"
+msgstr "联系信息"
+
+#: tmainform.relativegroup.caption
+msgid "Relative rules stored in the form"
+msgstr "窗体文件中的相对布局规则"
+
+#: tmainform.relativeentry.texthint
+msgid "Resize the window to stretch this field"
+msgstr "缩放窗口，观察此输入框拉伸"
+
+#: tmainform.navtoggle.caption
+msgid "Open or close"
+msgstr "打开或收起"
+
+#: tmainform.navoverlay.caption
+msgid "Overlay"
+msgstr "覆盖内容"
+
+#: tmainform.navnarrow.caption
+msgid "Narrow when closed"
+msgstr "收起时显示窄栏"
+
+#: tmainform.navoverviewtitle.caption
+#: tmainform.navigation.items[0].caption
+msgid "Overview"
+msgstr "概览"
+
+#: tmainform.navactivitytitle.caption
+#: tmainform.navigation.items[1].caption
+msgid "Activity"
+msgstr "动态"
+
+#: tmainform.navnotestitle.caption
+#: tmainform.navigation.items[2].caption
+msgid "Notes"
+msgstr "笔记"
+
+#: tmainform.navoverviewtext.caption
+msgid "Use the menu button or Open or close to change the pane."
+msgstr "用菜单按钮或上方按钮打开或收起侧栏。"
+
+#: tmainform.navactivitytext.caption
+msgid "This page is linked to a navigation item in the form file."
+msgstr "此页面在窗体文件中与一个导航项关联。"
+
+#: tmainform.navnotestext.caption
+msgid "Use the arrow keys to move between items, then press Enter."
+msgstr "按方向键在导航项之间移动，再按回车键。"

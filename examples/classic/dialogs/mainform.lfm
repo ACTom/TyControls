@@ -305,31 +305,41 @@ object DialogsMainForm: TDialogsMainForm
       Left = 12
       Height = 32
       Top = 12
-      Width = 180
+      Width = 140
       TabOrder = 0
       OnClick = BtnCompMessageClick
       Controller = TyController
       Caption = 'Message (component)'
     end
     object BtnCompInput: TTyButton
-      Left = 204
+      Left = 160
       Height = 32
       Top = 12
-      Width = 180
+      Width = 140
       TabOrder = 1
       OnClick = BtnCompInputClick
       Controller = TyController
       Caption = 'Input (component)'
     end
     object BtnCompColor: TTyButton
-      Left = 396
+      Left = 308
       Height = 32
       Top = 12
-      Width = 180
+      Width = 140
       TabOrder = 2
       OnClick = BtnCompColorClick
       Controller = TyController
       Caption = 'Color (component)'
+    end
+    object BtnTaskDialog: TTyButton
+      Left = 456
+      Height = 32
+      Top = 12
+      Width = 140
+      TabOrder = 3
+      OnClick = BtnTaskDialogClick
+      Controller = TyController
+      Caption = 'Task dialog'
     end
   end
   object Memo1: TTyMemo
@@ -371,5 +381,11 @@ object DialogsMainForm: TDialogsMainForm
     OnCanClose = DlgComponentCanClose
     Left = 560
     Top = 100
+  end
+  object DlgTask: TTyTaskDialog
+    CommonButtons = [tcbCancel]
+    Flags = [tfAllowDialogCancellation, tfUseCommandLinks, tfPositionRelativeToWindow]
+    Left = 480
+    Top = 156
   end
 end

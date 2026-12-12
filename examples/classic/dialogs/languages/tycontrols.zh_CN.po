@@ -468,3 +468,11 @@ msgstr "整个范围"
 #: tycontrols.strconsts.rsdlgpromptonreplace
 msgid "Prompt on replace"
 msgstr "替换前提示"
+
+#: tycontrols.strconsts.rstdshowdetails
+msgid "Show details"
+msgstr "显示详细信息"
+
+#: tycontrols.strconsts.rstdhidedetails
+msgid "Hide details"
+msgstr "隐藏详细信息"

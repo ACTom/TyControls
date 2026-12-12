@@ -12,8 +12,8 @@ msgstr ""
 # --- .lfm captions/text/hints (auto-generated, msgid=English source) ---
 
 #: tmainform.caption
-msgid "TyControls — file dialogs (plain / picture / preview, six variants)"
-msgstr "TyControls — 文件对话框(普通 / 图片 / 预览,六个变体)"
+msgid "TyControls — file dialogs"
+msgstr "TyControls — 文件对话框"
 
 #: tmainform.titlebar1.caption
 msgid "File dialogs  ·  TyControls"
@@ -24,8 +24,8 @@ msgid "Dark"
 msgstr "暗色"
 
 #: tmainform.divfile.caption
-msgid "Plain file dialog (all six dialogs are non-visual components — settings live in the .lfm)"
-msgstr "普通文件对话框(六个对话框都是非可视组件 —— 设置写在 .lfm 里)"
+msgid "Plain file dialogs"
+msgstr "普通文件对话框"
 
 #: tmainform.btnopen.caption
 msgid "Open (multi-select)"
@@ -60,16 +60,16 @@ msgid "Save preview"
 msgstr "保存预览"
 
 #: tmainform.chkvetosave.caption
-msgid "Veto the Save dialog: OnCanClose refuses the OK"
-msgstr "否决保存对话框:OnCanClose 拒绝确定"
+msgid "Veto Save"
+msgstr "否决保存"
 
 #: tmainform.lblopennote.caption
 msgid "Open: FilterIndex = 2 starts on All files; Options include ofPathMustExist; OnShow/OnClose are logged"
 msgstr "打开:FilterIndex = 2 从所有文件开始;Options 含 ofPathMustExist;OnShow/OnClose 记入日志"
 
 #: tmainform.lblsavenote.caption
-msgid "Save: FileName is pre-filled with untitled.txt; tick the box above and OnCanClose keeps the dialog open"
-msgstr "保存:FileName 预填 untitled.txt;勾上面的复选框,OnCanClose 会留住对话框"
+msgid "Save: FileName is pre-filled with untitled.txt; tick Veto Save and OnCanClose keeps the dialog open"
+msgstr "保存：文件名预填为 untitled.txt；勾选「否决保存」后，OnCanClose 会让对话框保持打开"
 
 #: tmainform.lblprevnote.caption
 msgid "Preview pane: a 0-byte file draws ShowMessage, .exe/.zip draw ShowCustom, anything else ShowText"
@@ -198,3 +198,71 @@ msgstr "本示例"
 #: umain.rsplaceprogram
 msgid "Program folder"
 msgstr "程序所在文件夹"
+
+#: tmainform.browsepage.caption
+msgid "Browse files"
+msgstr "浏览文件"
+
+#: tmainform.textpage.caption
+msgid "Text encoding"
+msgstr "文本编码"
+
+#: tmainform.chkautorefresh.caption
+msgid "Auto-refresh component dialogs"
+msgstr "自动刷新对话框"
+
+#: tmainform.chkautorefresh.hint
+msgid "Change a file in another window while a component dialog is open."
+msgstr "保持组件对话框打开，在另一个窗口修改文件即可查看刷新效果。"
+
+#: tmainform.lbltextnote.caption
+msgid "Edit the sample, save it with an encoding, then reopen it with that encoding."
+msgstr "编辑示例文本，选择编码保存，再用同一编码打开。"
+
+#: tmainform.btnopentext.caption
+msgid "Open text"
+msgstr "打开文本"
+
+#: tmainform.btnsavetext.caption
+msgid "Save text"
+msgstr "保存文本"
+
+#: tmainform.dlgopentext.title
+msgid "Open text file"
+msgstr "打开文本文件"
+
+#: tmainform.dlgsavetext.title
+msgid "Save text file"
+msgstr "保存文本文件"
+
+#: umain.rstextopened
+#, object-pascal-format
+msgid "Opened %s (%s)"
+msgstr "已打开 %s（%s）"
+
+#: umain.rstextsaved
+#, object-pascal-format
+msgid "Saved %s (%s)"
+msgstr "已保存 %s（%s）"
+
+#: umain.rstextreaderror
+#, object-pascal-format
+msgid "Could not open the text file: %s"
+msgstr "无法打开文本文件：%s"
+
+#: umain.rstextwriteerror
+#, object-pascal-format
+msgid "Could not save the text file: %s"
+msgstr "无法保存文本文件：%s"
+
+#: umain.rstextencodinginvalid
+msgid "Choose one of the listed encodings."
+msgstr "请从列表中选择编码。"
+
+#: umain.rstextencodingloss
+msgid "The selected encoding cannot represent all of this text."
+msgstr "所选编码无法表示全部文本。"
+
+#: umain.rstextsample
+msgid "Try saving this text as UTF-8 or UTF-16."
+msgstr "试着将这段文字保存为 UTF-8 或 UTF-16。"

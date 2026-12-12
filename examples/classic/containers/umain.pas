@@ -1,18 +1,15 @@
 unit umain;
 
-{ Phase-5 container & layout demo. Every control is placed in the designer (umain.lfm) and
-  streamed in at run time by TTyForm. The code sets up relative-layout rules
-  (SetRules), header sections (AddSection) with their sort/alignment seed, grouped lists
-  with icons and a separator, Rebar band widths (SetBandWidth), the
-  check-group's initial checks, the host side of TTyScrollPanel's edge auto-pan, and theme
-  loading. Theming goes through the global TyDefaultController. }
+{ Container, layout and navigation demo. The layout properties and navigation
+  items are stored in the form. Event handlers toggle modes and report actions. }
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, Types, Graphics, Forms, Controls, BGRABitmap, BGRABitmapTypes, BGRACanvas2D,
+  Classes, SysUtils, Types, Graphics, Forms, Controls, ExtCtrls,
+  BGRABitmap, BGRABitmapTypes, BGRACanvas2D,
   tyControls.Controller, tyControls.Form, tyControls.Types, tyControls.Painter,
   tyControls.ColorMath, tyControls.TyLabel, tyControls.Bevel, tyControls.Divider,
   tyControls.PaintPanel, tyControls.SizeBox,
@@ -22,11 +19,59 @@ uses
   tyControls.GridPanel, tyControls.GridCell, tyControls.RelativePanel, tyControls.Edit,
   tyControls.ToolBarEx, tyControls.ControlBar, tyControls.CoolBar,
   tyControls.HeaderControl, tyControls.ListGroupPanel, tyControls.ImageCollection,
-  tyControls.BuiltinThemes, tyControls.ComboBox, tyControls.ToggleSwitch;
+  tyControls.BuiltinThemes, tyControls.ComboBox, tyControls.ToggleSwitch,
+  tyControls.PageControl, tyControls.TabSheet, tyControls.GroupBox, tyControls.Panel,
+  tyControls.FlowPanel, tyControls.StackPanel, tyControls.SplitView,
+  tyControls.NavigationView, tyControls.Icons.Lucide;
 
 type
   TMainForm = class(TTyForm)
     TitleBar1: TTyTitleBar;
+    ExamplePages: TTyPageControl;
+    ContainersPage: TTyTabSheet;
+    ContainersPageScroll: TTyScrollBox;
+    ContainersPageContent: TTyScrollContent;
+    LayoutPage: TTyTabSheet;
+    NavigationPage: TTyTabSheet;
+    FlowGroup: TTyGroupBox;
+    FlowDirection: TTyButton;
+    AutoWrap: TTyCheckBox;
+    Flow: TTyFlowPanel;
+    FlowInbox: TTyButton;
+    FlowReview: TTyButton;
+    FlowExport: TTyButton;
+    FlowSort: TTyButton;
+    FlowShare: TTyButton;
+    FlowArchive: TTyButton;
+    FlowSettings: TTyButton;
+    StackGroup: TTyGroupBox;
+    Stack: TTyStackPanel;
+    StackHint: TTyLabel;
+    StackField: TTyEdit;
+    StackOption: TTyCheckBox;
+    StackAlign: TTyButton;
+    GridGroup: TTyGroupBox;
+    GridHeadingCell: TTyGridCell;
+    GridHeading: TTyLabel;
+    RelativeGroup: TTyGroupBox;
+    RelativeEntry: TTyEdit;
+    LayoutResult: TTyLabel;
+    NavToggle: TTyButton;
+    NavOverlay: TTyCheckBox;
+    NavNarrow: TTyCheckBox;
+    NavStage: TTyPanel;
+    NavOverview: TTyPanel;
+    NavOverviewTitle: TTyLabel;
+    NavOverviewText: TTyLabel;
+    NavActivity: TTyPanel;
+    NavActivityTitle: TTyLabel;
+    NavActivityText: TTyLabel;
+    NavNotes: TTyPanel;
+    NavNotesTitle: TTyLabel;
+    NavNotesText: TTyLabel;
+    Split: TTySplitView;
+    Navigation: TTyNavigationView;
+    NavIcons: TTyLucideImageList;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
     DivLeft: TTyDivider;
@@ -157,6 +202,13 @@ type
     ChkGuides: TTyCheckBox;
     LblLog: TTyLabel;
     procedure FormCreate(Sender: TObject);
+    procedure FlowDirectionClick(Sender: TObject);
+    procedure AutoWrapChange(Sender: TObject);
+    procedure StackAlignClick(Sender: TObject);
+    procedure LayoutExampleClick(Sender: TObject);
+    procedure NavToggleClick(Sender: TObject);
+    procedure NavOverlayChange(Sender: TObject);
+    procedure NavNarrowChange(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
     procedure PaintSurface(Sender: TObject; APainter: TTyPainter; const AContent: TRect);
@@ -181,7 +233,6 @@ type
     FPanDragging: Boolean;            // a left-drag is arming PanDemo's auto-pan
     FListIcons: TTyImageCollection;   // per-row icon masters for ListGroups
     FListImages: TTyVirtualImageList;
-    procedure WireRelative;
     procedure WireBands;
     procedure WireLists;
     procedure BuildListIcons;
@@ -255,7 +306,6 @@ begin
   CheckFeatures.Checked[2] := True;   // Dark mode
 
   BuildListIcons; // the grouped list's icon column (bitmaps can't live in a .lfm)
-  WireRelative;   // relative-layout rules
   WireLists;      // header sections + grouped lists
   WireBands;      // Rebar band widths
 
@@ -287,13 +337,54 @@ begin
   BuildListIcons;                          // dark/light flips the icon tint too
 end;
 
-procedure TMainForm.WireRelative;
+procedure TMainForm.FlowDirectionClick(Sender: TObject);
 begin
-  // Title centered against the top; Cancel pinned bottom-right; OK to the left of Cancel, bottom-aligned to it.
-  RelForm.SetRules(BtnTitle, [traCenterHorizontal, traAlignParentTop]);
-  RelForm.SetRules(BtnCancel, [traAlignParentRight, traAlignParentBottom]);
-  RelForm.SetRules(BtnOK, [trLeftOf, traAlignBottomOf], BtnCancel);
-  RelForm.PerformLayout;
+  if Flow.FlowStyle = fsLeftRightTopBottom then Flow.FlowStyle := fsRightLeftTopBottom
+  else Flow.FlowStyle := fsLeftRightTopBottom;
+end;
+
+procedure TMainForm.AutoWrapChange(Sender: TObject);
+begin
+  Flow.AutoWrap := AutoWrap.Checked;
+end;
+
+procedure TMainForm.StackAlignClick(Sender: TObject);
+begin
+  if Stack.ControlHorizontalPositioning[StackAlign] = sphpRight then
+    Stack.ControlHorizontalPositioning[StackAlign] := sphpCenter
+  else
+    Stack.ControlHorizontalPositioning[StackAlign] := sphpRight;
+end;
+
+procedure TMainForm.LayoutExampleClick(Sender: TObject);
+begin
+  LayoutResult.Caption := Format(rsLogSelected, [TTyButton(Sender).Caption]);
+end;
+
+procedure TMainForm.NavToggleClick(Sender: TObject);
+begin
+  Split.Toggle;
+end;
+
+procedure TMainForm.NavOverlayChange(Sender: TObject);
+begin
+  if NavOverlay.Checked then Split.DisplayMode := svmOverlay
+  else Split.DisplayMode := svmDocked;
+end;
+
+procedure TMainForm.NavNarrowChange(Sender: TObject);
+begin
+  if NavNarrow.Checked then
+  begin
+    Navigation.CollapsedMode := nvmNarrow;
+    Split.CompactWidth := 75;
+  end
+  else
+  begin
+    Navigation.CollapsedMode := nvmCompact;
+    Split.CompactWidth := 58;
+  end;
+  if Split.State = svsClosed then Navigation.Mode := Navigation.CollapsedMode;
 end;
 
 procedure TMainForm.WireLists;

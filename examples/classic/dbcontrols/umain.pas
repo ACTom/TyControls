@@ -1,7 +1,8 @@
 unit umain;
 
-{ The data-aware controls (tycontrols_db) -- all 21 of them on one form, bound to an in-memory
-  table. The window, every control and both TDataSource components are designed in umain.lfm,
+{ The data-aware controls (tycontrols_db) bound to an in-memory table. Field editors and
+  repeated contact cards share the same current record and navigator.
+  The window, every control and both TDataSource components are designed in umain.lfm,
   where each control's DataSource and DataField are set; the code here builds the two tables
   (TBufDataset needs no database server or file), hooks them to the data sources, and handles
   the few switches on the tool row.
@@ -20,9 +21,9 @@ uses
   Classes, SysUtils, Forms, TypInfo, DB, BufDataset,
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.Button, tyControls.TyLabel, tyControls.ComboBox, tyControls.ToggleSwitch,
-  tyControls.CheckBox,
+  tyControls.CheckBox, tyControls.PageControl, tyControls.TabSheet, tyControls.GroupBox,
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
-  tyControls.DB.DateTime, tyControls.DB.Navigator;
+  tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.CtrlGrid, tyControls.DB.RichEdit;
 
 type
 
@@ -39,6 +40,18 @@ type
     CbAutoEdit: TTyCheckBox;
     CbReadOnly: TTyCheckBox;
     BtnClearPhoto: TTyButton;
+    Pages: TTyPageControl;
+    FieldsPage: TTyTabSheet;
+    CardsPage: TTyTabSheet;
+    CardsHint: TTyLabel;
+    CardsGroup: TTyGroupBox;
+    ContactCards: TTyDBCtrlGrid;
+    CardNameLabel: TTyLabel;
+    CardName: TTyDBEdit;
+    CardDepartmentLabel: TTyLabel;
+    CardDepartment: TTyDBEdit;
+    RichNoteGroup: TTyGroupBox;
+    RichNote: TTyDBRichEdit;
     { column 1: one line each }
     LblName: TTyLabel;
     EdName: TTyDBEdit;
@@ -124,6 +137,7 @@ type
     procedure CbAutoEditChange(Sender: TObject);
     procedure CbReadOnlyChange(Sender: TObject);
     procedure BtnClearPhotoClick(Sender: TObject);
+    procedure PagesChange(Sender: TObject);
   private
     FPeople: TBufDataset;
     FCities: TBufDataset;
@@ -145,6 +159,27 @@ resourcestring
   rsStateEdit     = 'editing';
   rsStateInsert   = 'inserting';
   rsStateOther    = 'busy';
+  rsRichHeading   = 'Personnel note';
+  rsRichHint      = 'Edit this formatted note, then use the navigator to post or cancel.';
+  rsLinNote       = 'Leads the desktop client team.';
+  rsMariaNote     = 'Prefers the night shift; speaks three languages.';
+  rsKenjiNote     = 'On leave until next quarter.';
+
+function RtfText(const AText: string): string;
+var
+  ch: WideChar;
+begin
+  Result := '';
+  for ch in UTF8Decode(AText) do
+    Result := Result + '\u' + IntToStr(SmallInt(Ord(ch))) + '?';
+end;
+
+function RichContactNote(const ANote: string): string;
+begin
+  Result := '{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}\f0\fs28\b ' +
+    RtfText(rsRichHeading) + '\b0\fs22\par\par ' +
+    RtfText(ANote) + '\par\par\i ' + RtfText(rsRichHint) + '\i0}';
+end;
 
 { A file next to the program, or next to one of its parent folders: the example runs from its
   own folder or from a build output folder below it. }
@@ -199,6 +234,7 @@ procedure TMainForm.BuildTables;
     FPeople.FieldByName('Name').AsString := AName;
     FPeople.FieldByName('Phone').AsString := APhone;
     FPeople.FieldByName('Note').AsString := ANote;
+    FPeople.FieldByName('RichNote').AsString := RichContactNote(ANote);
     FPeople.FieldByName('Dept').AsString := ADept;
     FPeople.FieldByName('Salary').AsCurrency := ASalary;
     FPeople.FieldByName('Hours').AsFloat := AHours;
@@ -238,6 +274,7 @@ begin
     Add('Name', ftString, 40);
     Add('Phone', ftString, 8);
     Add('Note', ftMemo);
+    Add('RichNote', ftMemo);
     Add('Dept', ftString, 20);
     Add('Salary', ftCurrency);
     Add('Hours', ftFloat);
@@ -258,13 +295,13 @@ begin
   { Field settings the controls pick up: the masked edit takes the field's EditMask. }
   FPeople.FieldByName('Phone').EditMask := '000-0000;1;_';
 
-  AddPerson(1, 'Lin Chen', '555-0101', 'Leads the desktop client team.', 'Engineering',
+  AddPerson(1, 'Lin Chen', '555-0101', rsLinNote, 'Engineering',
     18500, 40, 1.72, 6, EncodeDate(1988, 4, 12), EncodeDate(2019, 3, 4), 1, True, 'N',
     'Senior', 4.5, 'D', 'Pascal', 'photo1.png');
-  AddPerson(2, 'Maria Gomez', '555-0144', 'Prefers the night shift; speaks three languages.',
+  AddPerson(2, 'Maria Gomez', '555-0144', rsMariaNote,
     'Support', 9800, 32.5, 1.65, 2, EncodeDate(1995, 11, 2), EncodeDate(2023, 9, 18), 3, True,
     'Y', 'Middle', 3, 'N', 'SQL', 'photo2.png');
-  AddPerson(3, 'Kenji Watanabe', '555-0172', 'On leave until next quarter.', 'Finance',
+  AddPerson(3, 'Kenji Watanabe', '555-0172', rsKenjiNote, 'Finance',
     12750, 20, 1.80, 9, EncodeDate(1979, 7, 30), EncodeDate(2016, 1, 11), 4, False, 'Y',
     'Senior', 5, 'F', 'Python', 'photo3.png');
   { A new hire with nothing filled in yet: every field but ID and Name is NULL, so this row
@@ -332,6 +369,11 @@ begin
     writes to the record at once: the table is now editing, and Post (or Cancel) on the
     navigator decides. }
   ImgPhoto.Picture.Clear;
+end;
+
+procedure TMainForm.PagesChange(Sender: TObject);
+begin
+  BtnClearPhoto.Visible := Pages.ActivePage = FieldsPage;
 end;
 
 procedure TMainForm.ThemeComboChange(Sender: TObject);

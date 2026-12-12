@@ -26,11 +26,25 @@ uses
   tyControls.Controller, tyControls.Form, tyControls.TyLabel, tyControls.Divider,
   tyControls.Button, tyControls.CheckBox, tyControls.ComboBox, tyControls.ToggleSwitch, tyControls.Columns,
   tyControls.BuiltinThemes,
-  tyControls.ImageCollection, tyControls.ListView.Layout, tyControls.ListView;
+  tyControls.ImageCollection, tyControls.ListView.Layout, tyControls.ListView,
+  tyControls.PageControl, tyControls.TabSheet, tyControls.ScrollBox, tyControls.ScrollContent,
+  tyControls.ControlList, StdCtrls;
 
 type
   TMainForm = class(TTyForm)
     TitleBar1: TTyTitleBar;
+    ExamplePages: TTyPageControl;
+    ListViewPage: TTyTabSheet;
+    ListViewPageScroll: TTyScrollBox;
+    ListViewPageContent: TTyScrollContent;
+    TemplatePage: TTyTabSheet;
+    ListHint: TTyLabel;
+    JumpButton: TTyButton;
+    WorkList: TTyControlList;
+    RowTitle: TTyLabel;
+    RowDetail: TTyLabel;
+    RowPin: TTyControlListButton;
+    ListResult: TTyLabel;
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
 
@@ -65,6 +79,11 @@ type
     LblExtras: TTyLabel;
 
     procedure FormCreate(Sender: TObject);
+    procedure WorkListBeforeDrawItem(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+      ARect: TRect; AState: TOwnerDrawState);
+    procedure WorkListChange(Sender: TObject);
+    procedure RowPinClick(Sender: TObject);
+    procedure JumpButtonClick(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
     procedure BtnReportClick(Sender: TObject);
@@ -109,6 +128,8 @@ type
       control caches nothing: it asks OnGetItemState and tells us to flip via OnItemChecked.
       Forget to flip it and the box looks stuck. }
     FVChecked: array of Boolean;
+    { A template row is reused for every item. Keep each item's flag in the data. }
+    FFlagged: array of Boolean;
     procedure BuildIcons;
     procedure BuildColumns;
     procedure BuildGroups;
@@ -131,6 +152,12 @@ implementation
 {$R *.lfm}
 
 resourcestring
+  rsWorkItem = 'Work item %d';
+  rsReady = 'Ready for review';
+  rsFlagged = 'Flagged';
+  rsFlag = 'Flag';
+  rsUnflag = 'Unflag';
+  rsSelectedRow = 'Selected row %d';
   { Composed or assigned at run time, so they live here rather than in the .lfm.
     File names, icon keys and theme names are data, not UI text -- they stay literals. }
   rsColName        = 'Name';
@@ -454,6 +481,7 @@ begin
   BuildGroups;
   BuildRows;
   BuildVirtual;
+  SetLength(FFlagged, WorkList.ItemCount);
   UpdateStatus;
 
   ApplyChromeTheme(TyDefaultController);
@@ -807,6 +835,46 @@ begin
   { Same GroupView switch as the left list -- only the source of each row's band differs:
     a real GroupIndex there, OnGetItemGroup here. }
   LV2.GroupView := ChkGroupVirtual.Checked;
+end;
+
+procedure TMainForm.WorkListBeforeDrawItem(Sender: TObject; ACanvas: TCanvas; Index: Integer;
+  ARect: TRect; AState: TOwnerDrawState);
+begin
+  RowTitle.Caption := Format(rsWorkItem, [Index + 1]);
+  if FFlagged[Index] then
+  begin
+    RowDetail.Caption := rsFlagged;
+    RowPin.Caption := rsUnflag;
+  end
+  else
+  begin
+    RowDetail.Caption := rsReady;
+    RowPin.Caption := rsFlag;
+  end;
+end;
+
+procedure TMainForm.WorkListChange(Sender: TObject);
+begin
+  if WorkList.ItemIndex >= 0 then
+    ListResult.Caption := Format(rsSelectedRow, [WorkList.ItemIndex + 1])
+  else
+    ListResult.Caption := '';
+end;
+
+procedure TMainForm.RowPinClick(Sender: TObject);
+var
+  index: Integer;
+begin
+  index := WorkList.ItemIndex;
+  if index < 0 then Exit;
+  FFlagged[index] := not FFlagged[index];
+  WorkList.UpdateItem(index);
+end;
+
+procedure TMainForm.JumpButtonClick(Sender: TObject);
+begin
+  WorkList.ItemIndex := 249;
+  WorkList.MakeItemVisible(249);
 end;
 
 end.

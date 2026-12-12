@@ -123,3 +123,89 @@ msgstr "小图标"
 #: umain.rsviewtile
 msgid "Tile"
 msgstr "平铺"
+
+#: tmainform.browserpage.caption
+msgid "File browser"
+msgstr "文件浏览"
+
+#: tmainform.chkauto.caption
+msgid "Auto-refresh"
+msgstr "自动刷新"
+
+#: tmainform.shellpage.caption
+msgid "File watching"
+msgstr "文件监听"
+
+#: tmainform.watchhint.caption
+msgid "Watch a private temporary folder and see each batch reported by the notifier."
+msgstr "监听独立的临时文件夹，查看通知器逐批报告的变化。"
+
+#: tmainform.watchstart.caption
+msgid "Start watching"
+msgstr "开始监听"
+
+#: tmainform.watchcreate.caption
+msgid "Create sample"
+msgstr "新建示例文件"
+
+#: tmainform.watchrename.caption
+msgid "Rename sample"
+msgstr "给示例文件改名"
+
+#: tmainform.watchremove.caption
+msgid "Remove sample"
+msgstr "删除示例文件"
+
+#: umain.rswatching
+#, object-pascal-format
+msgid "Watching: %s"
+msgstr "正在监听：%s"
+
+#: umain.rswatchunsupported
+msgid "Could not watch the temporary folder."
+msgstr "无法监听临时文件夹。"
+
+#: umain.rswatchdirerror
+msgid "Could not create the temporary folder."
+msgstr "无法新建临时文件夹。"
+
+#: umain.rssamplepresent
+msgid "Remove the existing sample before creating another one."
+msgstr "请先删除当前示例文件，再创建新文件。"
+
+#: umain.rswatchcreateerror
+#, object-pascal-format
+msgid "Could not create the sample: %s"
+msgstr "无法新建示例文件：%s"
+
+#: umain.rswatchrenameerror
+msgid "Create the sample first, or remove the renamed sample."
+msgstr "请先新建示例文件，或先删除改名后的文件。"
+
+#: umain.rswatchremoveerror
+msgid "There is no sample to remove."
+msgstr "没有可删除的示例文件。"
+
+#: umain.rsadded
+#, object-pascal-format
+msgid "Added %s"
+msgstr "已新增 %s"
+
+#: umain.rsremoved
+#, object-pascal-format
+msgid "Removed %s"
+msgstr "已删除 %s"
+
+#: umain.rsupdated
+#, object-pascal-format
+msgid "Updated %s"
+msgstr "已更新 %s"
+
+#: umain.rsrenamed
+#, object-pascal-format
+msgid "Renamed %s to %s"
+msgstr "已将 %s 改名为 %s"
+
+#: umain.rsfolderchanged
+msgid "The watched folder changed."
+msgstr "监听的文件夹发生变化。"

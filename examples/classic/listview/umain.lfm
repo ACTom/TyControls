@@ -9,6 +9,7 @@ object MainForm: TMainForm
   Font.Height = -12
   Position = poScreenCenter
   LCLVersion = '4.4.0.0'
+  Constraints.MinWidth = 646
   OnCreate = FormCreate
   TitleBar = TitleBar1
   object TitleBar1: TTyTitleBar
@@ -36,227 +37,317 @@ object MainForm: TMainForm
       OnChange = ThemeComboChange
     end
   end
-  object DivLeft: TTyDivider
-    Left = 16
-    Height = 22
-    Top = 44
-    Width = 700
-    Caption = 'Set mode — click a header to sort · multi-select · marquee · type letters to locate · tick "Group" to fold by type'
-    Alignment = taLeftJustify
-  end
-  object BtnReport: TTyButton
-    Left = 16
-    Height = 30
-    Top = 72
-    Width = 74
-    Caption = 'Report'
-    OnClick = BtnReportClick
-  end
-  object BtnList: TTyButton
-    Left = 96
-    Height = 30
-    Top = 72
-    Width = 74
-    Caption = 'List'
-    OnClick = BtnListClick
-  end
-  object BtnIcon: TTyButton
-    Left = 176
-    Height = 30
-    Top = 72
-    Width = 79
-    Caption = 'Big icons'
-    OnClick = BtnIconClick
-  end
-  object BtnSmallIcon: TTyButton
-    Left = 257
-    Height = 30
-    Top = 72
-    Width = 80
-    Caption = 'Mini icon'
-    OnClick = BtnSmallIconClick
-  end
-  object BtnTile: TTyButton
-    Left = 337
-    Height = 30
-    Top = 72
-    Width = 74
-    Caption = 'Tile'
-    OnClick = BtnTileClick
-  end
-  object ChkGrid: TTyCheckBox
-    Left = 425
-    Height = 22
-    Top = 76
-    Width = 74
-    Caption = 'Grid'
-    OnChange = ChkGridChange
-  end
-  object ChkMulti: TTyCheckBox
-    Left = 503
-    Height = 22
-    Top = 76
-    Width = 66
-    Caption = 'Multi'
-    Checked = True
-    State = cbChecked
-    OnChange = ChkMultiChange
-  end
-  object ChkBoxes: TTyCheckBox
-    Left = 571
-    Height = 22
-    Top = 76
-    Width = 66
-    Caption = 'Check'
-    OnChange = ChkBoxesChange
-  end
-  object ChkGroup: TTyCheckBox
-    Left = 639
-    Height = 22
-    Top = 76
-    Width = 78
-    Caption = 'Group'
-    OnChange = ChkGroupChange
-  end
-  object LV1: TTyListView
-    Left = 16
-    Height = 496
-    Top = 112
-    Width = 700
-    MultiSelect = True
-    HotTrack = True
-    OnSelectItem = LV1SelectItem
-    OnChange = LV1Change
-    OnColumnClick = LV1ColumnClick
-    OnItemActivate = LV1ItemActivate
-  end
-  object LblStatus: TTyLabel
-    Left = 16
-    Height = 18
-    Top = 618
-    Width = 700
-    Caption = 'Unchecked'
-  end
-  object LblHint: TTyLabel
-    Left = 16
-    Height = 18
-    Top = 644
-    Width = 700
-    Caption = 'Blank cells always sort last · F2 renames — folders are refused by OnEditing · click a group band to fold it'
-  end
-  object DivRight: TTyDivider
-    Left = 736
-    Height = 22
-    Top = 44
-    Width = 448
-    Caption = 'Virtual mode — 100,000 rows · text AND icons made on demand'
-    Alignment = taLeftJustify
-  end
-  object BtnSortVirtual: TTyButton
-    Left = 737
-    Height = 30
-    Top = 72
-    Width = 130
-    Caption = 'Sort by "Value"'
-    OnClick = BtnSortVirtualClick
-  end
-  object BtnJumpEnd: TTyButton
-    Left = 875
-    Height = 30
-    Top = 72
-    Width = 135
-    Caption = 'Jump to row 99999'
-    OnClick = BtnJumpEndClick
-  end
-  object BtnGrow: TTyButton
-    Left = 1018
-    Height = 30
-    Top = 72
-    Width = 130
-    Caption = 'Add 50,000 rows'
-    OnClick = BtnGrowClick
-  end
-  object LV2: TTyListView
-    Left = 736
-    Height = 496
-    Top = 112
-    Width = 448
-    RowHeight = 28
-    OwnerData = True
-    GridLines = True
-    HotTrack = True
-    OnGetItemText = LV2GetItemText
-    OnSelectItem = LV2SelectItem
-  end
-  object LblVirtual: TTyLabel
-    Left = 736
-    Height = 18
-    Top = 618
-    Width = 448
-    Caption = 'ItemCount = 100000, row objects = 0'
-  end
-  object LblVirtualNote: TTyLabel
-    Left = 736
-    Height = 18
-    Top = 644
-    Width = 448
-    Caption = 'The app owns the checked state — OwnerData mode caches nothing'
-  end
-  object DivExtras: TTyDivider
-    Left = 16
-    Height = 22
-    Top = 668
-    Width = 1168
-    Caption = 'Driving the list from code — selection API, header band, custom comparator, virtual grouping and growth'
-    Alignment = taLeftJustify
-  end
-  object BtnSelectAll: TTyButton
-    Left = 16
-    Height = 30
-    Top = 700
-    Width = 90
-    Caption = 'Select all'
-    OnClick = BtnSelectAllClick
-  end
-  object BtnClearSel: TTyButton
-    Left = 112
-    Height = 30
-    Top = 700
-    Width = 121
-    Caption = 'Clear selection'
-    OnClick = BtnClearSelClick
-  end
-  object ChkHeaders: TTyCheckBox
-    Left = 251
-    Height = 22
-    Top = 704
-    Width = 130
-    Caption = 'Column headers'
-    Checked = True
-    State = cbChecked
-    OnChange = ChkHeadersChange
-  end
-  object ChkCustomSort: TTyCheckBox
-    Left = 395
-    Height = 22
-    Top = 704
-    Width = 320
-    Caption = 'Custom comparator — folders always first'
-    OnChange = ChkCustomSortChange
-  end
-  object ChkGroupVirtual: TTyCheckBox
-    Left = 747
-    Height = 22
-    Top = 704
-    Width = 290
-    Caption = 'Group the virtual list (OnGetItemGroup)'
-    OnChange = ChkGroupVirtualChange
-  end
-  object LblExtras: TTyLabel
-    Left = 16
-    Height = 18
-    Top = 740
-    Width = 1168
-    Caption = 'Select all / Clear selection never touch the mouse · OnCompare outranks SortKind · the virtual list pins RowHeight = 28, the left one follows the theme'
+  object ExamplePages: TTyPageControl
+    Left = 0
+    Top = 34
+    Width = 1200
+    Height = 746
+    Align = alClient
+    ActivePageIndex = 0
+    object ListViewPage: TTyTabSheet
+      Caption = 'List view'
+      Width = 1198
+      Height = 714
+      object ListViewPageScroll: TTyScrollBox
+        Align = alClient
+        Width = 1198
+        Height = 714
+        object ListViewPageContent: TTyScrollContent
+          Left = 1
+          Top = 1
+          Width = 1196
+          Height = 712
+          object DivLeft: TTyDivider
+            Left = 16
+            Height = 22
+            Top = 8
+            Width = 700
+            Caption = 'Set mode — click a header to sort · multi-select · marquee · type letters to locate · tick "Group" to fold by type'
+            Alignment = taLeftJustify
+          end
+          object BtnReport: TTyButton
+            Left = 16
+            Height = 30
+            Top = 36
+            Width = 74
+            Caption = 'Report'
+            OnClick = BtnReportClick
+          end
+          object BtnList: TTyButton
+            Left = 96
+            Height = 30
+            Top = 36
+            Width = 74
+            Caption = 'List'
+            OnClick = BtnListClick
+          end
+          object BtnIcon: TTyButton
+            Left = 176
+            Height = 30
+            Top = 36
+            Width = 79
+            Caption = 'Big icons'
+            OnClick = BtnIconClick
+          end
+          object BtnSmallIcon: TTyButton
+            Left = 257
+            Height = 30
+            Top = 36
+            Width = 80
+            Caption = 'Mini icon'
+            OnClick = BtnSmallIconClick
+          end
+          object BtnTile: TTyButton
+            Left = 337
+            Height = 30
+            Top = 36
+            Width = 74
+            Caption = 'Tile'
+            OnClick = BtnTileClick
+          end
+          object ChkGrid: TTyCheckBox
+            Left = 425
+            Height = 22
+            Top = 40
+            Width = 74
+            Caption = 'Grid'
+            OnChange = ChkGridChange
+          end
+          object ChkMulti: TTyCheckBox
+            Left = 503
+            Height = 22
+            Top = 40
+            Width = 66
+            Caption = 'Multi'
+            Checked = True
+            State = cbChecked
+            OnChange = ChkMultiChange
+          end
+          object ChkBoxes: TTyCheckBox
+            Left = 571
+            Height = 22
+            Top = 40
+            Width = 66
+            Caption = 'Check'
+            OnChange = ChkBoxesChange
+          end
+          object ChkGroup: TTyCheckBox
+            Left = 639
+            Height = 22
+            Top = 40
+            Width = 78
+            Caption = 'Group'
+            OnChange = ChkGroupChange
+          end
+          object LV1: TTyListView
+            Left = 16
+            Height = 496
+            Top = 76
+            Width = 700
+            MultiSelect = True
+            HotTrack = True
+            OnSelectItem = LV1SelectItem
+            OnChange = LV1Change
+            OnColumnClick = LV1ColumnClick
+            OnItemActivate = LV1ItemActivate
+          end
+          object LblStatus: TTyLabel
+            Left = 16
+            Height = 18
+            Top = 582
+            Width = 700
+            Caption = 'Unchecked'
+          end
+          object LblHint: TTyLabel
+            Left = 16
+            Height = 18
+            Top = 608
+            Width = 700
+            Caption = 'Blank cells always sort last · F2 renames — folders are refused by OnEditing · click a group band to fold it'
+          end
+          object DivRight: TTyDivider
+            Left = 736
+            Height = 22
+            Top = 8
+            Width = 448
+            Caption = 'Virtual mode — 100,000 rows · text AND icons made on demand'
+            Alignment = taLeftJustify
+          end
+          object BtnSortVirtual: TTyButton
+            Left = 737
+            Height = 30
+            Top = 36
+            Width = 130
+            Caption = 'Sort by "Value"'
+            OnClick = BtnSortVirtualClick
+          end
+          object BtnJumpEnd: TTyButton
+            Left = 875
+            Height = 30
+            Top = 36
+            Width = 135
+            Caption = 'Jump to row 99999'
+            OnClick = BtnJumpEndClick
+          end
+          object BtnGrow: TTyButton
+            Left = 1018
+            Height = 30
+            Top = 36
+            Width = 130
+            Caption = 'Add 50,000 rows'
+            OnClick = BtnGrowClick
+          end
+          object LV2: TTyListView
+            Left = 736
+            Height = 496
+            Top = 76
+            Width = 448
+            RowHeight = 28
+            OwnerData = True
+            GridLines = True
+            HotTrack = True
+            OnGetItemText = LV2GetItemText
+            OnSelectItem = LV2SelectItem
+          end
+          object LblVirtual: TTyLabel
+            Left = 736
+            Height = 18
+            Top = 582
+            Width = 448
+            Caption = 'ItemCount = 100000, row objects = 0'
+          end
+          object LblVirtualNote: TTyLabel
+            Left = 736
+            Height = 18
+            Top = 608
+            Width = 448
+            Caption = 'The app owns the checked state — OwnerData mode caches nothing'
+          end
+          object DivExtras: TTyDivider
+            Left = 16
+            Height = 22
+            Top = 632
+            Width = 1168
+            Caption = 'Driving the list from code — selection API, header band, custom comparator, virtual grouping and growth'
+            Alignment = taLeftJustify
+          end
+          object BtnSelectAll: TTyButton
+            Left = 16
+            Height = 30
+            Top = 664
+            Width = 90
+            Caption = 'Select all'
+            OnClick = BtnSelectAllClick
+          end
+          object BtnClearSel: TTyButton
+            Left = 112
+            Height = 30
+            Top = 664
+            Width = 121
+            Caption = 'Clear selection'
+            OnClick = BtnClearSelClick
+          end
+          object ChkHeaders: TTyCheckBox
+            Left = 251
+            Height = 22
+            Top = 668
+            Width = 130
+            Caption = 'Column headers'
+            Checked = True
+            State = cbChecked
+            OnChange = ChkHeadersChange
+          end
+          object ChkCustomSort: TTyCheckBox
+            Left = 395
+            Height = 22
+            Top = 668
+            Width = 320
+            Caption = 'Custom comparator — folders always first'
+            OnChange = ChkCustomSortChange
+          end
+          object ChkGroupVirtual: TTyCheckBox
+            Left = 747
+            Height = 22
+            Top = 668
+            Width = 290
+            Caption = 'Group the virtual list (OnGetItemGroup)'
+            OnChange = ChkGroupVirtualChange
+          end
+          object LblExtras: TTyLabel
+            Left = 16
+            Height = 18
+            Top = 704
+            Width = 1168
+            Caption = 'Select all / Clear selection never touch the mouse · OnCompare outranks SortKind · the virtual list pins RowHeight = 28, the left one follows the theme'
+          end
+        end
+      end
+    end
+    object TemplatePage: TTyTabSheet
+      Caption = 'Template list'
+      Width = 1198
+      Height = 714
+      object ListHint: TTyLabel
+        WordWrap = True
+        Anchors = [akLeft, akTop, akRight]
+        Left = 14
+        Top = 15
+        Width = 961
+        Height = 42
+        Caption = 'A single row template displays 500 items. Flag any row or jump to row 250.'
+        AutoSize = False
+      end
+      object JumpButton: TTyButton
+        Left = 1016
+        Top = 10
+        Width = 162
+        Height = 32
+        Caption = 'Jump to row 250'
+        OnClick = JumpButtonClick
+        Anchors = [akTop, akRight]
+      end
+      object WorkList: TTyControlList
+        Left = 14
+        Top = 62
+        Width = 1164
+        Height = 596
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        ItemCount = 500
+        ItemHeight = 52
+        OnBeforeDrawItem = WorkListBeforeDrawItem
+        OnChange = WorkListChange
+        object RowTitle: TTyLabel
+          Left = 12
+          Top = 5
+          Width = 234
+          Height = 24
+          AutoSize = False
+          StyleOverride = 'font-weight: bold;'
+        end
+        object RowDetail: TTyLabel
+          Left = 258
+          Top = 5
+          Width = 200
+          Height = 24
+          AutoSize = False
+        end
+        object RowPin: TTyControlListButton
+          Left = 469
+          Top = 9
+          Width = 115
+          Height = 31
+          OnClick = RowPinClick
+        end
+      end
+      object ListResult: TTyLabel
+        Caption = 'Click an item or use the arrow keys to select it.'
+        Left = 14
+        Top = 670
+        Width = 1164
+        Height = 25
+        AutoSize = False
+        Anchors = [akLeft, akRight, akBottom]
+      end
+    end
   end
 end

@@ -592,3 +592,27 @@ msgstr ""
 #, object-pascal-format
 msgid "The file \"%s\" already exists.\nDo you want to replace it?"
 msgstr "文件 \"%s\" 已存在。\n是否替换?"
+
+#: tycontrols.strconsts.rsfdencodinglbl
+msgid "Encoding:"
+msgstr "编码:"
+
+#: tycontrols.strconsts.rsfdencutf8
+msgid "UTF-8"
+msgstr "UTF-8"
+
+#: tycontrols.strconsts.rsfdencutf8bom
+msgid "UTF-8 with BOM"
+msgstr "UTF-8（带 BOM）"
+
+#: tycontrols.strconsts.rsfdencutf16le
+msgid "UTF-16 LE"
+msgstr "UTF-16 LE"
+
+#: tycontrols.strconsts.rsfdencutf16be
+msgid "UTF-16 BE"
+msgstr "UTF-16 BE"
+
+#: tycontrols.strconsts.rsfdencansi
+msgid "ANSI (system code page)"
+msgstr "ANSI（系统代码页）"

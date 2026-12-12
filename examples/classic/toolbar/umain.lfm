@@ -171,77 +171,95 @@ object MainForm: TMainForm
       OnClick = ToolToggle
     end
   end
-  object ToolBarFramed: TTyToolBar
+  object FramedScroller: TTyPageScroller
     Left = 0
     Height = 36
     Top = 138
     Width = 520
     Align = alTop
-    ButtonSpacing = 4
-    Indent = 6
-    Wrapable = False
-    Flat = False
-    object BtnAlignLeft: TTyButton
-      Left = 6
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Left'
-      OnClick = ToolClicked
-    end
-    object BtnAlignCenter: TTyButton
-      Left = 82
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Centre'
-      OnClick = ToolClicked
-    end
-    object BtnAlignRight: TTyButton
-      Left = 158
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Right'
-      OnClick = ToolClicked
-    end
-    object BtnJustify: TTyButton
-      Left = 234
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Justify'
-      OnClick = ToolClicked
-    end
-    object Sep4: TTyToolSeparator
-      Left = 310
-      Height = 24
-      Top = 6
-      Width = 8
-    end
-    object BtnBullets: TTyButton
-      Left = 322
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Bullets'
-      OnClick = ToolClicked
-    end
-    object BtnNumbers: TTyButton
-      Left = 398
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Numbers'
-      OnClick = ToolClicked
-    end
-    object BtnQuote: TTyButton
-      Left = 474
-      Height = 24
-      Top = 6
-      Width = 72
-      Caption = 'Quote'
-      OnClick = ToolClicked
+    AutoScroll = True
+    Control = FramedViewport
+    StyleOverride = 'border-width: 0px;'
+    object FramedViewport: TTyPanel
+      Left = 0
+      Height = 36
+      Top = 0
+      Width = 552
+      StyleOverride = 'border-width: 0px; padding: 0px;'
+      object ToolBarFramed: TTyToolBar
+        Left = 0
+        Height = 36
+        Top = 0
+        Width = 552
+        Align = alTop
+        ButtonSpacing = 4
+        Indent = 6
+        Wrapable = False
+        Flat = False
+        OnResize = ToolBarFramedResize
+        object BtnAlignLeft: TTyButton
+          Left = 6
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Left'
+          OnClick = ToolClicked
+        end
+        object BtnAlignCenter: TTyButton
+          Left = 82
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Centre'
+          OnClick = ToolClicked
+        end
+        object BtnAlignRight: TTyButton
+          Left = 158
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Right'
+          OnClick = ToolClicked
+        end
+        object BtnJustify: TTyButton
+          Left = 234
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Justify'
+          OnClick = ToolClicked
+        end
+        object Sep4: TTyToolSeparator
+          Left = 310
+          Height = 24
+          Top = 6
+          Width = 8
+        end
+        object BtnBullets: TTyButton
+          Left = 322
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Bullets'
+          OnClick = ToolClicked
+        end
+        object BtnNumbers: TTyButton
+          Left = 398
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Numbers'
+          OnClick = ToolClicked
+        end
+        object BtnQuote: TTyButton
+          Left = 474
+          Height = 24
+          Top = 6
+          Width = 72
+          Caption = 'Quote'
+          OnClick = ToolClicked
+        end
+      end
     end
   end
   object ToolButtons: TTyToolBar
@@ -471,7 +489,7 @@ object MainForm: TMainForm
     Height = 90
     Top = 480
     Width = 472
-    Caption = 'Second bar — Flat = False: the bar clears the ghost class, so its tools are framed push buttons. Wrapable = False: they stay on one row, so the last tool runs off the right edge instead of wrapping. ButtonHeight is left unset, so its tool height follows the theme --control-height (classic 24 / modern 38) — switch skins and watch this bar alone change height.'
+    Caption = 'Second bar — Flat = False gives the tools a frame. Wrapable = False keeps them on one row: click or hover over the arrows to reach the tools outside a narrow window. ButtonHeight is unset, so the button height follows the theme.'
     WordWrap = True
   end
   object LblToolBtnHint: TTyLabel

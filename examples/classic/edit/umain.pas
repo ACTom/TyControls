@@ -17,6 +17,7 @@ unit umain;
       - Copy / Cut / PasteFromClipboard   clipboard (Ctrl+C / Ctrl+X / Ctrl+V),
                                           suppressed while PasswordChar is set
       - SelectAll / SelStart / SelLength / SelText   the selection accessors
+  The right column demonstrates filtering, shortcut capture, edit buttons and numeric expressions.
   The window, every input box and the live theme switcher are designed in
   umain.lfm (a TTyForm + TTyTitleBar); the code here is event handlers +
   theme setup only. }
@@ -29,7 +30,8 @@ uses
   Classes, SysUtils, Forms, Controls, StdCtrls,
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.TyLabel, tyControls.Edit, tyControls.LabeledEdit, tyControls.ComboBox, tyControls.ToggleSwitch,
-  tyControls.Button;
+  tyControls.Button, tyControls.GroupBox, tyControls.ListBox, tyControls.SearchBox,
+  tyControls.HotKey, tyControls.EditButton, tyControls.NumericEdit, LazUTF8;
 
 type
   TMainForm = class(TTyForm)
@@ -68,6 +70,22 @@ type
     BtnSelectAll: TTyButton;
     BtnSelectRange: TTyButton;
     LblStatus: TTyLabel;
+    SearchGroup: TTyGroupBox;
+    FindBox: TTySearchBox;
+    SearchResults: TTyListBox;
+    SearchResult: TTyLabel;
+    HotKeyGroup: TTyGroupBox;
+    HotKey: TTyHotKey;
+    HotKeyResult: TTyLabel;
+    EditButtonGroup: TTyGroupBox;
+    TwoButtons: TTyEditButton;
+    EditResult: TTyLabel;
+    NumberGroup: TTyGroupBox;
+    NumberEdit: TTyNumericEdit;
+    NumberExample: TTyButton;
+    NumberHint: TTyLabel;
+    NumberRange: TTyLabel;
+    NumberResult: TTyLabel;
     procedure FormCreate(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
@@ -81,7 +99,16 @@ type
     procedure BtnCopyPwdClick(Sender: TObject);
     procedure BtnSelectAllClick(Sender: TObject);
     procedure BtnSelectRangeClick(Sender: TObject);
+    procedure FindBoxInvokeSearch(Sender: TObject);
+    procedure HotKeyChange(Sender: TObject);
+    procedure UseLabelClick(Sender: TObject);
+    procedure ClearLabelClick(Sender: TObject);
+    procedure NumberExampleClick(Sender: TObject);
+    procedure NumberEditingDone(Sender: TObject);
+    procedure NumberInvalidExpression(Sender: TObject);
   private
+    FTitles: TStringArray;
+    FInvalidNumber: Boolean;
     procedure UpdateUndoRedo;   // mirror EdHint.CanUndo / CanRedo onto the two buttons
   end;
 
@@ -105,6 +132,18 @@ resourcestring
   rsSelPosFmt     = 'SelStart=%d, SelLength=%d';
   rsSelTextFmt    = 'SelText = "%s"';
 
+  rsDesignNotes = 'Design notes';
+  rsReleasePlan = 'Release plan';
+  rsSupportRequests = 'Support requests';
+  rsMeetingAgenda = 'Meeting agenda';
+  rsResults = '%d matching titles';
+  rsShortcut = 'Captured shortcut: %s';
+  rsNoShortcut = 'Shortcut cleared.';
+  rsLabelUsed = 'Label: %s';
+  rsLabelCleared = 'Label cleared.';
+  rsNumericResult = 'Value: %s';
+  rsBadExpression = 'Invalid expression. The last value was kept.';
+
 procedure TMainForm.FormCreate(Sender: TObject);
 var
   names: TStringArray;
@@ -118,6 +157,9 @@ begin
   ThemeCombo.ItemIndex := ThemeCombo.Items.IndexOf('default');
   TyDefaultController.ThemeName := 'default';
   ApplyChromeTheme(TyDefaultController);   // theme the window chrome + background
+  FTitles := TStringArray.Create(rsDesignNotes, rsReleasePlan, rsSupportRequests, rsMeetingAgenda);
+  FindBoxInvokeSearch(FindBox);
+  NumberEditingDone(NumberEdit);
   UpdateUndoRedo;   // nothing typed yet, so both buttons start greyed out
 end;
 
@@ -232,6 +274,57 @@ begin
   EdReadOnly.SelStart := 2;
   EdReadOnly.SelLength := 5;
   LblStatus.Caption := Format(rsSelTextFmt, [EdReadOnly.SelText]);
+end;
+
+procedure TMainForm.FindBoxInvokeSearch(Sender: TObject);
+var
+  query, title: string;
+begin
+  query := UTF8LowerCase(Trim(FindBox.Text));
+  SearchResults.Items.BeginUpdate;
+  try
+    SearchResults.Items.Clear;
+    for title in FTitles do
+      if (query = '') or (Pos(query, UTF8LowerCase(title)) > 0) then SearchResults.Items.Add(title);
+  finally
+    SearchResults.Items.EndUpdate;
+  end;
+  SearchResult.Caption := Format(rsResults, [SearchResults.Items.Count]);
+end;
+
+procedure TMainForm.HotKeyChange(Sender: TObject);
+begin
+  if HotKey.HotKey = 0 then HotKeyResult.Caption := rsNoShortcut
+  else HotKeyResult.Caption := Format(rsShortcut, [TTyHotKey.ShortCutText(HotKey.HotKey)]);
+end;
+
+procedure TMainForm.UseLabelClick(Sender: TObject);
+begin
+  EditResult.Caption := Format(rsLabelUsed, [TwoButtons.Text]);
+end;
+
+procedure TMainForm.ClearLabelClick(Sender: TObject);
+begin
+  TwoButtons.Clear;
+  EditResult.Caption := rsLabelCleared;
+end;
+
+procedure TMainForm.NumberExampleClick(Sender: TObject);
+begin
+  NumberEdit.Text := '(6+3)*4';
+  NumberEdit.EditingDone;
+end;
+
+procedure TMainForm.NumberInvalidExpression(Sender: TObject);
+begin
+  FInvalidNumber := True;
+  NumberResult.Caption := rsBadExpression;
+end;
+
+procedure TMainForm.NumberEditingDone(Sender: TObject);
+begin
+  if not FInvalidNumber then NumberResult.Caption := Format(rsNumericResult, [FloatToStr(NumberEdit.Value)]);
+  FInvalidNumber := False;
 end;
 
 end.

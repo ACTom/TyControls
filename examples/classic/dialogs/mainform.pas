@@ -8,7 +8,8 @@ uses
   tyControls.ComboBox, tyControls.ToggleSwitch, tyControls.Edit,
   tyControls.Dialogs, tyControls.Dialogs.SelectPath, tyControls.Dialogs.Color,
   tyControls.Dialogs.Font, tyControls.Dialogs.Find, tyControls.Dialogs.Progress,
-  tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser, tyControls.IconFont;
+  tyControls.Dialogs.About, tyControls.Dialogs.IconBrowser, tyControls.Dialogs.TaskDialog,
+  tyControls.IconFont;
 
 type
 
@@ -52,10 +53,12 @@ type
     BtnCompMessage: TTyButton;
     BtnCompInput: TTyButton;
     BtnCompColor: TTyButton;
+    BtnTaskDialog: TTyButton;
     { Non-visual dialog components: everything they show is configured in mainform.lfm. }
     DlgMessage: TTyMessage;
     DlgInput: TTyInputDialog;
     DlgColor: TTyColorDialog;
+    DlgTask: TTyTaskDialog;
     procedure FormCreate(Sender: TObject);
     procedure BtnMessageClick(Sender: TObject);
     procedure BtnInputClick(Sender: TObject);
@@ -83,6 +86,7 @@ type
     procedure BtnCompMessageClick(Sender: TObject);
     procedure BtnCompInputClick(Sender: TObject);
     procedure BtnCompColorClick(Sender: TObject);
+    procedure BtnTaskDialogClick(Sender: TObject);
     { Shared by all three non-visual components. Sender is the component, as in LCL. }
     procedure DlgComponentShow(Sender: TObject);
     procedure DlgComponentCanClose(Sender: TObject; var CanClose: Boolean);
@@ -91,6 +95,8 @@ type
     FReplaceDlg: TTyReplaceDialog;
     FDemoFont: TTyIconFont;      // hand-mapped, so the example links no bundled pack
     FDemoIconName: string;
+    FRememberedFormat: Integer;
+    procedure ConfigureTaskDialog;
     procedure InitThemes;
     procedure ApplyBuiltin(const AName: string);
     procedure Log(const AMsg: string);
@@ -193,6 +199,21 @@ resourcestring
   rsCompInputCancel = 'DlgInput.Execute: cancelled';
   rsCompColorResult = 'DlgColor.Execute: R=%d G=%d B=%d A=%d';
   rsCompColorCancel = 'DlgColor.Execute: cancelled';
+  rsTaskCaption = 'Export options';
+  rsTaskTitle = 'Which format should the report use?';
+  rsTaskBody = 'Choose a format, then select an action.';
+  rsTaskDetails = 'The selected format is recorded in the log. No file is created.';
+  rsTaskVerify = 'Remember this format';
+  rsTaskUse = 'Use this format';
+  rsTaskUseHint = 'Record the current selection in the log.';
+  rsTaskSkip = 'Skip for now';
+  rsTaskSkipHint = 'Close the dialog without applying the format.';
+  rsTaskPlain = 'Plain text';
+  rsTaskFormatted = 'Formatted text';
+  rsTaskChosen = 'Task dialog: %s';
+  rsTaskRemembered = 'Task dialog: %s (remembered)';
+  rsTaskSkipped = 'Task dialog: skipped';
+  rsTaskCancelled = 'Task dialog: cancelled';
 
 { TDialogsMainForm }
 
@@ -239,7 +260,55 @@ begin
   // DlgColor's seed is a TTyColor ($AARRGGBB, alpha in the top byte), which has no readable
   // literal form in an .lfm — everything else about that component is set in the designer.
   DlgColor.Color := TyRGBA(64, 128, 255, 204);
+  ConfigureTaskDialog;
   Log(rsReady);
+end;
+
+procedure TDialogsMainForm.ConfigureTaskDialog;
+begin
+  DlgTask.Caption := rsTaskCaption;
+  DlgTask.Title := rsTaskTitle;
+  DlgTask.Text := rsTaskBody;
+  DlgTask.ExpandedText := rsTaskDetails;
+  DlgTask.VerificationText := rsTaskVerify;
+  with TTyTaskDialogButtonItem(DlgTask.Buttons.Add) do
+  begin
+    Caption := rsTaskUse;
+    CommandLinkHint := rsTaskUseHint;
+    ModalResult := mrOK;
+    Default := True;
+  end;
+  with TTyTaskDialogButtonItem(DlgTask.Buttons.Add) do
+  begin
+    Caption := rsTaskSkip;
+    CommandLinkHint := rsTaskSkipHint;
+    ModalResult := mrNo;
+  end;
+  DlgTask.RadioButtons.Add.Caption := rsTaskPlain;
+  DlgTask.RadioButtons.Add.Caption := rsTaskFormatted;
+end;
+
+procedure TDialogsMainForm.BtnTaskDialogClick(Sender: TObject);
+var
+  choice: TTyTaskDialogBaseButtonItem;
+begin
+  DlgTask.RadioButtons[FRememberedFormat].Default := True;
+  if DlgTask.Execute and (DlgTask.ModalResult = mrOK) then
+  begin
+    choice := DlgTask.RadioButton;
+    if choice = nil then Exit;
+    if tfVerificationFlagChecked in DlgTask.Flags then
+    begin
+      FRememberedFormat := choice.Index;
+      Log(Format(rsTaskRemembered, [choice.Caption]));
+    end
+    else
+      Log(Format(rsTaskChosen, [choice.Caption]));
+  end
+  else if DlgTask.ModalResult = mrNo then
+    Log(rsTaskSkipped)
+  else
+    Log(rsTaskCancelled);
 end;
 
 procedure TDialogsMainForm.InitThemes;

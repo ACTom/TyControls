@@ -202,3 +202,99 @@ msgstr "SelStart=%d, SelLength=%d"
 #, object-pascal-format
 msgid "SelText = \"%s\""
 msgstr "SelText = \"%s\""
+
+#: tmainform.searchgroup.caption
+msgid "Search box and filter"
+msgstr "搜索框与筛选"
+
+#: tmainform.findbox.texthint
+msgid "Filter the sample titles"
+msgstr "筛选示例标题"
+
+#: tmainform.hotkeygroup.caption
+msgid "Hotkey capture"
+msgstr "快捷键捕获"
+
+#: tmainform.hotkeyresult.caption
+msgid "Press a shortcut, or Backspace to clear."
+msgstr "按下快捷键，或用退格键清除。"
+
+#: tmainform.editbuttongroup.caption
+msgid "Edit with two buttons"
+msgstr "双按钮输入框"
+
+#: tmainform.twobuttons.texthint
+msgid "Enter a label"
+msgstr "输入标签名称"
+
+#: tmainform.twobuttons.buttoncaption
+msgid "Use"
+msgstr "使用"
+
+#: tmainform.twobuttons.secondbutton.caption
+msgid "Clear"
+msgstr "清除"
+
+#: tmainform.numbergroup.caption
+msgid "Expression, steps and wrap"
+msgstr "表达式、步进与回绕"
+
+#: tmainform.numberexample.caption
+msgid "Try (6+3)*4"
+msgstr "试算 (6+3)*4"
+
+#: tmainform.numberhint.caption
+msgid "Arrows change the value by 1, Page Up and Page Down by 10."
+msgstr "方向键步进 1，Page Up/Down 步进 10。"
+
+#: tmainform.numberrange.caption
+msgid "The value wraps at 0 and 100."
+msgstr "数值在 0 和 100 之间回绕。"
+
+#: umain.rsdesignnotes
+msgid "Design notes"
+msgstr "设计笔记"
+
+#: umain.rsreleaseplan
+msgid "Release plan"
+msgstr "发布计划"
+
+#: umain.rssupportrequests
+msgid "Support requests"
+msgstr "支持请求"
+
+#: umain.rsmeetingagenda
+msgid "Meeting agenda"
+msgstr "会议议程"
+
+#: umain.rsresults
+#, object-pascal-format
+msgid "%d matching titles"
+msgstr "%d 个匹配标题"
+
+#: umain.rsshortcut
+#, object-pascal-format
+msgid "Captured shortcut: %s"
+msgstr "捕获的快捷键：%s"
+
+#: umain.rsnoshortcut
+msgid "Shortcut cleared."
+msgstr "已清除快捷键。"
+
+#: umain.rslabelused
+#, object-pascal-format
+msgid "Label: %s"
+msgstr "标签：%s"
+
+#: umain.rslabelcleared
+msgid "Label cleared."
+msgstr "已清除标签。"
+
+#: umain.rsnumericresult
+#, object-pascal-format
+msgid "Value: %s"
+msgstr "结果：%s"
+
+#: umain.rsbadexpression
+msgid "Invalid expression. The last value was kept."
+msgstr "表达式无效，已保留上次的数值。"

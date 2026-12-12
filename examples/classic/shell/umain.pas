@@ -29,7 +29,8 @@ uses
   tyControls.BuiltinThemes,
   tyControls.FileSystem, tyControls.ShellListView, tyControls.ShellTreeView,
   tyControls.ShellComboBox, tyControls.FilterComboBox,
-  tyControls.ListView.Layout, tyControls.ListView;
+  tyControls.ListView.Layout, tyControls.ListView, tyControls.PageControl,
+  tyControls.TabSheet, tyControls.ShellChangeNotifier, tyControls.Memo;
 
 type
   TMainForm = class(TTyForm)
@@ -37,6 +38,9 @@ type
     DarkSwitch: TTyToggleSwitch;
     ThemeCombo: TTyComboBox;
 
+    Pages: TTyPageControl;
+    BrowserPage: TTyTabSheet;
+    ChkAuto: TTyCheckBox;
     BtnUp:     TTyButton;
     ChkHidden: TTyCheckBox;
     ChkGroup:  TTyCheckBox;
@@ -58,7 +62,18 @@ type
     LblSelection: TTyLabel;
     LblStatus:  TTyLabel;
 
+    ShellPage: TTyTabSheet;
+    WatchHint: TTyLabel;
+    WatchStart: TTyButton;
+    WatchCreate: TTyButton;
+    WatchRename: TTyButton;
+    WatchRemove: TTyButton;
+    WatchStatus: TTyLabel;
+    WatchLog: TTyMemo;
+    Watch: TTyShellChangeNotifier;
     procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure ChkAutoChange(Sender: TObject);
     procedure Tree1PathChange(Sender: TObject);
     procedure List1DirectoryChange(Sender: TObject);
     procedure List1FileActivate(Sender: TObject; AIndex: Integer);
@@ -74,10 +89,17 @@ type
     procedure BtnUpClick(Sender: TObject);
     procedure ThemeComboChange(Sender: TObject);
     procedure DarkSwitchChange(Sender: TObject);
+    procedure WatchStartClick(Sender: TObject);
+    procedure WatchCreateClick(Sender: TObject);
+    procedure WatchRenameClick(Sender: TObject);
+    procedure WatchRemoveClick(Sender: TObject);
+    procedure WatchChange(Sender: TObject; const AChanges: TTyShellChanges);
   private
+    FWatchDir: string;
     { Guards the tree<->list two-way sync so a tree-driven list load, or a list-driven
       tree reveal, does not bounce back and re-fire forever. }
     FSyncing: Boolean;
+    function SamplePath(const AName: string): string;
     procedure NavigateTo(const APath: string);
     procedure ShowCurrent(const APath: string);
     procedure ShowSelection;
@@ -105,6 +127,23 @@ resourcestring
   rsSelNone    = 'SelectedFile: (none) - SelCount 0';
   rsSelFmt     = 'SelectedFile: %s - SelCount %d';
   rsOpenFmt    = 'Open file:%s';
+
+  rsWatching = 'Watching: %s';
+  rsWatchUnsupported = 'Could not watch the temporary folder.';
+  rsWatchDirError = 'Could not create the temporary folder.';
+  rsSamplePresent = 'Remove the existing sample before creating another one.';
+  rsWatchCreateError = 'Could not create the sample: %s';
+  rsWatchRenameError = 'Create the sample first, or remove the renamed sample.';
+  rsWatchRemoveError = 'There is no sample to remove.';
+  rsAdded = 'Added %s';
+  rsRemoved = 'Removed %s';
+  rsUpdated = 'Updated %s';
+  rsRenamed = 'Renamed %s to %s';
+  rsFolderChanged = 'The watched folder changed.';
+
+const
+  SampleName = 'sample.txt';
+  RenamedSampleName = 'renamed.txt';
 
 function ThemesDir: string;
 var
@@ -329,6 +368,113 @@ begin
   else
     TyDefaultController.Mode := 'light';
   ApplyChromeTheme(TyDefaultController);
+end;
+
+procedure TMainForm.FormDestroy(Sender: TObject);
+begin
+  Watch.Active := False;
+  if FWatchDir = '' then Exit;
+  DeleteFile(SamplePath(SampleName));
+  DeleteFile(SamplePath(RenamedSampleName));
+  RemoveDir(FWatchDir);
+end;
+
+procedure TMainForm.ChkAutoChange(Sender: TObject);
+begin
+  Tree1.AutoRefresh := ChkAuto.Checked;
+  List1.AutoRefresh := ChkAuto.Checked;
+end;
+
+{ Only the folder created by this example is writable from the notification
+  page. Browsing to another directory never changes the sample paths. }
+function TMainForm.SamplePath(const AName: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(FWatchDir) + AName;
+end;
+
+procedure TMainForm.WatchStartClick(Sender: TObject);
+var
+  id: TGUID;
+  folder: string;
+begin
+  if FWatchDir = '' then
+  begin
+    if CreateGUID(id) <> 0 then
+    begin
+      WatchStatus.Caption := rsWatchDirError;
+      Exit;
+    end;
+    folder := IncludeTrailingPathDelimiter(GetTempDir(False)) + 'tycontrols-watch-' + GUIDToString(id);
+    if not CreateDir(folder) then
+    begin
+      WatchStatus.Caption := rsWatchDirError;
+      Exit;
+    end;
+    FWatchDir := folder;
+  end;
+  Watch.Root := FWatchDir;
+  Watch.Active := True;
+  if Watch.Watching then
+  begin
+    WatchStatus.Caption := Format(rsWatching, [FWatchDir]);
+    WatchStart.Enabled := False;
+    WatchCreate.Enabled := True;
+    WatchRename.Enabled := True;
+    WatchRemove.Enabled := True;
+  end
+  else
+    WatchStatus.Caption := rsWatchUnsupported;
+end;
+
+procedure TMainForm.WatchCreateClick(Sender: TObject);
+var
+  stream: TFileStream;
+begin
+  if FWatchDir = '' then Exit;
+  if FileExists(SamplePath(SampleName)) or FileExists(SamplePath(RenamedSampleName)) then
+  begin
+    WatchLog.Lines.Add(rsSamplePresent);
+    Exit;
+  end;
+  try
+    stream := TFileStream.Create(SamplePath(SampleName), fmCreate);
+    stream.Free;
+  except
+    on E: Exception do WatchLog.Lines.Add(Format(rsWatchCreateError, [E.Message]));
+  end;
+end;
+
+procedure TMainForm.WatchRenameClick(Sender: TObject);
+begin
+  if FWatchDir = '' then Exit;
+  if FileExists(SamplePath(RenamedSampleName)) or
+    not RenameFile(SamplePath(SampleName), SamplePath(RenamedSampleName)) then
+    WatchLog.Lines.Add(rsWatchRenameError);
+end;
+
+procedure TMainForm.WatchRemoveClick(Sender: TObject);
+begin
+  if FWatchDir = '' then Exit;
+  if not DeleteFile(SamplePath(RenamedSampleName)) and not DeleteFile(SamplePath(SampleName)) then
+    WatchLog.Lines.Add(rsWatchRemoveError);
+end;
+
+procedure TMainForm.WatchChange(Sender: TObject; const AChanges: TTyShellChanges);
+var
+  entry: TTyShellChange;
+  leaf: string;
+begin
+  for entry in AChanges do
+  begin
+    leaf := ExtractFileName(entry.Path);
+    case entry.Kind of
+      sckAdded: WatchLog.Lines.Add(Format(rsAdded, [leaf]));
+      sckRemoved: WatchLog.Lines.Add(Format(rsRemoved, [leaf]));
+      sckModified: WatchLog.Lines.Add(Format(rsUpdated, [leaf]));
+      sckRenamed: WatchLog.Lines.Add(Format(rsRenamed, [ExtractFileName(entry.OldPath), leaf]));
+      sckChanged: WatchLog.Lines.Add(rsFolderChanged);
+    end;
+  end;
 end;
 
 end.

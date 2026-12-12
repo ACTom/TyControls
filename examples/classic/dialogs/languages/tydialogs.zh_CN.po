@@ -491,3 +491,69 @@ msgstr "主题：「%s」—— 现在打开任何对话框，它都会采用应
 #, object-pascal-format
 msgid "Version %s"
 msgstr "版本 %s"
+
+#: tdialogsmainform.btntaskdialog.caption
+msgid "Task dialog"
+msgstr "任务对话框"
+
+#: mainform.rstaskcaption
+msgid "Export options"
+msgstr "导出选项"
+
+#: mainform.rstasktitle
+msgid "Which format should the report use?"
+msgstr "报告采用哪种格式？"
+
+#: mainform.rstaskbody
+msgid "Choose a format, then select an action."
+msgstr "选好格式后再选择一项操作。"
+
+#: mainform.rstaskdetails
+msgid "The selected format is recorded in the log. No file is created."
+msgstr "选中的格式会写入日志，不会创建文件。"
+
+#: mainform.rstaskverify
+msgid "Remember this format"
+msgstr "记住此格式"
+
+#: mainform.rstaskuse
+msgid "Use this format"
+msgstr "使用此格式"
+
+#: mainform.rstaskusehint
+msgid "Record the current selection in the log."
+msgstr "将当前选择写入日志。"
+
+#: mainform.rstaskskip
+msgid "Skip for now"
+msgstr "暂时跳过"
+
+#: mainform.rstaskskiphint
+msgid "Close the dialog without applying the format."
+msgstr "关闭对话框，不应用所选格式。"
+
+#: mainform.rstaskplain
+msgid "Plain text"
+msgstr "纯文本"
+
+#: mainform.rstaskformatted
+msgid "Formatted text"
+msgstr "富文本"
+
+#: mainform.rstaskchosen
+#, object-pascal-format
+msgid "Task dialog: %s"
+msgstr "任务对话框：%s"
+
+#: mainform.rstaskremembered
+#, object-pascal-format
+msgid "Task dialog: %s (remembered)"
+msgstr "任务对话框：%s（已记住）"
+
+#: mainform.rstaskskipped
+msgid "Task dialog: skipped"
+msgstr "任务对话框：已跳过"
+
+#: mainform.rstaskcancelled
+msgid "Task dialog: cancelled"
+msgstr "任务对话框：已取消"

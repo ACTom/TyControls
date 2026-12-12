@@ -25,7 +25,8 @@ uses
   Classes, SysUtils, Types, Forms, Controls, Graphics, Menus,
   tyControls.Controller, tyControls.Form, tyControls.BuiltinThemes,
   tyControls.ToolBar, tyControls.Button, tyControls.TyLabel, tyControls.ComboBox, tyControls.ToggleSwitch,
-  tyControls.GlyphButtons, tyControls.IconFont, tyControls.Menu;
+  tyControls.GlyphButtons, tyControls.IconFont, tyControls.Menu, tyControls.PageScroller,
+  tyControls.Panel;
 
 type
   TMainForm = class(TTyForm)
@@ -51,6 +52,8 @@ type
     BtnItalic: TTyButton;
     BtnUnderline: TTyButton;
     { Second bar: Flat = False, Wrapable = False, ButtonHeight left unset. }
+    FramedScroller: TTyPageScroller;
+    FramedViewport: TTyPanel;
     ToolBarFramed: TTyToolBar;
     BtnAlignLeft: TTyButton;
     BtnAlignCenter: TTyButton;
@@ -101,6 +104,7 @@ type
     LblLendHint: TTyLabel;
     LblStatus: TTyLabel;
     procedure FormCreate(Sender: TObject);
+    procedure ToolBarFramedResize(Sender: TObject);
     procedure ToolClicked(Sender: TObject);
     procedure ToolToggle(Sender: TObject);
     procedure ToolButtonChecked(Sender: TObject);
@@ -137,6 +141,17 @@ begin
   ThemeCombo.ItemIndex := ThemeCombo.Items.IndexOf('default');
   TyDefaultController.ThemeName := 'default';
   ApplyChromeTheme(TyDefaultController);   // theme the window chrome + background
+  ToolBarFramedResize(ToolBarFramed);
+end;
+
+procedure TMainForm.ToolBarFramedResize(Sender: TObject);
+var
+  rowHeight: Integer;
+begin
+  { Keep the viewport as tall as the toolbar's theme-sized row. }
+  if (FramedScroller = nil) or ([csLoading, csDestroying] * ComponentState <> []) then Exit;
+  rowHeight := (Sender as TTyToolBar).Height;
+  if FramedScroller.Height <> rowHeight then FramedScroller.Height := rowHeight;
 end;
 
 procedure TMainForm.ThemeComboChange(Sender: TObject);
