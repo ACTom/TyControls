@@ -69,7 +69,7 @@ uses
   tyControls.GridPanel, tyControls.GridCell, tyControls.RelativePanel,
   tyControls.FlowPanel, tyControls.StackPanel,
   tyControls.ToolBarEx, tyControls.ControlBar, tyControls.CoolBar,
-  tyControls.HeaderControl, tyControls.ListGroupPanel,
+  tyControls.HeaderControl, tyControls.ListGroupPanel, tyControls.SplitView, tyControls.NavigationView,
   tyControls.Shape, tyControls.StarShape, tyControls.Arrow,
   tyControls.Card, tyControls.Tag, tyControls.Badge, tyControls.Grid,
   tyControls.Alert, tyControls.Notification, tyControls.Empty, tyControls.Segmented,
@@ -234,7 +234,7 @@ begin
     [TTyPanel, TTyGroupBox, TTyBevel, TTyDivider, TTySplitter, TTyPaintPanel, TTySizeBox,
      TTyScrollBox, TTyScrollPanel, TTyExPanel, TTyExPanelActions, TTyAccordion, TTyPageScroller, TTyGridPanel,
      TTyRelativePanel, TTyFlowPanel, TTyStackPanel,
-     TTyToolGroupPanel, TTyListGroupPanel,
+     TTyToolGroupPanel, TTyListGroupPanel, TTySplitView, TTyNavigationView,
      TTyPageControl, TTyTabSheet, TTyTabSet, TTyTitleBar,
      TTyCard, TTyEmpty, TTyToolWindowBar, TTyToolWindowManager]);
   // Cells are created/owned by the grid, not dragged from the palette —register the

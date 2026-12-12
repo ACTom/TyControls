@@ -33,7 +33,8 @@ uses
   tyControls.Rating, tyControls.TrackBar, tyControls.MultiTrackBar, tyControls.Pagination,
   tyControls.Memo, tyControls.RichEdit, tyControls.RichEdit.Ruler, tyControls.Terminal,
   tyControls.TreeSelect, tyControls.Cascader, tyControls.RibbonGallery,
-  tyControls.ListGroupPanel, tyControls.RibbonAppMenu,
+  tyControls.ListGroupPanel, tyControls.RibbonAppMenu, tyControls.NavigationView,
+  tyControls.SplitView,
   { non-focusable side }
   tyControls.Panel, tyControls.Card, tyControls.GroupBox, tyControls.TabSheet,
   tyControls.FormSurface, tyControls.ToolBar, tyControls.ColorToolButton, tyControls.StatusBar,
@@ -315,6 +316,9 @@ begin
       both say True. Named here explicitly so nobody "corrects" it onto the container table
       on the strength of the word Panel. }
     TTyListGroupPanel,
+    { TTyNavigationView is a list of pages: its arrow keys move the keyboard's item and Enter
+      selects it, as Delphi's does. }
+    TTyNavigationView,
     { TTyRibbonGallery holds focus itself; its internal TTyGalleryGrid is forced to
       TabStop=False (tyControls.RibbonGallery.pas:224) for the same one-stop-per-widget
       reason the combos have. }
@@ -349,6 +353,8 @@ begin
     {$POP}
     TTyRelativePanel, TTyFlowPanel, TTyStackPanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
     TTyRadioGroup, TTyToolGroupPanel, TTyEmpty,
+    { the collapsible side pane: its controls are its children }
+    TTySplitView,
     { bars / chrome }
     TTyToolBar, TTyStatusBar, TTyRibbonGroup, TTyRibbonQuickAccess, TTySplitter,
     { #143: a menu bar takes no focus, as a native one takes none. It used to, on every click,

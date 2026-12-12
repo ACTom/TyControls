@@ -38,7 +38,7 @@ uses
   tyControls.DB.Lists, tyControls.NumericEdit, tyControls.AdvancedComboBox,
   tyControls.CheckComboBox, tyControls.ColorBox, tyControls.OfficeComboBox, tyControls.Grid,
   tyControls.BalloonHint, tyControls.Image, tyControls.Columns, tyControls.ComboBoxEx, tyControls.ListView,
-  tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
   tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar, tyControls.Dialogs.TaskDialog, tyControls.HeaderControl,
   test.customclasses;
 
@@ -700,7 +700,7 @@ initialization
     { #311: ImageName / ImageIndex, on the classes that declare the pair (collection items
       among them). }
     TTyCustomBalloonHint, TTyCustomControlListButton, TTyCustomImage, TTyColumn, TTyComboExItem, TTyListItem, TTyCustomTabSheet,
-    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem,
+    TTyToolWindowCommand, TTyTreeNodeItem, TTyListGroupItem, TTyNavigationViewItem,
     { the header control's section, a collection item since 4.0 }
     TTyHeaderSection,
     { #440: the task dialog's custom icon names and indices. }

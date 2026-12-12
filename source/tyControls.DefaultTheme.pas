@@ -209,6 +209,16 @@ begin
     '  --toolwindow-overlay-hover:       var(--overlay-hover);' + LineEnding +
     '  --toolwindow-overlay-active:      alpha(var(--on-surface), 0.20);' + LineEnding +
     '' + LineEnding +
+    '  /* 可收起侧栏(TTySplitView)和导航栏(TTyNavigationView)。底色只引用皮肤已经定义好的' + LineEnding +
+    '     chrome / surface 令牌;选中、悬停用文字色的淡色叠层,深色模式自然反过来。 */' + LineEnding +
+    '  --splitview-bg:                   var(--surface-chrome);' + LineEnding +
+    '  --splitview-edge-color:           var(--border);' + LineEnding +
+    '  --splitview-shadow-color:         #00000038;   /* #RRGGBBAA: no space, shadow: splits on spaces */' + LineEnding +
+    '  --navview-item-hover-bg:          alpha(var(--on-surface), 0.06);' + LineEnding +
+    '  --navview-item-selected-bg:       alpha(var(--on-surface), 0.09);' + LineEnding +
+    '  --navview-item-pressed-bg:        alpha(var(--on-surface), 0.04);' + LineEnding +
+    '  --navview-indicator-color:        var(--accent);' + LineEnding +
+    '' + LineEnding +
     '  /* 终端(TTyTerminalView)。底色只引用皮肤已经定义好的 surface 令牌。16 色每个只写一处,' + LineEnding +
     '     用三参数 on():底色亮(Rec.601 亮度 > 0.5)取第二个,暗取第三个。暗底是 xterm.js 的' + LineEnding +
     '     Tango 原值;亮底那套由 tools/terminal-oracle/light-palette.js 用 xterm.js 自己的' + LineEnding +
@@ -472,6 +482,17 @@ begin
     '  --menu-check-slot: 18px;' + LineEnding +
     '  --menu-separator-height: 7px;' + LineEnding +
     '  --menu-shortcut-gap: 24px;' + LineEnding +
+    '  /* 导航栏(TTyNavigationView)的尺寸。ItemHeight / ItemSpacing 两个属性没设时用这里的值;' + LineEnding +
+    '     --navview-selection-style 是 SelectionStyle 为 nvssDefault 时的选中样式:' + LineEnding +
+    '     pill(圆角底 + 短竖条)、bar(方角底 + 整高竖条)或 fill(整块强调色)。 */' + LineEnding +
+    '  --navview-icon-gap: 12px;' + LineEnding +
+    '  --navview-icon-size: 16px;' + LineEnding +
+    '  --navview-indicator-height: 16px;' + LineEnding +
+    '  --navview-indicator-width: 3px;' + LineEnding +
+    '  --navview-item-height: 36px;' + LineEnding +
+    '  --navview-item-spacing: 2px;' + LineEnding +
+    '  --navview-scroll-button-height: 16px;' + LineEnding +
+    '  --navview-selection-style: pill;' + LineEnding +
     '  --notification-close-size: 14px;' + LineEnding +
     '  --notification-gap: 8px;' + LineEnding +
     '  --notification-icon-size: 24px;' + LineEnding +
@@ -512,6 +533,9 @@ begin
     '  --shape-pen-style: solid;' + LineEnding +
     '  /* #471: the gap between neighbours in a TTyStackPanel. 2, VCL''s TStackPanel default. */' + LineEnding +
     '  --stackpanel-spacing: 2px;' + LineEnding +
+    '  /* 可收起侧栏(TTySplitView)开合一次的毫秒数，不带单位(同 --popover-show-duration)。' + LineEnding +
+    '     AnimationDuration 为 -1 时用它;值必须等于代码里的 TySplitViewAnimationDurationDef。 */' + LineEnding +
+    '  --splitview-animation-duration: 200;' + LineEnding +
     '  --statusbar-control-gap: 4px;' + LineEnding +
     '  --steps-connector-gap: 8px;' + LineEnding +
     '  --steps-connector-length: 32px;' + LineEnding +
@@ -1683,6 +1707,37 @@ begin
     'TyListGroupItem:disabled { color: var(--muted); }' + LineEnding +
     '/* Omit border-color to keep the TyToolSeparator ink and border-width for a one-device-pixel line. */' + LineEnding +
     'TyListGroupSeparator { border-style: solid; }' + LineEnding +
+    '' + LineEnding +
+    '/* ── SplitView / NavigationView(可收起侧栏 + 导航栏)──────────────────────── */' + LineEnding +
+    '/* 侧栏的边框只是靠内容一侧的一条线(border-color 是线色、border-width 是粗细),另三边' + LineEnding +
+    '   不画框。阴影只在覆盖模式下、侧栏伸出槽位时画 —— 那时旁边才有内容让它落上去。 */' + LineEnding +
+    'TySplitView          { background: var(--splitview-bg); color: var(--on-surface);' + LineEnding +
+    '                       border-color: var(--splitview-edge-color); border-width: var(--input-border-width);' + LineEnding +
+    '                       font-size: var(--font-size-base); }' + LineEnding +
+    'TySplitView.overlay  { shadow: 0 0 12 var(--splitview-shadow-color); }' + LineEnding +
+    'TySplitView:disabled { color: var(--muted); }' + LineEnding +
+    '/* 导航栏本身不铺底:放在侧栏里就是侧栏的底色，放在窗体上就是窗体的。 */' + LineEnding +
+    'TyNavigationView          { color: var(--on-surface); font-size: var(--font-size-base); padding: 4px; }' + LineEnding +
+    'TyNavigationView:disabled { color: var(--muted); }' + LineEnding +
+    '/* 项。选中样式是类:.pill / .bar / .fill(见 --navview-selection-style);窄栏模式下项再带' + LineEnding +
+    '   .narrow,文字在图标下面。选中项不再叠 :hover。 */' + LineEnding +
+    'TyNavigationViewItem               { color: var(--on-surface); border-radius: var(--radius); padding: 0px 12px; }' + LineEnding +
+    'TyNavigationViewItem:hover         { background: var(--navview-item-hover-bg); }' + LineEnding +
+    'TyNavigationViewItem:selected      { background: var(--navview-item-selected-bg); }' + LineEnding +
+    'TyNavigationViewItem:active        { background: var(--navview-item-pressed-bg); }' + LineEnding +
+    'TyNavigationViewItem:disabled      { color: var(--muted); }' + LineEnding +
+    'TyNavigationViewItem:focus         { outline: 2px var(--focus-ring); outline-offset: -2px; }' + LineEnding +
+    'TyNavigationViewItem.bar           { border-radius: 0px; }' + LineEnding +
+    'TyNavigationViewItem.fill:selected { background: var(--accent); color: var(--on-accent); }' + LineEnding +
+    'TyNavigationViewItem.narrow        { padding: 4px 4px; }' + LineEnding +
+    '/* 选中项靠前缘的竖条(pill / bar 样式)。 */' + LineEnding +
+    'TyNavigationViewIndicator          { background: var(--navview-indicator-color); border-radius: 2px; }' + LineEnding +
+    'TyNavigationViewIndicator.bar      { border-radius: 0px; }' + LineEnding +
+    '/* 菜单按钮(汉堡)和项多到放不下时的上下滚动按钮。 */' + LineEnding +
+    'TyNavigationViewButton             { color: var(--on-surface); border-radius: var(--radius); }' + LineEnding +
+    'TyNavigationViewButton:hover       { background: var(--navview-item-hover-bg); }' + LineEnding +
+    'TyNavigationViewButton:active      { background: var(--navview-item-pressed-bg); }' + LineEnding +
+    'TyNavigationViewButton:disabled    { color: var(--muted); }' + LineEnding +
     '' + LineEnding +
     '/* ── ToolWindow (IDE 侧栏 / 底栏) ──────────────────────────────────────── */' + LineEnding +
     '/* 容器键写全整套属性 —— 皮肤只要给某个 typeKey 写了基础规则(无 variant、无 state),' + LineEnding +

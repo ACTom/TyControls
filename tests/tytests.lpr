@@ -48,7 +48,7 @@ uses
   test.controlbar.drag,
   test.coolbar.vcl,
   test.headercontrol, test.listgrouppanel, test.listgrouppanel.entries,
-  test.listgrouppanel.editor, test.structureeditors,
+  test.listgrouppanel.editor, test.splitview, test.navigationview, test.structureeditors,
   test.checkbox,
   test.radiobutton, test.controls.panel, test.controls.combobox,
   test.controls.scrollbar,

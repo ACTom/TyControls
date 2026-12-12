@@ -25,7 +25,7 @@ uses
     ImageIndex editor they build on, and the IDE-free half that knows the lists. }
   ImgList, GraphPropEdits, tyControls.ImageDraw, tyControls.BalloonHint, tyControls.Image, tyControls.ComboBoxEx,
   tyControls.EditButton, tyControls.ExPanel, tyControls.CoolBar,
-  tyControls.ListView, tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel,
+  tyControls.ListView, tyControls.ControlList, tyControls.TabSheet, tyControls.TreeView, tyControls.ListGroupPanel, tyControls.NavigationView,
   tyControls.HeaderControl,
   tyControls.Dialogs.TaskDialog, tyControls.Design.ImageEditKit,
   { The SynEdit-backed tycss editor for StyleOverride (design-time only). }
@@ -1054,6 +1054,7 @@ begin
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'SelectedName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyHeaderSection, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyTreeNodeItem, 'StateName', TTyTreeStateNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyNavigationViewItem, 'ImageName', TTyImageNamePropertyEditor);
   { The tool button's ImageIndex is a plain Integer and moves to the glyph-button base in 4.0;
     TImageIndex is registered there as well, so whichever type it ends up with gets this
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
@@ -1091,6 +1092,7 @@ begin
     TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomTaskDialog, 'CustomFooterIconIndex',
     TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyNavigationViewItem, 'ImageIndex', TTyImageIndexPropertyEditor);
   { A list-group panel's items. Not its groups: tyControls.ListView declares a TTyListGroup of
     its own, so the name is ambiguous here and to the registration guard in tests/. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyListGroupItem, 'ImageIndex', TTyImageIndexPropertyEditor);

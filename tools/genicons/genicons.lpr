@@ -1219,8 +1219,30 @@ begin
   PolyL(b,[PointF(13,10),PointF(14.8,12),PointF(13,14)],Acc,1.8);
 end;
 
+{ TTySplitView: a window frame whose left pane (shaded, cut off by a divider) folds away --
+  an accent chevron pointing at the edge it closes to }
+procedure GSplitView(b: TBGRABitmap);
+begin
+  RRect(b,3,4,21,20,2,Ink);
+  FillRRect(b,3.8,4.8,10,19.2,1.2,Faint);
+  Line(b,10,4,10,20,Ink);
+  PolyL(b,[PointF(7.6,9.4),PointF(5.6,12),PointF(7.6,14.6)],Acc,1.7);
+  Line(b,13,9,18,9,Ink,1.2);
+  Line(b,13,12,17,12,Ink,1.2);
+end;
+
+{ TTyNavigationView: a menu (hamburger) button over three pages, the middle one selected --
+  an accent bar at its start and a soft fill }
+procedure GNavigationView(b: TBGRABitmap);
+begin
+  Line(b,4,4.5,9,4.5,Ink,1.3); Line(b,4,6.8,9,6.8,Ink,1.3); Line(b,4,9.1,9,9.1,Ink,1.3);
+  FillRRect(b,4.5,11.2,7,13.8,0.6,Ink); Line(b,9,12.5,18,12.5,Ink,1.2);
+  FillRRect(b,3.4,15,21,19.4,1.2,Faint); Line(b,3.4,15.6,3.4,18.8,Acc,1.8);
+  FillRRect(b,5,15.9,7.5,18.5,0.6,Acc); Line(b,9.5,17.2,18,17.2,Ink,1.2);
+end;
+
 const
-  Glyphs: array[0..215] of TGlyph = (
+  Glyphs: array[0..217] of TGlyph = (
     (Name:'TTyButton';          Draw:@GButton),
     (Name:'TTyLabel';           Draw:@GLabel),
     (Name:'TTyEdit';            Draw:@GEdit),
@@ -1415,6 +1437,8 @@ const
     (Name:'TTyPopover';           Draw:@GPopover),
     (Name:'TTyToolWindowBar';     Draw:@GToolWindowBar),
     (Name:'TTyToolWindowManager'; Draw:@GToolWindowManager),
+    (Name:'TTySplitView';         Draw:@GSplitView),
+    (Name:'TTyNavigationView';    Draw:@GNavigationView),
     (Name:'TTyDBNavigator'; Draw:@GDBNavigator),
     (Name:'TTyDBText'; Draw:@GDBText),
     (Name:'TTyDBEdit'; Draw:@GDBEdit),

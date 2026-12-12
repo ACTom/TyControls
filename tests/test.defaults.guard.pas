@@ -47,7 +47,8 @@ uses
   tyControls.GroupBox, tyControls.HeaderControl, tyControls.HSColorPicker, tyControls.HtmlLabel,
   tyControls.IconFont, tyControls.Icons.Lucide, tyControls.Image, tyControls.ImageCollection,
   tyControls.ImageView, tyControls.LColorPicker, tyControls.LevelMeter, tyControls.LinkLabel,
-  tyControls.ListBox, tyControls.ControlList, tyControls.ListGroupPanel, tyControls.ListView, tyControls.MaskEdit,
+  tyControls.ListBox, tyControls.ControlList, tyControls.ListGroupPanel,
+  tyControls.SplitView, tyControls.NavigationView, tyControls.ListView, tyControls.MaskEdit,
   tyControls.Memo, tyControls.Menu, tyControls.Meter, tyControls.MRUComboBox,
   tyControls.MultiTrackBar, tyControls.Notification, tyControls.NumericEdit, tyControls.OfficeComboBox,
   tyControls.OfficeListBox, tyControls.PageControl, tyControls.Pagination, tyControls.PaintPanel,
@@ -69,7 +70,7 @@ uses
   tyControls.Print.Dialogs;
 
 const
-  Palette: array[0..279] of TComponentClass = (
+  Palette: array[0..281] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyPageScroller, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -100,7 +101,7 @@ const
     TTyImagesMenu, TTyImageView, TTyInputDialog, TTyLabel, TTyLabeledEdit,
     TTyLColorPicker, TTyLevelMeter, TTyLinkLabel, TTyListBox,
     TTyControlList, TTyControlListButton,
-    TTyListGroupPanel, TTyListView, TTyLucideIconFont, TTyLucideImageList,
+    TTyListGroupPanel, TTySplitView, TTyNavigationView, TTyListView, TTyLucideIconFont, TTyLucideImageList,
     TTyMaskEdit, TTyMemo, TTyMenuBar, TTyMenuButton,
     TTyMenuEx, TTyMessage, TTyMeter, TTyMRUComboBox,
     TTyMultiTrackBar, TTyNotification, TTyNumericEdit, TTyOfficeComboBox,

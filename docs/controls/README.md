@@ -153,6 +153,8 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyCoolBar](coolbar.md) | Rebar：抓手拖拽移动band间的缝（改邻带宽度）、拖过邻带可换序、拖到行下另起一行（继承 TTyCustomControlBar） |
 | [TTyHeaderControl](headercontrol.md) | 独立列头条（分节:标题/宽度/对齐/排序/图标/复选框,点击排序 + 拖边界调宽 + 拖动排序,可自绘） |
 | [TTyListGroupPanel](listgrouppanel.md) | Outlook 式分组可展开列表（手风琴,`AddGroup`/`AddItem`） |
+| [TTySplitView](splitview.md) | 可收起的侧栏（停靠或浮在内容上,收起后隐藏或留窄边,开合动画,Esc 收起;对应 VCL 的 TSplitView） |
+| [TTyNavigationView](navigationview.md) | 竖向导航栏（三种显示模式、汉堡按钮、三种选中样式、拖动排序、自绘;跟随所在的侧栏收展;对应 Delphi 13.2 的 TNavigationView） |
 | [TTyPreviewBox](previewbox.md) | 可复用预览控件（图片走 TTyImage / 文本走只读 TTyMemo / 占位 / 交出位图·文本自定义） |
 | [TTyImageView](imageview.md) | 图片查看器：平移/缩放（平滑动画）+ 非破坏性 BGRA 滤镜（灰度/模糊/锐化/反相/着色） |
 | [TTyChart](chart.md) | 折线/柱/饼/环形图：设计期系列、自动量程 + nice 刻度、网格、图例、标题、悬停数值 tooltip（BGRA Canvas2D） |
