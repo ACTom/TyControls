@@ -255,7 +255,7 @@ object MainForm: TMainForm
     Height = 30
     Top = 546
     Width = 276
-    Caption = 'Copy the password box (nothing leaves it)'
+    Caption = 'Try copying the password'
     OnClick = BtnCopyPwdClick
   end
   object LblSel: TTyLabel

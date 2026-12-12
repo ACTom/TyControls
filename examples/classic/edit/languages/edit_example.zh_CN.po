@@ -104,8 +104,8 @@ msgid "Masked copy"
 msgstr "遮罩复制"
 
 #: tmainform.btncopypwd.caption
-msgid "Copy the password box (nothing leaves it)"
-msgstr "复制密码框（内容不会外泄）"
+msgid "Try copying the password"
+msgstr "尝试复制密码"
 
 #: tmainform.lblsel.caption
 msgid "Selection API"

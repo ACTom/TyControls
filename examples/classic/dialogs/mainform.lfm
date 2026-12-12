@@ -309,7 +309,7 @@ object DialogsMainForm: TDialogsMainForm
       TabOrder = 0
       OnClick = BtnCompMessageClick
       Controller = TyController
-      Caption = 'Message (component)'
+      Caption = 'Message dialog'
     end
     object BtnCompInput: TTyButton
       Left = 160
@@ -319,7 +319,7 @@ object DialogsMainForm: TDialogsMainForm
       TabOrder = 1
       OnClick = BtnCompInputClick
       Controller = TyController
-      Caption = 'Input (component)'
+      Caption = 'Input dialog'
     end
     object BtnCompColor: TTyButton
       Left = 308
@@ -329,7 +329,7 @@ object DialogsMainForm: TDialogsMainForm
       TabOrder = 2
       OnClick = BtnCompColorClick
       Controller = TyController
-      Caption = 'Color (component)'
+      Caption = 'Color dialog'
     end
     object BtnTaskDialog: TTyButton
       Left = 456

@@ -315,16 +315,16 @@ msgid "Component API: dialogs dropped on the form, configured as properties, run
 msgstr "组件式 API：对话框放在窗体上，用属性配置，由 Execute 运行。"
 
 #: tdialogsmainform.btncompmessage.caption
-msgid "Message (component)"
-msgstr "消息（组件）"
+msgid "Message dialog"
+msgstr "消息对话框"
 
 #: tdialogsmainform.btncompinput.caption
-msgid "Input (component)"
-msgstr "输入（组件）"
+msgid "Input dialog"
+msgstr "输入对话框"
 
 #: tdialogsmainform.btncompcolor.caption
-msgid "Color (component)"
-msgstr "颜色（组件）"
+msgid "Color dialog"
+msgstr "颜色对话框"
 
 #: tdialogsmainform.darkswitch.caption
 msgid "Dark"
