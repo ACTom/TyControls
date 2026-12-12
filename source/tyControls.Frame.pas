@@ -26,6 +26,7 @@ type
   private
     FStyleClass: string;
     FController, FStyleSource: TTyCustomStyleController;
+    FNativeParentPath: Boolean;
     { The per-instance StyleOverride, parsed again only when its text or the theme changes
       (TTyCustomControl's, which shares no ancestor with a frame). }
     FStyleOverride: string;
@@ -138,7 +139,7 @@ begin
   { One offscreen buffer, blitted once: no erase flash before the themed fill. }
   DoubleBuffered := True;
   { After the form file is read: a Controller it names is the one to listen to. }
-  TyBindController(Self, FController, FStyleSource);
+  TyBindController(Self, FController, FStyleSource, FNativeParentPath);
 end;
 
 destructor TTyFrame.Destroy;
@@ -270,7 +271,7 @@ end;
 
 procedure TTyFrame.ParentControllerChanged;
 begin
-  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  if not TyBindController(Self, FController, FStyleSource, FNativeParentPath) then Exit;
   FOvrCacheValid := False;
   TyUpdateChildControllers(Self);
   Invalidate;
@@ -304,7 +305,13 @@ begin
   Result := FStyleSource;
   if Result = nil then Result := TyDefaultController
   else if csDestroying in Result.ComponentState then
-    Result := TyParentController(Self);
+    Result := TyParentController(Self)
+  else if FNativeParentPath and not (csDestroying in ComponentState)
+          and (TyParentController(Self) <> Result) then
+  begin
+    ParentControllerChanged;
+    Result := FStyleSource;
+  end;
 end;
 
 function TTyFrame.CurrentStyle: TTyStyleSet;

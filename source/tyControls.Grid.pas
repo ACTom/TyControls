@@ -21597,12 +21597,9 @@ var
   end;
 
 begin
-  if FHeaderMenu = nil then
-  begin
-    FHeaderMenu := TTyPopupMenu.Create(nil);
-    TTyPopupMenu(FHeaderMenu).Controller := ActiveController;
-  end;
+  if FHeaderMenu = nil then FHeaderMenu := TTyPopupMenu.Create(nil);
   menu := TTyPopupMenu(FHeaderMenu);
+  menu.Controller := ActiveController;
   menu.Items.Clear;
   menu.Tag := ACol;
   c := GridColumn(ACol);

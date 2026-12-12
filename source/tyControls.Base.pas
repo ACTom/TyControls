@@ -175,6 +175,7 @@ type
   private
     FStyleClass: string;
     FController, FStyleSource: TTyCustomStyleController;
+    FNativeParentPath: Boolean;
     { A9 per-instance StyleOverride: a bare CSS decl block layered on top of the resolved
       theme style. FOvrCache holds the parsed+evaluated set; recomputed only when the text
       or the model's ThemeVersion changes (so var(--...) re-binds on a theme switch). }
@@ -444,6 +445,7 @@ type
     {$ENDIF}
     FStyleClass: string;
     FController, FStyleSource: TTyCustomStyleController;
+    FNativeParentPath: Boolean;
     { A9 per-instance StyleOverride (mirrors the TTyGraphicControl twin — the two base
       classes share no ancestor, so the field + setter + cache are duplicated). }
     FStyleOverride: string;
@@ -1098,7 +1100,7 @@ function TyFrameChromeSignature(AControl: TControl; const AStyle: TTyStyleSet;
 function TyParentController(AControl: TControl): TTyCustomStyleController;
 procedure TyReleaseController(AControl: TControl; var ASource: TTyCustomStyleController);
 function TyBindController(AControl: TControl;
-  var ALocal, ASource: TTyCustomStyleController): Boolean;
+  var ALocal, ASource: TTyCustomStyleController; var ANativePath: Boolean): Boolean;
 procedure TyUpdateChildControllers(AParent: TWinControl);
 procedure TyControllerHostMessage(const AMessage: TLMessage);
 
@@ -1456,11 +1458,12 @@ end;
   Owner) when a binding changes, not for each metric or pixel. Plain LCL hosts
   can stand between two Ty controls. During opRemove the children can be told
   before their parent clears its field, so skip a controller being destroyed. }
-function TyParentController(AControl: TControl): TTyCustomStyleController;
+function ResolveParentController(AControl: TControl; out ANativePath: Boolean): TTyCustomStyleController;
 var
   p: TWinControl;
   host: ITyControllerHost;
 begin
+  ANativePath := False;
   p := AControl.Parent;
   while (p <> nil) and not (csDestroying in p.ComponentState) do
   begin
@@ -1469,11 +1472,23 @@ begin
     else if Supports(p, ITyControllerHost, host) then
       Result := host.LocalController
     else
+    begin
+      { Moving one LCL container between two others sends no message to any
+        Ty host. Only these paths need rechecking when the style is read. }
+      ANativePath := True;
       Result := nil;
+    end;
     if (Result <> nil) and not (csDestroying in Result.ComponentState) then Exit;
     p := p.Parent;
   end;
   Result := TyDefaultController;
+end;
+
+function TyParentController(AControl: TControl): TTyCustomStyleController;
+var
+  native: Boolean;
+begin
+  Result := ResolveParentController(AControl, native);
 end;
 
 procedure TyReleaseController(AControl: TControl; var ASource: TTyCustomStyleController);
@@ -1487,9 +1502,10 @@ begin
 end;
 
 function TyBindController(AControl: TControl;
-  var ALocal, ASource: TTyCustomStyleController): Boolean;
+  var ALocal, ASource: TTyCustomStyleController; var ANativePath: Boolean): Boolean;
 var
   target: TTyCustomStyleController;
+  native: Boolean;
 begin
   Result := False;
   if csDestroying in AControl.ComponentState then Exit;
@@ -1497,7 +1513,11 @@ begin
     reference to the dying controller even when the inherited one is ready. }
   if (ALocal <> nil) and (csDestroying in ALocal.ComponentState) then ALocal := nil;
   target := ALocal;
-  if target = nil then target := TyParentController(AControl);
+  native := False;
+  if target = nil then target := ResolveParentController(AControl, native);
+  { Propagate a change of path even when the same controller is at both ends. }
+  Result := ANativePath <> native;
+  ANativePath := native;
   if target = ASource then Exit;
   TyReleaseController(AControl, ASource);
   ASource := target;
@@ -1551,7 +1571,7 @@ constructor TTyGraphicControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   TyBornAtDesignPPI(Font);     // see SetParent's declaration
-  TyBindController(Self, FController, FStyleSource);
+  TyBindController(Self, FController, FStyleSource, FNativeParentPath);
 end;
 
 procedure TTyGraphicControl.FontChanged(Sender: TObject);
@@ -1635,7 +1655,7 @@ end;
 
 procedure TTyGraphicControl.UpdateController;
 begin
-  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  if not TyBindController(Self, FController, FStyleSource, FNativeParentPath) then Exit;
   { Two different models can have the same version. }
   FOvrCacheValid := False;
   FFitThemeVer := not FStyleSource.Model.ThemeVersion;
@@ -1660,7 +1680,13 @@ begin
   Result := FStyleSource;
   if Result = nil then Result := TyDefaultController
   else if csDestroying in Result.ComponentState then
-    Result := TyParentController(Self);
+    Result := TyParentController(Self)
+  else if FNativeParentPath and not (csDestroying in ComponentState)
+          and (TyParentController(Self) <> Result) then
+  begin
+    UpdateController;
+    Result := FStyleSource;
+  end;
 end;
 
 function TTyGraphicControl.InDpiAdjust: Boolean;
@@ -3292,7 +3318,7 @@ begin
   // flash on every repaint (notably the 530ms caret-blink Invalidate). Pixel output
   // is unchanged; only the on-screen WMPaint path is affected (RenderTo bypasses it).
   DoubleBuffered := True;
-  TyBindController(Self, FController, FStyleSource);
+  TyBindController(Self, FController, FStyleSource, FNativeParentPath);
 end;
 
 procedure TTyCustomControl.SetParent(AParent: TWinControl);
@@ -3572,7 +3598,7 @@ end;
 
 procedure TTyCustomControl.UpdateController;
 begin
-  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  if not TyBindController(Self, FController, FStyleSource, FNativeParentPath) then Exit;
   { Two different models can have the same version. }
   FOvrCacheValid := False;
   FFitThemeVer := not FStyleSource.Model.ThemeVersion;
@@ -3600,7 +3626,13 @@ begin
   Result := FStyleSource;
   if Result = nil then Result := TyDefaultController
   else if csDestroying in Result.ComponentState then
-    Result := TyParentController(Self);
+    Result := TyParentController(Self)
+  else if FNativeParentPath and not (csDestroying in ComponentState)
+          and (TyParentController(Self) <> Result) then
+  begin
+    UpdateController;
+    Result := FStyleSource;
+  end;
 end;
 
 function TTyCustomControl.InDpiAdjust: Boolean;

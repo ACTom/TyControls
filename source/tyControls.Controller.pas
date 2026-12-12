@@ -694,8 +694,10 @@ begin
     key -- and TyTextMeasureCacheDropsOnThemeChange pins the wiring, not the value, since
     a value assertion cannot tell "dropped and recomputed" from "never cached". }
   TyInvalidateTextMeasureCache;
+  { Reading a style during Invalidate can discover a moved native container.
+    Its whole subtree may leave this list in the same call. }
   for i := FControls.Count - 1 downto 0 do
-    TControl(FControls[i]).Invalidate;
+    if i < FControls.Count then TControl(FControls[i]).Invalidate;
   FChangeListeners.CallNotifyEvents(Self);
 end;
 

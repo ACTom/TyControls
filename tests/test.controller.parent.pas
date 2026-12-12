@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Controls, Forms, ExtCtrls, LResources, fpcunit, testregistry,
   tyControls.Controller, tyControls.Base, tyControls.Panel, tyControls.TyLabel,
-  tyControls.Frame, tyControls.Form, tyControls.Popup;
+  tyControls.Frame, tyControls.Form, tyControls.Popup, tyControls.Grid, tyControls.Menu;
 
 type
   TParentControllerTest = class(TTestCase)
@@ -26,6 +26,10 @@ type
     procedure TestFormChromeAndSurfaceReset;
     procedure TestEqualVersionStyleOverrides;
     procedure TestPlainContainerMovesBetweenThemes;
+    procedure TestNestedNativeContainersMoveWithoutTyMessages;
+    procedure TestNativeParentDestroyedBeforeChild;
+    procedure TestNativeMoveDuringThemeBroadcast;
+    procedure TestCachedGridMenuFollowsGrid;
     procedure TestParentCanGoBeforeItsChild;
     procedure TestInheritedControllerIsNotStreamed;
     procedure TestEmbeddedFormFollowsItsHost;
@@ -37,6 +41,7 @@ implementation
 type
   TScopePanel = class(TTyPanel)
   public
+    ReadThemeOnInvalidate: Boolean;
     Changes: Integer;
     procedure Invalidate; override;
   end;
@@ -46,10 +51,12 @@ type
     procedure Invalidate; override;
   end;
   TScopeFrame = class(TTyFrame);
+  TScopeGrid = class(TTyStringGrid);
 
 procedure TScopePanel.Invalidate;
 begin
   Inc(Changes);
+  if ReadThemeOnInvalidate then ActiveController;
   inherited Invalidate;
 end;
 
@@ -268,6 +275,125 @@ begin
   AssertSame('the LCL panel moved without setting the label parent', FB, lbl.ActiveController);
   bridge.Parent := nil;
   AssertSame('the bridge is detached', TyDefaultController, lbl.ActiveController);
+end;
+
+procedure TParentControllerTest.TestNestedNativeContainersMoveWithoutTyMessages;
+var
+  a, b, inner: TScopePanel;
+  left, right, bridge: TPanel;
+  lbl: TScopeLabel;
+  frame: TScopeFrame;
+begin
+  a := TScopePanel.Create(FForm);
+  a.Parent := FForm;
+  a.Controller := FA;
+  b := TScopePanel.Create(FForm);
+  b.Parent := FForm;
+  b.Controller := FB;
+  left := TPanel.Create(FForm);
+  left.Parent := a;
+  right := TPanel.Create(FForm);
+  right.Parent := b;
+  bridge := TPanel.Create(FForm);
+  bridge.Parent := left;
+  inner := TScopePanel.Create(FForm);
+  inner.Parent := bridge;
+  lbl := TScopeLabel.Create(FForm);
+  lbl.Parent := inner;
+  frame := TScopeFrame(TTyFrame.Create(FForm));
+  frame.Parent := bridge;
+  AssertSame('initial branch', FA, lbl.ActiveController);
+  bridge.Parent := right;
+  AssertSame('first read can be a grandchild', FB, lbl.ActiveController);
+  AssertSame('windowed control', FB, inner.ActiveController);
+  AssertSame('frame', FB, frame.ActiveController);
+  lbl.Changes := 0;
+  FA.Changed;
+  AssertEquals('old subscription dropped', 0, lbl.Changes);
+  FB.Changed;
+  AssertTrue('new subscription installed', lbl.Changes > 0);
+  bridge.Parent := nil;
+  AssertSame('detached native subtree', TyDefaultController, inner.ActiveController);
+  AssertSame('detached frame', TyDefaultController, frame.ActiveController);
+end;
+
+procedure TParentControllerTest.TestNativeParentDestroyedBeforeChild;
+var
+  scope: TScopePanel;
+  bridge: TPanel;
+  lbl: TScopeLabel;
+begin
+  scope := TScopePanel.Create(FForm);
+  scope.Parent := FForm;
+  scope.Controller := FA;
+  bridge := TPanel.Create(FForm);
+  bridge.Parent := scope;
+  lbl := TScopeLabel.Create(FForm);
+  lbl.Parent := bridge;
+  AssertSame('before native parent destruction', FA, lbl.ActiveController);
+  bridge.Free;
+  AssertNull('LCL detached child', lbl.Parent);
+  AssertSame('survived parent destruction', TyDefaultController, lbl.ActiveController);
+  lbl.Changes := 0;
+  FA.Changed;
+  AssertEquals('detached listener', 0, lbl.Changes);
+end;
+
+procedure TParentControllerTest.TestNativeMoveDuringThemeBroadcast;
+var
+  source, dest, outer, child: TScopePanel;
+  left, right, bridge: TPanel;
+begin
+  source := TScopePanel.Create(FForm);
+  source.Parent := FForm;
+  source.Controller := FA;
+  dest := TScopePanel.Create(FForm);
+  dest.Parent := FForm;
+  dest.Controller := FB;
+  left := TPanel.Create(FForm);
+  left.Parent := source;
+  right := TPanel.Create(FForm);
+  right.Parent := dest;
+  bridge := TPanel.Create(FForm);
+  bridge.Parent := left;
+  { Subscribe the child before its eventual parent. Invalidate on the old
+    theme may discover the move and unsubscribe both controls at once. }
+  child := TScopePanel.Create(FForm);
+  child.Parent := bridge;
+  outer := TScopePanel.Create(FForm);
+  outer.Parent := bridge;
+  child.Parent := outer;
+  bridge.Parent := right;
+  outer.ReadThemeOnInvalidate := True;
+  source.Changes := 0;
+  FA.Changed;
+  AssertTrue('earlier listener still reached', source.Changes > 0);
+  AssertSame(FB, child.ActiveController);
+  AssertSame(FB, outer.ActiveController);
+end;
+
+procedure TParentControllerTest.TestCachedGridMenuFollowsGrid;
+var
+  panel: TScopePanel;
+  grid: TScopeGrid;
+  menu: TTyPopupMenu;
+begin
+  panel := TScopePanel.Create(FForm);
+  panel.Parent := FForm;
+  panel.Controller := FA;
+  grid := TScopeGrid.Create(FForm);
+  grid.Parent := panel;
+  grid.ColCount := 2;
+  menu := TTyPopupMenu(grid.HeaderMenuFor(0));
+  AssertSame('opened under A', FA, menu.Controller);
+  panel.Controller := FB;
+  AssertSame('reused popup', menu, grid.HeaderMenuFor(0));
+  AssertSame('reopened under B', FB, menu.Controller);
+  grid.Controller := FA;
+  grid.HeaderMenuFor(0);
+  FreeAndNil(FA);
+  AssertSame('after removing the explicit controller', FB,
+    TTyPopupMenu(grid.HeaderMenuFor(0)).Controller);
 end;
 
 procedure TParentControllerTest.TestParentCanGoBeforeItsChild;
