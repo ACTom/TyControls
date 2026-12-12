@@ -335,9 +335,9 @@ type
     // Row index at client device Y (or -1 if outside any item). For subclasses that
     // hit-test rows, e.g. TTyCheckListBox's checkbox column.
     function RowAtY(AY: Integer): Integer;
-    { Device-Y offset where row 0 begins = the listbox padding-top, scaled. Row hit-tests
-      (MouseDown/MouseMove/RowAtY) subtract it so clicks agree with the painted row positions
-      (RenderTo draws the first row at ContentRect.Top = padding-top, not at Y=0). }
+    { Fixed space above the scrolling rows, in device pixels, inside the style padding. }
+    function HeaderHeightAt(APPI: Integer): Integer; virtual;
+    procedure PaintHeader(P: TTyPainter; const ARect: TRect); virtual;
     function ContentTopOffset: Integer;
     { Re-pin the selected index WITHOUT firing OnChange — for a subclass that keeps the same
       logical selection across a structural rebuild (only positions shifted, selection set
@@ -1253,7 +1253,8 @@ begin
     SEPARATELY, the same per-side rounding RenderTo's P.Scale applies. }
   S := CurrentStyle;
   PPI := Font.PixelsPerInch;
-  Dec(Result, MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96));
+  Dec(Result, MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96)
+    + HeaderHeightAt(PPI));
   if Result < 1 then Result := 1;
 end;
 
@@ -1833,7 +1834,8 @@ begin
     the two can differ by a pixel -- which would put the decision "is there an overhang" and
     the answer "how big is it" a pixel apart, from two copies of one formula. }
   padW := MulDiv(S.Padding.Left, PPI, 96) + MulDiv(S.Padding.Right, PPI, 96);
-  padV := MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96);
+  padV := MulDiv(S.Padding.Top, PPI, 96) + MulDiv(S.Padding.Bottom, PPI, 96)
+    + HeaderHeightAt(PPI);
   extentW := MulDiv(FScrollWidth, PPI, 96);
   if FColumns > 0 then
   begin
@@ -2413,7 +2415,8 @@ procedure TTyCustomListBox.RenderTo(ACanvas: TCanvas; const ARect: TRect; APPI: 
 var
   P: TTyPainter;
   BoxStyle: TTyStyleSet;
-  R, ContentRect, RowRect, interiorR: TRect;
+  R, ContentRect, RowRect, interiorR, headerRect: TRect;
+  headerHeight: Integer;
   SBWidth, SBHeight, SH, i, LastRow, rowTop: Integer;
   cLeft, cRight, leadSB, trailSB: Integer;
   capR, fillTop, fillBottom, inset, insetLogical: Integer;
@@ -2518,6 +2521,16 @@ begin
     interiorR := Rect(R.Left + inset, R.Top + inset, R.Right - inset, R.Bottom - inset - SBHeight);
     P.Bitmap.ClipRect := P.Dev(interiorR);   // the layer counts device pixels (#83)
 
+    headerHeight := HeaderHeightAt(APPI);
+    if headerHeight > 0 then
+    begin
+      headerRect := ContentRect;
+      headerRect.Bottom := ContentRect.Top + headerHeight;
+      if headerRect.Bottom > ContentRect.Bottom then headerRect.Bottom := ContentRect.Bottom;
+      if headerRect.Bottom > headerRect.Top then PaintHeader(P, headerRect);
+      Inc(ContentRect.Top, headerHeight);
+    end;
+
     caretR := Rect(0, 0, 0, 0);
     caretInk := BoxStyle.TextColor;
     if FColumns > 0 then
@@ -2567,7 +2580,7 @@ begin
         fillTop := RowRect.Top;
         fillBottom := RowRect.Bottom;
         rowCorners := TyCorners(0, 0, 0, 0);
-        if i = 0 then
+        if (i = 0) and (headerHeight = 0) then
         begin
           fillTop := R.Top + inset;
           rowCorners.TL := capR; rowCorners.TR := capR;
@@ -3126,6 +3139,7 @@ begin
   rpc := RowsPerColumn;
   rowH := ScaledRowHeight(0);
   d := Y - ContentTopOffset;
+  if (d < 0) and (HeaderHeightAt(Font.PixelsPerInch) > 0) then Exit(-1);
   row := d div rowH;
   if (d <= -rowH) or (row >= rpc) then Exit(-1);
   colW := ColumnWidthPx(ClientWidth, Font.PixelsPerInch);
@@ -3232,6 +3246,7 @@ var
   d, h, idx: Integer;
 begin
   d := AY - ContentTopOffset;
+  if (d < 0) and (HeaderHeightAt(Font.PixelsPerInch) > 0) then Exit(-1);
   idx := FTopIndex;
   if d >= 0 then
   begin
@@ -3265,10 +3280,20 @@ begin
   if (Result < 0) or (Result >= FItems.Count) then Result := -1;
 end;
 
+function TTyCustomListBox.HeaderHeightAt(APPI: Integer): Integer;
+begin
+  Result := 0;
+end;
+
+procedure TTyCustomListBox.PaintHeader(P: TTyPainter; const ARect: TRect);
+begin
+end;
+
 function TTyCustomListBox.ContentTopOffset: Integer;
 begin
   { Same scale RenderTo uses (P.Scale = MulDiv(x, APPI, 96)); Font.PixelsPerInch tracks APPI. }
-  Result := MulDiv(CurrentStyle.Padding.Top, Font.PixelsPerInch, 96);
+  Result := MulDiv(CurrentStyle.Padding.Top, Font.PixelsPerInch, 96)
+    + HeaderHeightAt(Font.PixelsPerInch);
 end;
 
 function TTyCustomListBox.RtlRowLayout: Boolean;
