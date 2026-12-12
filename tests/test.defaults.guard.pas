@@ -35,7 +35,8 @@ uses
   tyControls.ControlBar,
   tyControls.CoolBar, tyControls.CurrencyEdit, tyControls.DateTimePicker, tyControls.DB.Choices,
   tyControls.DB.DateTime, tyControls.DB.Edits, tyControls.DB.Grid, tyControls.DB.Image,
-  tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.Dial, tyControls.Dialogs,
+  tyControls.DB.Lists, tyControls.DB.Navigator, tyControls.DB.RichEdit, tyControls.DB.CtrlGrid,
+  tyControls.Dial, tyControls.Dialogs,
   tyControls.Dialogs.About, tyControls.Dialogs.Color, tyControls.Dialogs.FileDialog, tyControls.Dialogs.Find,
   tyControls.Dialogs.Font, tyControls.Dialogs.IconBrowser, tyControls.Dialogs.Progress, tyControls.Dialogs.SelectPath,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.Empty,
@@ -66,7 +67,7 @@ uses
   tyControls.TyLabel, tyControls.LabeledEdit, tyControls.UpDown, tyControls.URLEdit, tyControls.ValueListEditor;
 
 const
-  Palette: array[0..267] of TComponentClass = (
+  Palette: array[0..269] of TComponentClass = (
     TTyAboutDialog, TTyAccordion, TTyActivityBar, TTyActivityIndicator,
     TTyAdvancedComboBox, TTyAdvancedListBox, TTyAlert, TTyAnalogClock,
     TTyArrow, TTyBadge, TTyBalloonHint, TTyBevel,
@@ -84,6 +85,7 @@ const
     TTyDBLookupListBox, TTyDBMaskEdit, TTyDBMemo, TTyDBNavigator,
     TTyDBNumericEdit, TTyDBRadioGroup, TTyDBRating, TTyDBSegmented,
     TTyDBSpinEdit, TTyDBText, TTyDBToggleSwitch, TTyDial,
+    TTyDBCtrlGrid, TTyDBRichEdit,
     TTyDivider, TTyDrawGrid, TTyDropDownButton, TTyEdit,
     TTyEmpty, TTyExPanel, TTyExPanelActions, TTyFilterComboBox, TTyFindDialog,
     TTyFloatSpinEdit, TTyFontComboBox, TTyFontDialog, TTyFontListBox,

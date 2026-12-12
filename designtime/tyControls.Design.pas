@@ -78,6 +78,7 @@ uses
   { The data-aware controls (the tycontrols_db package). }
   tyControls.DB.Edits, tyControls.DB.Choices, tyControls.DB.Lists, tyControls.DB.Image,
   tyControls.DB.DateTime, tyControls.DB.Navigator, tyControls.DB.Grid,
+  tyControls.DB.RichEdit, tyControls.DB.CtrlGrid,
   { The manager's registration needs its own unit (spec §16 step 7). }
   tyControls.ToolWindows, tyControls.ToolWindows.Manager,
   { The vocabulary source of the theme dropdowns, published into the IDE process here. }
@@ -249,7 +250,7 @@ begin
      TTyDBSpinEdit, TTyDBFloatSpinEdit, TTyDBMemo, TTyDBCheckBox, TTyDBToggleSwitch,
      TTyDBRadioGroup, TTyDBSegmented, TTyDBRating, TTyDBComboBox, TTyDBLookupComboBox,
      TTyDBListBox, TTyDBLookupListBox, TTyDBImage, TTyDBDateTimePicker, TTyDBCalendar,
-     TTyDBGrid]);
+     TTyDBGrid, TTyDBRichEdit, TTyDBCtrlGrid]);
   // Menus.
   RegisterComponents('TyControls Menus',
     [TTyMenuBar, TTyPopupMenu, TTyImagesMenu, TTyMenuEx]);

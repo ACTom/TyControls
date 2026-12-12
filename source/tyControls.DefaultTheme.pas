@@ -126,6 +126,7 @@ begin
     '  --grid-selected-color:          var(--on-accent);' + LineEnding +
     '  --grid-selected-hover-bg:       var(--grid-selected-bg);' + LineEnding +
     '  --grid-selected-inactive-bg:    alpha(var(--accent), 0.35);' + LineEnding +
+    '  --dbctrlgrid-selected-bg:       alpha(var(--accent), 0.18);' + LineEnding +
     '  --grid-selected-inactive-color: var(--on-surface);' + LineEnding +
     '  --grid-active-cell-bg:          var(--surface-active);' + LineEnding +
     '  --grid-active-cell-color:       var(--on-surface);' + LineEnding +
@@ -1172,6 +1173,18 @@ begin
     '   (TyImage''s look otherwise) gets the ring every focusable control has. In the base layer, so' + LineEnding +
     '   every theme that does not name the key gets it in its own --focus-ring colour. */' + LineEnding +
     'TyDBImage:focus { outline: 2px var(--focus-ring); }' + LineEnding +
+    '' + LineEnding +
+    '/* The rich document and its editing affordances are inherited from TyRichEdit. */' + LineEnding +
+    'TyDBRichEdit {}' + LineEnding +
+    '' + LineEnding +
+    'TyDBCtrlGrid { background: var(--surface); border-width: 0; border-radius: 0; }' + LineEnding +
+    'TyDBCtrlGridPanel {' + LineEnding +
+    '  background: var(--surface);' + LineEnding +
+    '  border: 1px solid var(--border);' + LineEnding +
+    '  border-radius: 0;' + LineEnding +
+    '}' + LineEnding +
+    'TyDBCtrlGridPanel:selected { background: var(--dbctrlgrid-selected-bg); }' + LineEnding +
+    'TyDBCtrlGridPanel:focus { outline: 2px var(--focus-ring); }' + LineEnding +
     '' + LineEnding +
     '/* ── Calendar + DateTimePicker ─────────────────────────────────────────── */' + LineEnding +
     '' + LineEnding +

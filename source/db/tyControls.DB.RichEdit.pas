@@ -536,6 +536,7 @@ begin
 end;
 
 initialization
+  RegisterClass(TTyDBRichEdit);
   TyTryRegisterTypeKeyParent('TyDBRichEdit', 'TyRichEdit');
 
 finalization

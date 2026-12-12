@@ -313,6 +313,7 @@ uses
   test.db.imagekeys,
   test.db.datetime,
   test.db.richedit,
+  test.db.ctrlgrid,
   test.db.navigator,
   test.db.navrepeat,
   test.db.grid,
