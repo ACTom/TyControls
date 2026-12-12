@@ -40,7 +40,7 @@ uses
   tyControls.Ribbon, tyControls.RibbonQuickAccess, tyControls.Empty,
   tyControls.Splitter, tyControls.ExPanel, tyControls.Accordion, tyControls.CheckGroup,
   tyControls.RadioGroup, tyControls.ToolGroupPanel, tyControls.ScrollBox,
-  tyControls.RelativePanel, tyControls.PaintPanel, tyControls.ControlBar,
+  tyControls.RelativePanel, tyControls.FlowPanel, tyControls.StackPanel, tyControls.PaintPanel, tyControls.ControlBar,
   tyControls.Transfer, tyControls.Steps,
   { non-focusable side, same extension }
   tyControls.GridPanel, tyControls.ScrollPanel, tyControls.CoolBar, tyControls.ToolBarEx,
@@ -346,7 +346,7 @@ begin
     {$PUSH}{$WARN SYMBOL_DEPRECATED OFF}   // TTyFormSurface: deprecated (#302)
     TTyPanel, TTyCard, TTyGroupBox, TTyTabSheet, TTyFormSurface, TTyScrollBox,
     {$POP}
-    TTyRelativePanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
+    TTyRelativePanel, TTyFlowPanel, TTyStackPanel, TTyPaintPanel, TTyControlBar, TTyExPanel, TTyCheckGroup,
     TTyRadioGroup, TTyToolGroupPanel, TTyEmpty,
     { bars / chrome }
     TTyToolBar, TTyStatusBar, TTyRibbonGroup, TTyRibbonQuickAccess, TTySplitter,

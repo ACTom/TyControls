@@ -29,7 +29,7 @@ $classes = @(
   'TTyBevel','TTyDivider','TTyPaintPanel','TTySizeBox',
   'TTyRadioGroup','TTyCheckGroup','TTyToolGroupPanel',
   'TTyScrollBox','TTyScrollPanel','TTyExPanel','TTyExPanelActions','TTyAccordion',
-  'TTyGridPanel','TTyRelativePanel',
+  'TTyGridPanel','TTyRelativePanel','TTyFlowPanel','TTyStackPanel',
   'TTyToolBarEx','TTyControlBar','TTyCoolBar',
   'TTyHeaderControl','TTyListGroupPanel','TTyToolWindowBar','TTyToolWindowManager',
   # Phase 9 vector shapes

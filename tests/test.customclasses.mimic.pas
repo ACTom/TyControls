@@ -35,7 +35,7 @@ uses
   tyControls.Dialogs.Progress, tyControls.Dialogs.TaskDialog, tyControls.DirectoryEdit,
   tyControls.Divider, tyControls.DropButtons, tyControls.Edit, tyControls.EditButton,
   tyControls.Empty, tyControls.ExPanel, tyControls.FileNameEdit, tyControls.FilterComboBox,
-  tyControls.FloatSpinEdit, tyControls.FontComboBox, tyControls.FontListBox,
+  tyControls.FloatSpinEdit, tyControls.FlowPanel, tyControls.FontComboBox, tyControls.FontListBox,
   tyControls.FontSizeComboBox, tyControls.Form, tyControls.FormSurface, tyControls.Gauge,
   tyControls.GearActivityIndicator, tyControls.GearDial, tyControls.GlowLabel,
   tyControls.GlyphButtons, tyControls.GlyphImageList, tyControls.Grid, tyControls.GridPanel,
@@ -55,12 +55,13 @@ uses
   tyControls.ScrollBar, tyControls.ScrollBox, tyControls.ScrollContent, tyControls.ScrollPanel,
   tyControls.Segmented, tyControls.ShadowLabel, tyControls.Shape, tyControls.ShellChangeNotifier,
   tyControls.ShellComboBox, tyControls.ShellListView, tyControls.ShellTreeView, tyControls.SizeBox,
-  tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter, tyControls.StarShape,
-  tyControls.StatusBar, tyControls.Steps, tyControls.TabSet, tyControls.TabSheet, tyControls.Tag,
-  tyControls.Terminal, tyControls.ToggleSwitch, tyControls.ToolBar, tyControls.ToolBarEx,
-  tyControls.ToolGroupPanel, tyControls.ToolWindows, tyControls.TrackBar, tyControls.TrackEdit,
-  tyControls.Transfer, tyControls.TreeSelect, tyControls.TreeView, tyControls.TyLabel,
-  tyControls.URLEdit, tyControls.UpDown, tyControls.ValueListEditor;
+  tyControls.Sparkline, tyControls.SpinEdit, tyControls.Splitter, tyControls.StackPanel,
+  tyControls.StarShape, tyControls.StatusBar, tyControls.Steps, tyControls.TabSet,
+  tyControls.TabSheet, tyControls.Tag, tyControls.Terminal, tyControls.ToggleSwitch,
+  tyControls.ToolBar, tyControls.ToolBarEx, tyControls.ToolGroupPanel, tyControls.ToolWindows,
+  tyControls.TrackBar, tyControls.TrackEdit, tyControls.Transfer, tyControls.TreeSelect,
+  tyControls.TreeView, tyControls.TyLabel, tyControls.URLEdit, tyControls.UpDown,
+  tyControls.ValueListEditor;
 
 type
   TGenAboutDialog = class(TTyCustomAboutDialog)
@@ -5253,6 +5254,71 @@ type
     property EditorEnabled;
   end;
 
+  TGenFlowPanel = class(TTyCustomFlowPanel)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Caption;
+    property Alignment;
+    property VerticalAlignment;
+    property WordWrap;
+    property ShowAccelChar;
+    property Align;
+    property Anchors;
+    property ControlList;
+    property FlowStyle;
+    property AutoWrap;
+    property FlowLayout;
+    property Spacing;
+  end;
+
   TGenFontComboBox = class(TTyCustomFontComboBox)
   published
     property Version;
@@ -6075,6 +6141,8 @@ type
     property Controller;
     property Col;
     property Row;
+    property ColSpan;
+    property RowSpan;
     property Padding;
     property Align;
     property Anchors;
@@ -8814,7 +8882,6 @@ type
     property OnChangeBounds;
     property AutoSize;
     property BorderWidth;
-    property ChildSizing;
     property DragMode;
     property DragKind;
     property DragCursor;
@@ -8859,6 +8926,7 @@ type
     property Align;
     property Anchors;
     property Spacing;
+    property ControlCollection;
   end;
 
   TGenRibbon = class(TTyCustomRibbon)
@@ -10512,6 +10580,71 @@ type
     property OnMoved;
     property Align;
     property Anchors;
+  end;
+
+  TGenStackPanel = class(TTyCustomStackPanel)
+  published
+    property Version;
+    property Enabled;
+    property Visible;
+    property Font;
+    property ShowHint;
+    property TabOrder;
+    property TabStop;
+    property OnClick;
+    property OnDblClick;
+    property OnMouseDown;
+    property OnMouseUp;
+    property OnMouseMove;
+    property OnMouseEnter;
+    property OnMouseLeave;
+    property OnMouseWheel;
+    property OnMouseWheelUp;
+    property OnMouseWheelDown;
+    property OnContextPopup;
+    property OnResize;
+    property OnChangeBounds;
+    property AutoSize;
+    property BorderWidth;
+    property DragMode;
+    property DragKind;
+    property DragCursor;
+    property OnDragOver;
+    property OnDragDrop;
+    property OnStartDrag;
+    property OnEndDrag;
+    property OnMouseWheelHorz;
+    property OnMouseWheelLeft;
+    property OnMouseWheelRight;
+    property OnShowHint;
+    property PopupMenu;
+    property Constraints;
+    property BorderSpacing;
+    property ParentShowHint;
+    property Action;
+    property OnPaint;
+    property OnKeyDown;
+    property OnKeyUp;
+    property OnKeyPress;
+    property OnUTF8KeyPress;
+    property OnEnter;
+    property OnExit;
+    property OnEditingDone;
+    property StyleClass;
+    property StyleOverride;
+    property Controller;
+    property Caption;
+    property Alignment;
+    property VerticalAlignment;
+    property WordWrap;
+    property ShowAccelChar;
+    property Align;
+    property Anchors;
+    property ControlCollection;
+    property Orientation;
+    property HorizontalPositioning;
+    property VerticalPositioning;
+    property Spacing;
   end;
 
   TGenStarShape = class(TTyCustomStarShape)
@@ -12528,7 +12661,7 @@ type
 
 const
   { (mimic, final class) }
-  CGenMimics: array[0..198, 0..1] of TClass = (
+  CGenMimics: array[0..200, 0..1] of TClass = (
     (TGenAboutDialog, TTyAboutDialog),
     (TGenAccordion, TTyAccordion),
     (TGenActivityBar, TTyActivityBar),
@@ -12606,6 +12739,7 @@ const
     (TGenFileNameEdit, TTyFileNameEdit),
     (TGenFilterComboBox, TTyFilterComboBox),
     (TGenFloatSpinEdit, TTyFloatSpinEdit),
+    (TGenFlowPanel, TTyFlowPanel),
     (TGenFontComboBox, TTyFontComboBox),
     (TGenFontListBox, TTyFontListBox),
     (TGenFontSizeComboBox, TTyFontSizeComboBox),
@@ -12698,6 +12832,7 @@ const
     (TGenSpeedButton, TTySpeedButton),
     (TGenSpinEdit, TTySpinEdit),
     (TGenSplitter, TTySplitter),
+    (TGenStackPanel, TTyStackPanel),
     (TGenStarShape, TTyStarShape),
     (TGenStatusBar, TTyStatusBar),
     (TGenSteps, TTySteps),

@@ -100,6 +100,7 @@ uses
   tyControls.FileSystem,
   tyControls.FilterComboBox,
   tyControls.FloatSpinEdit,
+  tyControls.FlowPanel,
   tyControls.FontComboBox,
   tyControls.FontFamilies,
   tyControls.FontListBox,
@@ -133,6 +134,7 @@ uses
   tyControls.KeyTips,
   tyControls.LColorPicker,
   tyControls.LabeledEdit,
+  tyControls.LayoutPanel,
   tyControls.LevelMeter,
   tyControls.LinkLabel,
   tyControls.ListBox,
@@ -200,6 +202,7 @@ uses
   tyControls.Sparkline,
   tyControls.SpinEdit,
   tyControls.Splitter,
+  tyControls.StackPanel,
   tyControls.StarShape,
   tyControls.StatusBar,
   tyControls.Steps,
@@ -441,6 +444,10 @@ begin
   Reg(TTyFilterComboBox);
   Reg(TTyCustomFloatSpinEdit);
   Reg(TTyFloatSpinEdit);
+  Reg(TTyFlowPanelControl);
+  Reg(TTyFlowPanelControlList);
+  Reg(TTyCustomFlowPanel);
+  Reg(TTyFlowPanel);
   Reg(TTyFontPopupList);
   Reg(TTyCustomFontComboBox);
   Reg(TTyFontComboBox);
@@ -524,6 +531,9 @@ begin
   Reg(TTyBoundLabel);
   Reg(TTyCustomLabeledEdit);
   Reg(TTyLabeledEdit);
+  Reg(TTyLayoutPanelItem);
+  Reg(TTyLayoutPanelItems);
+  Reg(TTyCustomLayoutPanel);
   Reg(TTyCustomLevelMeter);
   Reg(TTyLevelMeter);
   Reg(TTyCustomLinkLabel);
@@ -603,6 +613,8 @@ begin
   Reg(TTyRadioGroup);
   Reg(TTyCustomRating);
   Reg(TTyRating);
+  Reg(TTyRelativePanelControlItem);
+  Reg(TTyRelativePanelControlCollection);
   Reg(TTyCustomRelativePanel);
   Reg(TTyRelativePanel);
   Reg(TTyCustomRibbon);
@@ -716,6 +728,10 @@ begin
   Reg(TTySplitterBand);
   Reg(TTyCustomSplitter);
   Reg(TTySplitter);
+  Reg(TTyStackPanelControlItem);
+  Reg(TTyStackPanelControlCollection);
+  Reg(TTyCustomStackPanel);
+  Reg(TTyStackPanel);
   Reg(TTyCustomStarShape);
   Reg(TTyStarShape);
   Reg(TTyStatusPanel);

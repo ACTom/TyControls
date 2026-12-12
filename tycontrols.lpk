@@ -710,6 +710,18 @@ Homepage: https://github.com/ACTom/TyControls"/>
         <UnitName Value="tyControls.RelativePanel"/>
       </Item>
       <Item>
+        <Filename Value="source/tyControls.LayoutPanel.pas"/>
+        <UnitName Value="tyControls.LayoutPanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.FlowPanel.pas"/>
+        <UnitName Value="tyControls.FlowPanel"/>
+      </Item>
+      <Item>
+        <Filename Value="source/tyControls.StackPanel.pas"/>
+        <UnitName Value="tyControls.StackPanel"/>
+      </Item>
+      <Item>
         <Filename Value="source/tyControls.ToolBarEx.pas"/>
         <UnitName Value="tyControls.ToolBarEx"/>
       </Item>

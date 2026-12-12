@@ -568,6 +568,14 @@
     TabOrder = 0
     Text = <from the locale>
   end
+# TTyFlowPanel
+    Left = 0
+    Height = 100
+    Top = 0
+    Width = 200
+    TabOrder = 0
+    ControlList = <>
+  end
 # TTyFontComboBox
     Left = 0
     Height = 26
@@ -1062,6 +1070,7 @@
     Top = 0
     Width = 240
     TabOrder = 0
+    ControlCollection = <>
   end
 # TTyRibbon
     Left = 0
@@ -1272,6 +1281,14 @@
     Top = 0
     Width = 5
     TabOrder = 0
+  end
+# TTyStackPanel
+    Left = 0
+    Height = 200
+    Top = 0
+    Width = 185
+    TabOrder = 0
+    ControlCollection = <>
   end
 # TTyStarShape
     Left = 0

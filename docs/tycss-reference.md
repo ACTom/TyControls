@@ -258,7 +258,7 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 `TTyButton`、`TTyGlyphButton` 的五个 `--commandlink-*` 令牌;
 工具按钮(含 `TTyColorToolButton`)的 `--toolbar-drop-arrow-width`、`--toolbar-marked-background`、
 `--toolbar-indeterminate-opacity`;
-`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7);
+`TTyColorPalette` 的五个 `--colorpalette-*` 令牌;`TTyFlowPanel` 的 `--flowpanel-spacing`、`TTyStackPanel` 的 `--stackpanel-spacing`(两个面板的 `Spacing` 属性就是读写它);表格的 `--grid-*` 令牌,包括树形列的 `--grid-tree-*`(§3.7);
 `TTyHeaderControl` 的 `--headercontrol-icon-size`、`--headercontrol-icon-gap`,以及它读来画分节复选框的
 `--checkbox-size`、`--checkbox-gap`。
 其他控件暂时只认主题里的值。另外,每个控件都认 §3.6 的 `--over-parent-chrome`。
@@ -1555,6 +1555,8 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyControlBar` | 可停靠工具条容器与其装饰性握把 | `TTyControlBar` |
 | `TyCoolBar` | 可拖拽分带工具条(握把可交互) | `TTyCoolBar` |
 | `TyColorGrid` | 色块矩阵与选中环。键盘焦点格的外圈是 `--focus-ring`(没有时取 `--accent`);前景 / 背景标记文字(#439)和焦点格内圈用文字色与 `--surface` 中跟色块反差更大的一个 | `TTyColorGrid` |
+| `TyFlowPanel` | 流式面板的外框、底色、内边距;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。子控件排在内边距以内,间距是 §9 第 15 条的 `--flowpanel-spacing` | `TTyFlowPanel` |
+| `TyStackPanel` | 堆叠面板的外框、底色、内边距;同上挂在 `TyPanel` 下面,间距是 `--stackpanel-spacing` | `TTyStackPanel` |
 | `TyColorPalette` | 颜色卡片的外框、底色、文字;在代码里挂到 `TyPanel` 下面,light.tycss 里没有它自己的规则,写了才用。选中环是 `--accent`,悬停的文字行是 `--surface-hover`,键盘焦点是 `--focus-ring`,尺寸见 §9 第 15 条的 `--colorpalette-*` | `TTyColorPalette` |
 | `TyShape` | 矢量图元(椭圆/矩形/三角/线) | `TTyShape` |
 | `TyStarShape` | 星形图元 | `TTyStarShape` |
@@ -1994,6 +1996,9 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
       `--colorpalette-padding` / `--colorpalette-row-height` — 颜色卡片(`TTyColorPalette`)的色块边长、
       同一行色块之间和非变体行之间的间距、两段之间的间距、四周内边距、「自动」「无颜色」「其他颜色」
       和各段标题的行高(默认 16 / 4 / 8 / 8 / 26)。也可以只给一张卡片设,见 §3.4。
+    - `--flowpanel-spacing` / `--stackpanel-spacing` — 流式面板(`TTyFlowPanel`)相邻控件之间、行与行之间的间距,
+      堆叠面板(`TTyStackPanel`)相邻控件之间的间距(默认 0 / 2,和 LCL / VCL 的同名面板一样)。也可以只给一个
+      面板设,见 §3.4;面板的 `Spacing` 属性读写的就是它自己 `StyleOverride` 里的这个令牌。
     - `--colorpalette-caption-weight` — 颜色卡片各段标题的字重(`100`–`900`)。**没有内置值**:未设时
       用卡片自己的字重;写 `700` 标题就加粗,其余文字不变。
     - `--colorbar-height` / `--colorbar-gap` — 工具按钮、快捷按钮(和 `TTyColorToolButton`)图标下面

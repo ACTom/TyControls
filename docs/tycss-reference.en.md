@@ -258,7 +258,7 @@ length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; 
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyPopover`, for its six `--popover-*` tokens (it is not a
 control, but its `StyleOverride` follows the same rule); `TTyTabSet` and `TTyPageControl`, for the
-close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyButton` and `TTyGlyphButton`, for the five `--commandlink-*` tokens; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`, `--toolbar-marked-background` and `--toolbar-indeterminate-opacity`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7); `TTyHeaderControl`, for `--headercontrol-icon-size`, `--headercontrol-icon-gap`, and the `--checkbox-size` / `--checkbox-gap` it sizes its section check boxes by. Other controls take the theme's values only,
+close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyButton` and `TTyGlyphButton`, for the five `--commandlink-*` tokens; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`, `--toolbar-marked-background` and `--toolbar-indeterminate-opacity`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; `TTyFlowPanel`, for `--flowpanel-spacing`, and `TTyStackPanel`, for `--stackpanel-spacing` (the panels' `Spacing` property reads and writes it); the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7); `TTyHeaderControl`, for `--headercontrol-icon-size`, `--headercontrol-icon-gap`, and the `--checkbox-size` / `--checkbox-gap` it sizes its section check boxes by. Other controls take the theme's values only,
 for now -- except for `--over-parent-chrome` (§3.6), which every control reads.
 Versions before 3.0.4 ignore `--`
 declarations in a control's `StyleOverride`, so a form saved with them still loads there.
@@ -1623,6 +1623,8 @@ in the application:
 | `TyControlBar` | Dockable toolbar container and its decorative grippers | `TTyControlBar` |
 | `TyCoolBar` | Draggable banded toolbar (grippers are interactive) | `TTyCoolBar` |
 | `TyColorGrid` | Color swatch matrix and selection ring. The keyboard focus cell's outer ring is `--focus-ring` (`--accent` without one); the foreground / background marks (#439) and the focus cell's inner line take whichever of the text colour and `--surface` lies further from the swatch | `TTyColorGrid` |
+| `TyFlowPanel` | The flow panel's frame, background and padding; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The children sit inside the padding, `--flowpanel-spacing` (§9 item 15) apart | `TTyFlowPanel` |
+| `TyStackPanel` | The stack panel's frame, background and padding; under `TyPanel` the same way, its children `--stackpanel-spacing` apart | `TTyStackPanel` |
 | `TyColorPalette` | The colour card's frame, background and text; registered in code under `TyPanel`, with no rule of its own in light.tycss (one applies when a theme writes it). The selection ring is `--accent`, a hovered text row `--surface-hover`, the keyboard focus `--focus-ring`; sizes are the `--colorpalette-*` tokens in §9 item 15 | `TTyColorPalette` |
 | `TyShape` | Vector primitives (ellipse/rectangle/triangle/line) | `TTyShape` |
 | `TyStarShape` | Star primitive | `TTyStarShape` |
@@ -2073,6 +2075,10 @@ Engine-level limitations (each expanded in the sections above):
       between sections, the padding all round, and the height of the Automatic / No Color / More
       Colors rows and of the section captions (defaults 16 / 4 / 8 / 8 / 26). Also settable on one
       card, see §3.4.
+    - `--flowpanel-spacing` / `--stackpanel-spacing` — the gap between neighbouring controls (and
+      between lines) of a flow panel (`TTyFlowPanel`), and between neighbouring controls of a stack
+      panel (`TTyStackPanel`) (defaults 0 / 2, as LCL's and VCL's panels of those names). Also settable
+      on one panel, see §3.4; the panels' `Spacing` property is this token in their own `StyleOverride`.
     - `--colorpalette-caption-weight` — the weight of the colour card's section captions
       (`100`–`900`). **No built-in value**: unset, the captions take the card's own weight; `700`
       makes them bold and leaves the other text as it is.

@@ -141,8 +141,10 @@ TyControls 全部控件的逐控件说明（属性 / 事件 / 状态 / 主题变
 | [TTyScrollPanel](scrollpanel.md) | 自动平移滚动容器（拖到视口边缘朝该边自动滚） |
 | [TTyExPanel](expanel.md) | 可折叠/展开面板（点标题栏折叠,高度缓动动画；标题栏可带操作区、可用键盘操作） |
 | [TTyAccordion](accordion.md) | 堆叠容器（把 `TTyExPanel` 当作一节节上下堆叠,按权重分高度,拖动边界,保存 / 恢复布局） |
-| [TTyGridPanel](gridpanel.md) | 固定网格布局（列×行轨道:绝对/百分比/star,`SetCell` 跨格摆放） |
-| [TTyRelativePanel](relativepanel.md) | 相对布局（子控件按规则相对兄弟/父容器摆放,拓扑求解,环安全） |
+| [TTyGridPanel](gridpanel.md) | 网格布局（格子容器；列×行轨道：绝对 / 百分比 / star / auto；跨列跨行；新格子自动落位） |
+| [TTyRelativePanel](relativepanel.md) | 相对布局（规则存进窗体文件，可参照多个兄弟，两边都有规则时拉伸；对应 VCL 的 TRelativePanel） |
+| [TTyFlowPanel](flowpanel.md) | 流式面板（控件依次排开、自动换行，对应 LCL / VCL 的 TFlowPanel） |
+| [TTyStackPanel](stackpanel.md) | 堆叠面板（控件依次堆叠，每个控件单独靠左 / 居中 / 靠右 / 拉满，对应 VCL 的 TStackPanel） |
 | [TTyToolBarEx](toolbarex.md) | 带溢出 `»` 折叠的工具条（非换行时尾部按钮收进弹出浮层） |
 | [TTyControlBar](controlbar.md) | 可停靠工具带宿主（子控件排成水平 band/行,带左侧抓手） |
 | [TTyCoolBar](coolbar.md) | Rebar：抓手拖拽移动band间的缝（改邻带宽度）、拖过邻带可换序、拖到行下另起一行（继承 TTyCustomControlBar） |
