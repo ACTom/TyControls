@@ -191,19 +191,10 @@ begin
 end;
 
 function TTyCustomOfficeListBox.NextSelectable(ATarget: Integer): Integer;
-var dir, i: Integer;
 begin
-  if ATarget >= ItemIndex then dir := 1 else dir := -1;
-  i := ATarget;
-  while (i >= 0) and (i < Items.Count) and IsHeader(i) do Inc(i, dir);
-  if (i < 0) or (i >= Items.Count) then
-  begin
-    // ran off that end — try from the target in the other direction
-    dir := -dir; i := ATarget;
-    while (i >= 0) and (i < Items.Count) and IsHeader(i) do Inc(i, dir);
-    if (i < 0) or (i >= Items.Count) then Exit(-1);
-  end;
-  Result := i;
+  { The base's walk, which this one was before TTyCheckListBox's headers needed it too: the
+    rows it steps over are the ones RowSelectable turns down -- here, the headers. }
+  Result := NearestSelectable(ATarget);
 end;
 
 procedure TTyCustomOfficeListBox.SelectItem(AIndex: Integer);

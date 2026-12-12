@@ -685,6 +685,30 @@ page's ground.
 
 New in 3.0.5. Earlier versions read none of these tokens.
 
+### 3.13 The check list's header rows
+
+The header rows of `TTyCheckListBox` (`Header[]`, a group caption over the items below it) are drawn by
+the `TyCheckListHeader` rule, which reads the two tokens below. As with the tokens of §3.4, set them in
+a theme's `:root` for every check list, or in one list's `StyleOverride` for that list alone -- a
+list's `HeaderColor` and `HeaderBackgroundColor` properties read and write these two tokens in its own
+`StyleOverride`.
+
+| Token | Value | Default | Meaning |
+|---|---|---|---|
+| `--checklist-header-color` | a colour | `--on-surface` | The header's text colour. |
+| `--checklist-header-background` | a colour | `--on-surface` at 8% | The header's band. A light wash over the list's ground, so it reads as a band on a light list and on a dark one. |
+
+```css
+/* every check list's headers: accent band, white text */
+:root { --checklist-header-background: var(--accent); --checklist-header-color: var(--on-accent); }
+```
+
+The rest of the look -- weight, padding -- is in the `TyCheckListHeader` rule (the base layer has bold
+and `--pad-control`; `:disabled` uses `--muted`). The whole rule is in the base layer, so every
+built-in skin draws it in its own colours.
+
+New in 4.0.
+
 ---
 
 ## 4. Selectors and Style Resolution
@@ -1522,6 +1546,7 @@ This block has **no state rules**. To fade a disabled image you must write
 | `TyListItem` | A single row: `background` sets the row fill, `color` the text | `TTyListBox`; the tiles of `TTyRibbonGallery` still resolve it too | `:hover` `:active` (= the selected row) |
 | `TyValueListEditorRow` | One property grid row (shares a block with `TyListItem`) | `TTyValueListEditor` | `:hover` `:active` |
 | `TyValueListEditorGroup` | A heading row of the property grid (`TTyValueRow.Heading`, the property grid's categories) at rest: its band, ink and weight; hung on `TyValueListEditorRow` | `TTyValueListEditor` | — (hovered or selected it is drawn as `TyValueListEditorRow`) |
+| `TyCheckListHeader` | A header row of the check list (`Header[]`): band, ink, weight, padding. Its colours come from `--checklist-header-color` / `--checklist-header-background` (§3.13) | `TTyCheckListBox` | `:disabled` (a header is never selected and takes no hover) |
 
 `TyValueListEditorKey` / `-Value` / `-Divider` / `-Expander` are resolved by code but **deliberately undefined** in the base layer; see §8.4.
 
