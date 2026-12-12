@@ -45,8 +45,8 @@ Every example, every tab page, in light and dark: see the [gallery](docs/gallery
 
 ## Features
 
-- **222 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 23 custom-drawn dialogs and 22 data-aware controls
-- **Data-aware controls**: a separate package, `tycontrols_db`, with 222 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
+- **222 controls**: buttons, inputs, lists, data grid, virtual tree, Ribbon, calendar, shell file browsing, 26 custom-drawn dialogs and 24 data-aware controls
+- **Data-aware controls**: a separate package, `tycontrols_db`, with 24 controls you bind to a `TDataSource` field; the data grid `TTyDBGrid` behaves like LCL's `TDBGrid`
 - **Print dialogs**: a separate package, `tycontrols_print`, with themed print, printer setup and page setup dialogs that work on Lazarus's `Printer`
 - **Property grid**: `TTyPropertyGrid` lists any object's published properties at run time and writes edits straight back, with multiselect, a name filter and categories
 - **Terminal**: `TTyTerminalView` parses output and encodes keys after xterm.js; in the example, hooked up to ConPTY / a PTY, it is a working shell window
@@ -289,6 +289,7 @@ Full walkthrough: [docs/getting-started.en.md](docs/getting-started.en.md).
 | `TTyDrawGrid` | Owner-drawn grid |
 | `TTyTreeView` | Virtual tree, million-node capable; multi-column, tri-state checks, inline edit, drag-drop |
 | `TTyListView` | List view: report / icon / tile and more, grouping, virtual mode |
+| [`TTyShellChangeNotifier`](docs/controls/shellchangenotifier.md) | Notify the application of changes in a directory |
 | `TTyShellTreeView` | File-system directory tree |
 | `TTyShellListView` | File-system file list |
 | `TTyCalendar` | Calendar with day / month / year drill-down |
@@ -323,6 +324,8 @@ A separate package, `tycontrols_db`: bind a field of a `TDataSource` and go; the
 | `TTyDBImage` | Picture bound to a blob field; reads and writes LCL `TDBImage`'s format |
 | `TTyDBDateTimePicker` | Date-time picker with null-date support |
 | `TTyDBCalendar` | Calendar whose picked day is written back to the field |
+| [`TTyDBRichEdit`](docs/controls/dbcontrols.md) | Edit formatted or plain text in a field |
+| [`TTyDBCtrlGrid`](docs/controls/dbctrlgrid.md) | Repeat one panel of data-aware controls for each record |
 | `TTyDBGrid` | Data grid: a row per record, in-place editing, insert, delete, multiselect; behaves like LCL's `TDBGrid` |
 
 ### Menus · `TyControls Menus` (4)
@@ -404,6 +407,9 @@ The advanced chart is in a separate project, [TyAdvanceChart](https://github.com
 | `TTySavePictureDialog` | Save-picture dialog |
 | `TTyOpenPreviewDialog` | Open dialog with a custom preview pane |
 | `TTySavePreviewDialog` | Save dialog with a custom preview pane |
+| [`TTyOpenTextFileDialog`](docs/controls/filedialog.md) | Open a text file and choose its encoding |
+| [`TTySaveTextFileDialog`](docs/controls/filedialog.md) | Save a text file with the chosen encoding |
+| [`TTyTaskDialog`](docs/controls/taskdialog.md) | Prompt with command links, choices, expandable details and progress |
 | `TTyNotification` | Corner toast |
 | `TTyIconBrowserDialog` | Icon browser |
 | `TTyPrintDialog` | Print dialog (`tycontrols_print` package), see [printdialog.md](docs/controls/printdialog.md) |

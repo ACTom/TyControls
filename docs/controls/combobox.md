@@ -1,5 +1,7 @@
 # TTyComboBox — API 参考
 
+4.0 起，`TTyAdvancedComboBox`、`TTyOfficeComboBox`、`TTyFontComboBox`、`TTyFontSizeComboBox` 和 `TTyDBComboBox` 同样公开 `AutoFilter`、`AutoComplete`、`AutoCompleteText`、`AutoDropDown`，默认值与 `TTyComboBox` 一致。文字过滤和补全用于可编辑样式。
+
 ## 1. 概述
 
 `TTyComboBox` 是 TyControls 库中的下拉选择控件。它在一个带边框的矩形区域内显示当前选中项的文本，右侧固定渲染一个向下的 V 形字形（chevron）作为下拉指示。单击控件会打开一个浮动弹出列表（`TTyListBox`），再次单击或选择列表项后自动关闭。

@@ -16,6 +16,8 @@
 `StyleClass` 只作用于**外框**(各部件是按空类名解析的),想单独区分文件面板与普通列表,只能靠 `StyleClass`
 改外框,或给本控件加一个自己的键 —— 后者目前没有。
 
+4.0 起可在对象查看器中设置 [TTyListView](listview.md) 的自绘事件、`StateImages`、`GroupHeaderImages`、`HideSelection`、`TileSubLineCount`、`OnInfoTip` 和 `OnColumnRightClick`。文件项来自目录，按行给出状态图、叠加图和缩进时，分别处理 `OnGetItemStateIndex`、`OnGetItemOverlayIndex` 和 `OnGetItemIndent`。
+
 ## 用法
 
 ```pascal

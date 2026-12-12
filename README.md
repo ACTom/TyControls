@@ -45,8 +45,8 @@ Lazarus 自绘控件库。222 个控件全部由 BGRABitmap 绘制,外观由 `.t
 
 ## 特性
 
-- **222 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、23 个自绘对话框、22 个数据感知控件,一套配齐
-- **数据感知控件**:单独的 `tycontrols_db` 包,222 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
+- **222 个控件**:按钮、输入、列表、数据网格、虚拟树、Ribbon、日历、Shell 文件浏览、26 个自绘对话框、24 个数据感知控件,一套配齐
+- **数据感知控件**:单独的 `tycontrols_db` 包,24 个控件绑上 `TDataSource` 的字段就能用,其中数据表格 `TTyDBGrid` 的行为照 LCL `TDBGrid`
 - **打印对话框**:单独的 `tycontrols_print` 包,打印、打印机设置、页面设置三个对话框跟着主题走,读写 Lazarus 的 `Printer`
 - **属性表格**:`TTyPropertyGrid` 在程序运行时列出任意对象的 published 属性,改了直接写回,可多选、按名字过滤、分类显示
 - **终端**:`TTyTerminalView` 照 xterm.js 解析输出、编码按键;示例里接上 ConPTY / PTY 就是一个能用的 shell 窗口
@@ -289,6 +289,7 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyDrawGrid` | 内容自绘的网格 |
 | `TTyTreeView` | 虚拟树,可承载百万节点;多列、三态复选、内联编辑、拖放 |
 | `TTyListView` | 列表视图:报表 / 图标 / 平铺等五种视图 + 分组 + 虚拟模式 |
+| [`TTyShellChangeNotifier`](docs/controls/shellchangenotifier.md) | 监视目录内的文件更改并通知应用 |
 | `TTyShellTreeView` | 文件系统目录树 |
 | `TTyShellListView` | 文件系统文件列表 |
 | `TTyCalendar` | 日历:日 / 月 / 年下钻 |
@@ -323,6 +324,8 @@ Lazarus 里打开 `tycontrols_dt.lpk`,点 **Use → Install**,IDE 重新编译�
 | `TTyDBImage` | 绑 blob 字段的图片,与 LCL `TDBImage` 的存储格式互通 |
 | `TTyDBDateTimePicker` | 日期时间选择器,支持空值 |
 | `TTyDBCalendar` | 日历,选中的日期能写回字段 |
+| [`TTyDBRichEdit`](docs/controls/dbcontrols.md) | 编辑字段中的富文本或纯文本 |
+| [`TTyDBCtrlGrid`](docs/controls/dbctrlgrid.md) | 为每条记录重复显示一组数据感知控件 |
 | `TTyDBGrid` | 数据表格:一行一条记录,就地编辑、插入、删除、多选,行为照 LCL `TDBGrid` |
 
 ### 菜单 · `TyControls Menus`(4)
@@ -404,6 +407,9 @@ CharImage1.GlyphName := 'house';
 | `TTySavePictureDialog` | 保存图片对话框 |
 | `TTyOpenPreviewDialog` | 打开对话框 + 自定义预览 |
 | `TTySavePreviewDialog` | 保存对话框 + 自定义预览 |
+| [`TTyOpenTextFileDialog`](docs/controls/filedialog.md) | 打开文本文件并选择编码 |
+| [`TTySaveTextFileDialog`](docs/controls/filedialog.md) | 保存文本文件并选择编码 |
+| [`TTyTaskDialog`](docs/controls/taskdialog.md) | 显示命令链接、单选项、详细信息和进度 |
 | `TTyNotification` | 角落通知,自动消失 |
 | `TTyIconBrowserDialog` | 图标浏览器 |
 | `TTyPrintDialog` | 打印对话框(`tycontrols_print` 包),见 [printdialog.md](docs/controls/printdialog.md) |
