@@ -9,9 +9,9 @@ unit test.splitview;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LMessages, LCLIntf, fpcunit, testregistry,
   tyControls.Types, tyControls.Controller, tyControls.Panel, tyControls.Edit,
-  tyControls.SplitView;
+  tyControls.SplitView, tyControls.TreeView;
 
 type
   TTySplitViewRulesTest = class(TTestCase)
@@ -57,6 +57,8 @@ type
     procedure TestTurningRoundMidway;
     procedure TestWidthOfAnOpenPaneIsTheOpenedWidth;
     procedure TestEscClosesAnOverlayPaneFromInside;
+    procedure TestEscFirstCancelsTheTreeEditor;
+    procedure TestChangingTheOverlayShadowResizesOnlyTheShadowBand;
     procedure TestEscElsewhereOrDockedIsLeftAlone;
     procedure TestEscRefusedKeepsTheKey;
     procedure TestTheFormFileKeepsTheStateAndNotTheSlot;
@@ -511,9 +513,52 @@ begin
   ed := TTyEdit.Create(FForm);
   ed.Parent := sv;
   key := VK_ESCAPE;
-  Application.NotifyKeyDownBeforeHandler(ed, key, []);
+  Application.NotifyKeyDownHandler(ed, key, []);
   AssertTrue('Esc from inside closes it', sv.State = svsClosed);
   AssertEquals('and the key is taken', 0, key);
+end;
+
+procedure TTySplitViewTest.TestEscFirstCancelsTheTreeEditor;
+var
+  pane: TTySplitView;
+  tree: TTyTreeView;
+  focused: HWND;
+begin
+  pane := NewPane;
+  pane.DisplayMode := svmOverlay;
+  tree := TTyTreeView.Create(FForm);
+  tree.Parent := pane;
+  tree.Align := alClient;
+  tree.Options := tree.Options + [toEditable];
+  tree.Items.Add(nil, 'Editable node');
+  FForm.Show;
+  Application.ProcessMessages;
+  tree.SetFocus;
+  AssertTrue('the tree editor opened', tree.EditNode(tree.GetFirst, 0));
+  Application.ProcessMessages;
+  focused := GetFocus;
+  AssertTrue('the in-place editor has a window handle', (focused <> 0) and (focused <> tree.Handle));
+  SendMessage(focused, LM_KEYDOWN, VK_ESCAPE, 0);
+  Application.ProcessMessages;
+  AssertFalse('the first Escape cancels editing', tree.IsEditing);
+  AssertTrue('the overlay remains open for the tree', pane.Opened);
+  SendMessage(tree.Handle, LM_KEYDOWN, VK_ESCAPE, 0);
+  AssertFalse('the second Escape closes the overlay', pane.Opened);
+end;
+
+procedure TTySplitViewTest.TestChangingTheOverlayShadowResizesOnlyTheShadowBand;
+var
+  pane: TPaneAccess;
+begin
+  pane := TPaneAccess(NewPane);
+  pane.DisplayMode := svmOverlay;
+  AlignForm;
+  pane.StyleOverride := 'shadow: 0 0 40 #000000ff;';
+  AssertEquals('the style uses the requested shadow band', 40, pane.Band);
+  AssertEquals('the overlay window includes room for the shadow', pane.OpenedWidthPx + 40, pane.Width);
+  pane.StyleOverride := 'shadow: 0 0 0 transparent;';
+  AssertEquals('removing the shadow leaves only the pane extent', pane.OpenedWidthPx, pane.Width);
+  AssertEquals('the logical pane width did not change', 200, pane.OpenedWidth);
 end;
 
 procedure TTySplitViewTest.TestEscElsewhereOrDockedIsLeftAlone;
@@ -529,15 +574,15 @@ begin
   outside := TTyEdit.Create(FForm);
   outside.Parent := FForm;
   key := VK_ESCAPE;
-  Application.NotifyKeyDownBeforeHandler(outside, key, []);
+  Application.NotifyKeyDownHandler(outside, key, []);
   AssertTrue('Esc elsewhere is somebody else''s', sv.State = svsOpened);
   AssertEquals(VK_ESCAPE, key);
   key := VK_ESCAPE;
-  Application.NotifyKeyDownBeforeHandler(inside, key, [ssShift]);
+  Application.NotifyKeyDownHandler(inside, key, [ssShift]);
   AssertTrue('Shift+Esc is not Esc', sv.State = svsOpened);
   sv.DisplayMode := svmDocked;
   key := VK_ESCAPE;
-  Application.NotifyKeyDownBeforeHandler(inside, key, []);
+  Application.NotifyKeyDownHandler(inside, key, []);
   AssertTrue('a docked pane stays open', sv.State = svsOpened);
   AssertEquals(VK_ESCAPE, key);
 end;
@@ -554,7 +599,7 @@ begin
   ed.Parent := sv;
   FVetoClose := True;
   key := VK_ESCAPE;
-  Application.NotifyKeyDownBeforeHandler(ed, key, []);
+  Application.NotifyKeyDownHandler(ed, key, []);
   AssertTrue(sv.State = svsOpened);
   AssertEquals('refused: the key stays the control''s', VK_ESCAPE, key);
 end;

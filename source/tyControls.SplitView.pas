@@ -147,7 +147,7 @@ type
     procedure SetCompactWidth(AValue: Integer);
     procedure SetAnimationDuration(AValue: Integer);
     procedure TimerTick(Sender: TObject);
-    procedure AppKeyDownBefore(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AppUnhandledKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure UpdateKeyHook;
     procedure DropSlot;
     procedure EnsureSlot;
@@ -165,6 +165,7 @@ type
     { A ParentFont pane learns its new PPI from its parent's font, after its own DPI pass:
       the widths are worked out again then. }
     procedure FontChanged(Sender: TObject); override;
+    procedure StyleLayoutChanged; override;
     function GetStyleTypeKey: string; override;
     procedure Loaded; override;
     procedure SetParent(AParent: TWinControl); override;
@@ -415,7 +416,7 @@ end;
 destructor TTyCustomSplitView.Destroy;
 begin
   if FKeyHooked and (Application <> nil) then
-    Application.RemoveOnKeyDownBeforeHandler(@AppKeyDownBefore);
+    Application.RemoveOnKeyDownHandler(@AppUnhandledKeyDown);
   FKeyHooked := False;
   FreeAndNil(FTimer);
   FreeAndNil(FSlot);
@@ -1027,6 +1028,13 @@ begin
   end;
 end;
 
+procedure TTyCustomSplitView.StyleLayoutChanged;
+begin
+  inherited StyleLayoutChanged;
+  if not FPlacing and (FSlot <> nil) and (Width <> FExtent + ShadowBandPx) then
+    ApplyLayout;
+end;
+
 procedure TTyCustomSplitView.CMVisibleChanged(var Message: TLMessage);
 begin
   inherited;
@@ -1044,17 +1052,17 @@ begin
     and ([csDesigning, csDestroying] * ComponentState = []) and (Application <> nil);
   if want = FKeyHooked then Exit;
   if want then
-    Application.AddOnKeyDownBeforeHandler(@AppKeyDownBefore)
+    Application.AddOnKeyDownHandler(@AppUnhandledKeyDown)
   else
-    Application.RemoveOnKeyDownBeforeHandler(@AppKeyDownBefore);
+    Application.RemoveOnKeyDownHandler(@AppUnhandledKeyDown);
   FKeyHooked := want;
 end;
 
-procedure TTyCustomSplitView.AppKeyDownBefore(Sender: TObject; var Key: Word;
+procedure TTyCustomSplitView.AppUnhandledKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  { Esc closes an open overlay pane while the keyboard is in it -- on the pane or on anything
-    inside it. Elsewhere Esc is somebody else's (a dialog's Cancel, a drop-down). }
+  { Let the focused control and its in-place editor consume Escape first. An unhandled Escape
+    from inside an open overlay closes the pane. }
   if (Key <> VK_ESCAPE) or (Shift <> []) then Exit;
   if (FDisplayMode <> svmOverlay) or not (FState in [svsOpened, svsOpening]) then Exit;
   if not ((Sender = Self) or ((Sender is TControl) and ContainsControl(TControl(Sender)))) then

@@ -23,7 +23,7 @@
 |---|---|
 | `ItemIndex` | 选中的项,-1 表示没有。隐藏的、禁用的、不存在的项不能选中，写进去不起作用 |
 | `OnChanging(Sender; ANewIndex; var AllowChange)` | 选中要变之前。`AllowChange := False` 保持原样 |
-| `OnChange` | 选中变了之后 |
+| `OnChange` | 选中变更后的通知。删除、隐藏或禁用当前选中项会清除选中并触发一次通知。 |
 | `ActiveItem` | 选中的那一项 |
 
 选中跟着项走：拖动排序或在代码里挪动项的位置，选中的还是原来那一项;删掉它，选中变成 -1。
@@ -42,7 +42,7 @@
 
 ## 放进可收起侧栏
 
-把导航栏放进 [TTySplitView](splitview.md)(通常 `Align = alClient`)，它就跟着侧栏走(`FollowPane`,默认打开):
+把导航栏放进 [TTySplitView](splitview.md)，并设置 `Align = alClient`，让导航栏随侧栏伸缩。`FollowPane` 默认开启，切换规则如下。
 
 - 侧栏收成窄边(`CloseStyle = svcCompact`)时，导航栏变成 `CollapsedMode`;
 - 侧栏打开、正在打开或正在收起时是 `nvmNormal`,文字随着侧栏变宽露出来、变窄被裁掉;
@@ -66,7 +66,7 @@ Delphi 的 `ItemOptions.ImageMargin` / `TextMargin` / `ItemsMargins` 和 `ItemSe
 ## 滚动、拖动、键盘
 
 - 项放不下时，上下两端各出现一个滚动按钮;滚轮一格滚一项(`MouseWheelScroll`,默认打开)。`TopIndex` 是最上面显示的那一项，也可以在代码里设。
-- `ItemsDraggable` 打开后，可以按住一项上下拖到别的位置，松开时触发一次 `OnReorder(Sender, AFromIndex, AToIndex)`。设计期不拖。
+- `ItemsDraggable` 打开后，可以按住一项上下拖到别的位置，松开鼠标或失去鼠标捕获时保留已发生的排序，并在顺序改变后触发一次 `OnReorder(Sender, AFromIndex, AToIndex)`。拖动仅在运行时生效。
 - 键盘：上 / 左、下 / 右移动键盘所在的项(跳过禁用的)，Home / End 到两端，Enter 或空格选中它。导航栏默认是 Tab 停靠点。
 
 ## 自绘

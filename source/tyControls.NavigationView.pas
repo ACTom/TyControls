@@ -205,6 +205,7 @@ type
     FItems: TTyNavigationViewItems;
     FImages: TCustomImageList;
     FImagesLink: TChangeLink;
+    FShownControl: TControl;    // last linked page that was made visible
     FSelectedID: Integer;      // the selected item's collection ID, -1 = none
     FFocusID: Integer;         // the keyboard's item, -1 = none yet
     FPendingIndex: Integer;    // ItemIndex read from a form before its items
@@ -224,10 +225,11 @@ type
     FHoverIndex: Integer;      // item index under the pointer
     FPressPart: TTyNavigationViewPart;
     FPressIndex: Integer;
-    FDragIndex: Integer;       // the item a press armed for dragging; -1 none
+    FDragID: Integer;          // the item a press armed for dragging; -1 none
     FDragOrigin: Integer;
     FDragStartY: Integer;
     FDragging: Boolean;
+    FReleasingPointer: Boolean;
     FPaneMoving: Boolean;      // the pane we follow is opening or closing
     FOnChange: TNotifyEvent;
     FOnChanging: TTyNavigationViewChangingEvent;
@@ -256,6 +258,8 @@ type
     procedure SetTopIndex(AValue: Integer);
     { Take the width of the mode, unless the view fills its place or follows a pane. }
     procedure ApplyModeWidth;
+    procedure ClearPointerPress(out AFromIndex, AToIndex: Integer);
+    procedure WMLButtonUp(var Message: TLMLButtonUp); message LM_LBUTTONUP;
     procedure CMHintShow(var Message: TLMessage); message CM_HINTSHOW;
   protected
     function GetStyleTypeKey: string; override;
@@ -268,6 +272,7 @@ type
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseLeave; override;
+    procedure CaptureChanged; override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
     { Up / Left and Down / Right move the keyboard's item (skipping disabled ones), Home / End
       go to the ends, Enter and Space select it -- Delphi's keyboard. }
@@ -770,7 +775,7 @@ begin
   FHoverIndex := -1;
   FPressPart := nvpNone;
   FPressIndex := -1;
-  FDragIndex := -1;
+  FDragID := -1;
   FDragOrigin := -1;
   TabStop := True;
   SetBounds(0, 0, TyNavigationViewDefaultExpandedWidth, 300);
@@ -838,6 +843,7 @@ begin
     FImages := nil;
     Invalidate;
   end;
+  if AComponent = FShownControl then FShownControl := nil;
   if FItems <> nil then
     for i := 0 to FItems.Count - 1 do
       if FItems[i].FControl = AComponent then FItems[i].FControl := nil;
@@ -846,6 +852,7 @@ end;
 procedure TTyCustomNavigationView.ItemsChanged;
 var
   L: TTyNavigationViewLayout;
+  selectionLost: Boolean;
 begin
   { The inherited constructor already repaints (and so asks the style) before the items exist. }
   if (FItems = nil) or (csLoading in ComponentState) then Exit;
@@ -853,7 +860,12 @@ begin
   L := Layout;
   if FTopIndex <> L.TopIndex then FTopIndex := L.TopIndex;
   if (FHoverIndex >= FItems.Count) then FHoverIndex := -1;
+  selectionLost := (FSelectedID >= 0) and not SelectableIndex(GetItemIndex);
+  if selectionLost then FSelectedID := -1;
+  ApplyItemControls;
   Invalidate;
+  if selectionLost and not (csDesigning in ComponentState) and Assigned(FOnChange) then
+    FOnChange(Self);
 end;
 
 function TTyCustomNavigationView.SelectableIndex(AIndex: Integer): Boolean;
@@ -953,12 +965,15 @@ end;
 procedure TTyCustomNavigationView.ApplyItemControls;
 var
   i, sel: Integer;
-  shown: TControl;
+  shown, previous: TControl;
 begin
   if [csDesigning, csLoading, csDestroying] * ComponentState <> [] then Exit;
   sel := GetItemIndex;
   shown := nil;
   if (sel >= 0) and (sel < FItems.Count) then shown := FItems[sel].FControl;
+  previous := FShownControl;
+  FShownControl := shown;
+  if (previous <> nil) and (previous <> shown) then previous.Hide;
   for i := 0 to FItems.Count - 1 do
     if (FItems[i].FControl <> nil) and (FItems[i].FControl <> shown) then
       FItems[i].FControl.Visible := False;
@@ -1454,7 +1469,7 @@ begin
         if idx <> GetItemIndex then ChangeItemIndex(idx);
         if FItemsDraggable and not (csDesigning in ComponentState) then
         begin
-          FDragIndex := idx;
+          FDragID := FItems[idx].ID;
           FDragOrigin := idx;
           FDragStartY := Y;
           FDragging := False;
@@ -1472,10 +1487,12 @@ var
   idx, target, pos, ppi: Integer;
   L: TTyNavigationViewLayout;
   vis: TIntegerDynArray;
+  dragged: TCollectionItem;
 begin
   inherited MouseMove(Shift, X, Y);
   { Drag to reorder: past the threshold the item follows the pointer from slot to slot. }
-  if (FDragIndex >= 0) and (ssLeft in Shift) then
+  dragged := FItems.FindItemID(FDragID);
+  if (dragged <> nil) and (ssLeft in Shift) then
   begin
     ppi := Font.PixelsPerInch;
     if ppi <= 0 then ppi := 96;
@@ -1497,10 +1514,9 @@ begin
         if pos < 0 then pos := 0;
         if pos > High(vis) then pos := High(vis);
         target := vis[pos];
-        if target <> FDragIndex then
+        if target <> dragged.Index then
         begin
-          FItems[FDragIndex].Index := target;
-          FDragIndex := target;
+          dragged.Index := target;
           FPressIndex := target;
           FHoverIndex := target;
           Invalidate;
@@ -1523,26 +1539,68 @@ begin
   end;
 end;
 
+procedure TTyCustomNavigationView.ClearPointerPress(out AFromIndex, AToIndex: Integer);
+var
+  dragged: TCollectionItem;
+begin
+  AFromIndex := -1;
+  AToIndex := -1;
+  if FDragging then
+  begin
+    dragged := FItems.FindItemID(FDragID);
+    if (dragged <> nil) and (dragged.Index <> FDragOrigin) then
+    begin
+      AFromIndex := FDragOrigin;
+      AToIndex := dragged.Index;
+    end;
+  end;
+  FPressPart := nvpNone;
+  FPressIndex := -1;
+  FDragID := -1;
+  FDragOrigin := -1;
+  FDragging := False;
+end;
+
+procedure TTyCustomNavigationView.WMLButtonUp(var Message: TLMLButtonUp);
+begin
+  { LCL releases capture before calling MouseUp for an ordinary release. }
+  FReleasingPointer := True;
+  try
+    inherited;
+  finally
+    FReleasingPointer := False;
+  end;
+end;
+
+procedure TTyCustomNavigationView.CaptureChanged;
+var
+  fromIdx, toIdx: Integer;
+begin
+  inherited CaptureChanged;
+  if FReleasingPointer or (GetCaptureControl = Self) or (FPressPart = nvpNone) or
+    (csDestroying in ComponentState) then Exit;
+  ClearPointerPress(fromIdx, toIdx);
+  Invalidate;
+  { Dragging already moved the item; losing capture commits that new order too. }
+  if (fromIdx >= 0) and Assigned(FOnReorder) then FOnReorder(Self, fromIdx, toIdx);
+end;
+
 procedure TTyCustomNavigationView.MouseUp(Button: TMouseButton; Shift: TShiftState;
   X, Y: Integer);
 var
   part: TTyNavigationViewPart;
   idx, fromIdx, toIdx: Integer;
-  wasMenu, moved: Boolean;
+  wasMenu: Boolean;
 begin
-  wasMenu := FPressPart = nvpMenuButton;
-  moved := FDragging and (FDragOrigin >= 0) and (FDragIndex >= 0) and (FDragIndex <> FDragOrigin);
-  fromIdx := FDragOrigin;
-  toIdx := FDragIndex;
-  FPressPart := nvpNone;
-  FPressIndex := -1;
-  FDragIndex := -1;
-  FDragOrigin := -1;
-  FDragging := False;
+  if Button = mbLeft then
+  begin
+    wasMenu := FPressPart = nvpMenuButton;
+    ClearPointerPress(fromIdx, toIdx);
+  end;
   inherited MouseUp(Button, Shift, X, Y);
   if Button <> mbLeft then Exit;
   Invalidate;
-  if moved and Assigned(FOnReorder) then FOnReorder(Self, fromIdx, toIdx);
+  if (fromIdx >= 0) and Assigned(FOnReorder) then FOnReorder(Self, fromIdx, toIdx);
   { The menu button clicks on the release over it, as a button does. }
   if wasMenu and IsEnabled then
   begin
@@ -2041,7 +2099,9 @@ procedure TTyCustomNavigationView.DefaultDrawItem(ACanvas: TCanvas; Index: Integ
 var
   P: TTyPainter;
   st: TTyStateSet;
+  style: TTyStyleSet;
   r: TRect;
+  ground: TBGRABitmap;
 begin
   if (ACanvas = nil) or (Index < 0) or (Index >= FItems.Count)
      or (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
@@ -2058,6 +2118,27 @@ begin
   try
     P.BeginPaint(ACanvas, ARect, Font.PixelsPerInch, IsRightToLeft);
     r := Rect(0, 0, ARect.Right - ARect.Left, ARect.Bottom - ARect.Top);
+    if not (odBackgroundPainted in AState) then
+    begin
+      style := ItemStyle(Index, st);
+      if (tpBackground in style.Present) and (style.Background.Kind = tfkSolid) and
+        (TyAlphaOf(style.Background.Color) in [1..254]) then
+      begin
+        { A translucent fill must blend over the existing pixels inside the painter, as it
+          does for the view's own items. Drawing its bare alpha layer to the canvas instead
+          blends with different gamma and changes the selection color. }
+        ground := TBGRABitmap.Create(r.Width, r.Height);
+        try
+          ground.GetImageFromCanvas(ACanvas, ARect.Left, ARect.Top);
+          ground.AlphaFill(255);
+          if (ground.Width <> P.Bitmap.Width) or (ground.Height <> P.Bitmap.Height) then
+            BGRAReplace(ground, ground.Resample(P.Bitmap.Width, P.Bitmap.Height));
+          P.Bitmap.PutImage(0, 0, ground, dmSet);
+        finally
+          ground.Free;
+        end;
+      end;
+    end;
     PaintItem(P, Index, r, st, not (odBackgroundPainted in AState), True, True);
     P.EndPaint;
   finally

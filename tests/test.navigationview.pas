@@ -9,7 +9,7 @@ unit test.navigationview;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LMessages, fpcunit, testregistry,
+  Classes, SysUtils, Types, Controls, Forms, Graphics, LCLType, LMessages, LCLIntf, fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Panel, tyControls.ImageCollection,
   tyControls.Icons.Lucide, tyControls.SplitView, tyControls.NavigationView;
@@ -63,13 +63,18 @@ type
     procedure TestWheelAndScrollButtonsScroll;
     procedure TestKeyboardScrollsTheItemIntoView;
     procedure TestDragReorders;
+    procedure TestLosingCaptureCompletesTheDrag;
+    procedure TestMouseReleaseReportsTheDragOnlyOnce;
     procedure TestDragNeedsItemsDraggable;
     procedure TestHintIsTheItemsAndTheCaptionInCompact;
     procedure TestTheSelectedItemsControlIsShown;
+    procedure TestDeletingTheSelectedItemHidesItsPage;
+    procedure TestChangingTheSelectedItemsPageAppliesImmediately;
     procedure TestAFreedControlLeavesTheItem;
     procedure TestImageIndexBecomesAName;
     procedure TestOwnerDrawGetsEveryVisibleItem;
     procedure TestDefaultDrawItemPaintsTheItem;
+    procedure TestDefaultDrawMatchesTheTranslucentSelection;
     procedure TestContentDrawLandsInTheLayer;
     procedure TestSelectionStylesPaintTheIndicator;
     procedure TestRightToLeftPutsTheIndicatorOnTheRight;
@@ -641,6 +646,45 @@ begin
   AssertEquals('changing 0,change 0,reorder 0 2', Joined(FLog));
 end;
 
+procedure TTyNavigationViewTest.TestLosingCaptureCompletesTheDrag;
+var
+  v: TViewAccess;
+  first, last: TPoint;
+begin
+  v := TViewAccess(NewView(4));
+  v.ItemsDraggable := True;
+  first := Mid(v.ItemRect(0));
+  last := Mid(v.ItemRect(2));
+  v.MouseDown(mbLeft, [], first.X, first.Y);
+  v.MouseMove([ssLeft], last.X, last.Y);
+  AssertEquals('the order changed before the release', 'Item 0', v.Items[2].Caption);
+  v.CaptureChanged;
+  AssertEquals('the interrupted drag was reported', 'changing 0,change 0,reorder 0 2', Joined(FLog));
+  v.MouseMove([ssLeft], first.X, first.Y);
+  v.MouseUp(mbLeft, [], first.X, first.Y);
+  AssertEquals('a later move with a pressed button belongs to another gesture', 'Item 0',
+    v.Items[2].Caption);
+  AssertEquals('the drag was reported once', 'changing 0,change 0,reorder 0 2', Joined(FLog));
+end;
+
+procedure TTyNavigationViewTest.TestMouseReleaseReportsTheDragOnlyOnce;
+var
+  v: TTyNavigationView;
+  first, last: TPoint;
+begin
+  v := NewView(4);
+  v.ItemsDraggable := True;
+  FForm.Show;
+  Application.ProcessMessages;
+  first := Mid(v.ItemRect(0));
+  last := Mid(v.ItemRect(2));
+  v.Perform(LM_LBUTTONDOWN, MK_LBUTTON, MakeLParam(first.X, first.Y));
+  v.Perform(LM_MOUSEMOVE, MK_LBUTTON, MakeLParam(last.X, last.Y));
+  v.Perform(LM_LBUTTONUP, 0, MakeLParam(last.X, last.Y));
+  AssertEquals('the message path reports the drag once', 'changing 0,change 0,reorder 0 2',
+    Joined(FLog));
+end;
+
 procedure TTyNavigationViewTest.TestDragNeedsItemsDraggable;
 var
   v: TViewAccess;
@@ -699,6 +743,43 @@ begin
   AssertTrue(b.Visible);
   v.ItemIndex := 2;
   AssertFalse('an item without a control hides the others', b.Visible);
+end;
+
+procedure TTyNavigationViewTest.TestDeletingTheSelectedItemHidesItsPage;
+var
+  v: TTyNavigationView;
+  page: TTyPanel;
+begin
+  page := TTyPanel.Create(FForm);
+  page.Parent := FForm;
+  v := NewView(2);
+  v.Items[0].Control := page;
+  v.ItemIndex := 0;
+  AssertTrue('the selected page is visible', page.Visible);
+  FLog.Clear;
+  v.Items.Delete(0);
+  AssertEquals('no selected item survives deletion', -1, v.ItemIndex);
+  AssertFalse('the deleted item no longer shows its page', page.Visible);
+  AssertEquals('one selection change', 'change -1', Joined(FLog));
+end;
+
+procedure TTyNavigationViewTest.TestChangingTheSelectedItemsPageAppliesImmediately;
+var
+  v: TTyNavigationView;
+  oldPage, newPage: TTyPanel;
+begin
+  oldPage := TTyPanel.Create(FForm);
+  oldPage.Parent := FForm;
+  newPage := TTyPanel.Create(FForm);
+  newPage.Parent := FForm;
+  newPage.Hide;
+  v := NewView(2);
+  v.Items[0].Control := oldPage;
+  v.ItemIndex := 0;
+  v.Items[0].Control := newPage;
+  AssertFalse('the old page is hidden', oldPage.Visible);
+  AssertTrue('the new page is visible', newPage.Visible);
+  AssertEquals('the selection stayed on the item', 'changing 0,change 0', Joined(FLog));
 end;
 
 procedure TTyNavigationViewTest.TestAFreedControlLeavesTheItem;
@@ -790,6 +871,38 @@ begin
     v.Render(drawn);
     AssertTrue('a handler that draws nothing leaves the item unpainted',
       SampleAt(plain, x, (r.Top + r.Bottom) div 2) <> SampleAt(drawn, x, (r.Top + r.Bottom) div 2));
+  finally
+    plain.Free;
+    drawn.Free;
+  end;
+end;
+
+procedure TTyNavigationViewTest.TestDefaultDrawMatchesTheTranslucentSelection;
+var
+  v: TViewAccess;
+  plain, drawn: TBitmap;
+  r: TRect;
+  x, y: Integer;
+begin
+  FCtl.Mode := 'dark';
+  v := TViewAccess(NewView(2));
+  v.SelectionStyle := nvssPill;
+  v.ItemIndex := 1;
+  r := v.ItemRect(1);
+  x := r.Right - 10;
+  y := (r.Top + r.Bottom) div 2;
+  plain := TBitmap.Create;
+  drawn := TBitmap.Create;
+  try
+    plain.PixelFormat := pf24bit;
+    drawn.PixelFormat := pf24bit;
+    plain.SetSize(v.Width, v.Height);
+    drawn.SetSize(v.Width, v.Height);
+    v.Render(plain);
+    v.OnDrawItem := @DrawItemDefault;
+    v.Render(drawn);
+    AssertEquals('default draw and the in-layer painter blend the same translucent fill',
+      SampleAt(plain, x, y), SampleAt(drawn, x, y));
   finally
     plain.Free;
     drawn.Free;
