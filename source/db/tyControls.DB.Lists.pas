@@ -189,6 +189,10 @@ type
     procedure DoSelectionChange(AUser: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure DoExit; override;
+    { No virtual mode: Items are the values the field is chosen among, and the field's text is
+      found in them -- a list of OnData rows has none to find it in. lbVirtual acts as
+      lbStandard, lbVirtualOwnerDraw as lbOwnerDrawFixed. }
+    function AllowsVirtualStyle: Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -255,6 +259,7 @@ type
     property StyleClass;
     property StyleOverride;
     property Controller;
+    property Style;
     property Items;
     property ItemIndex;
     property MultiSelect;
@@ -264,8 +269,12 @@ type
     property ScrollWidth;
     property ScrollBarAutoHide;
     property TopIndex;
+    property Columns;
+    property TabWidth;
     property OnChange;
     property OnSelectionChange;
+    property OnDrawItem;
+    property OnMeasureItem;
     property Align;
     property Anchors;
     property DataField;
@@ -814,6 +823,11 @@ end;
 function TTyCustomDBListBox.GetStyleTypeKey: string;
 begin
   Result := 'TyDBListBox';
+end;
+
+function TTyCustomDBListBox.AllowsVirtualStyle: Boolean;
+begin
+  Result := False;
 end;
 
 function TTyCustomDBListBox.GetDataField: string;

@@ -8,7 +8,7 @@ unit tyControls.Css.Catalog;
     - TyCatalogTokens   : the --custom-property names a theme defines (376 of them).
                           OPEN axis -- a theme may invent more, so the editor SUGGESTS these but
                           must not reject an unknown one.
-    - TyCatalogTypeKeys : the control selector heads (261 of them), for the
+    - TyCatalogTypeKeys : the control selector heads (262 of them), for the
                           controller-level (selector-carrying) override.
 
   Property names, colour functions and pseudo-states are closed sets and live in code beside their
@@ -58,6 +58,8 @@ const
     '--chart-tooltip-swatch-gap',
     '--checkbox-gap',
     '--checkbox-size',
+    '--checklist-header-background',
+    '--checklist-header-color',
     '--chrome-bar-bg',
     '--colorbar-gap',
     '--colorbar-height',
@@ -396,7 +398,7 @@ const
     '--treeview-margin',
     '--warning');
 
-  TyCatalogTypeKeys: array[0..260] of string = (
+  TyCatalogTypeKeys: array[0..261] of string = (
     'TyAccordion',
     'TyAccordionSplitter',
     'TyActivityBar',
@@ -440,6 +442,7 @@ const
     'TyChartSeries8',
     'TyChartTooltip',
     'TyCheckBox',
+    'TyCheckListHeader',
     'TyCircularProgress',
     'TyCircularProgressFill',
     'TyColorArea',

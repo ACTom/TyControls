@@ -648,6 +648,27 @@ typeKey 与文本类控件引用。它们都是普通 `--变量`,可被主题作
 
 3.0.5 新增。更早的版本不读这些令牌。
 
+### 3.13 勾选列表的标题行
+
+`TTyCheckListBox` 的标题行(`Header[]`,一组条目上面的分组标题)由 `TyCheckListHeader` 规则画,规则读下面两个
+令牌。和 §3.4 的令牌一样,写在主题的 `:root` 里改所有勾选列表,写进某一个列表的 `StyleOverride` 只改它——
+列表的 `HeaderColor`、`HeaderBackgroundColor` 属性读写的就是它自己 `StyleOverride` 里的这两个令牌。
+
+| 令牌 | 取值 | 默认 | 含义 |
+|---|---|---|---|
+| `--checklist-header-color` | 颜色 | `--on-surface` | 标题行的文字色。 |
+| `--checklist-header-background` | 颜色 | `--on-surface` 的 8% 淡色 | 标题行的底带。淡色铺在列表底色上,浅色、深色列表上都看得出是一条带子。 |
+
+```css
+/* 所有勾选列表的标题行:强调色的底、白字 */
+:root { --checklist-header-background: var(--accent); --checklist-header-color: var(--on-accent); }
+```
+
+字重、内距等其余样子写在 `TyCheckListHeader` 规则里(基础层是粗体、`--pad-control` 的内距;`:disabled` 用
+`--muted`)。整条规则在基础层,每个内置皮肤都用自己的颜色画它。
+
+4.0 新增。
+
 ---
 
 ## 4. 选择器与样式解析
@@ -1470,6 +1491,7 @@ TyLColorPicker, TyHSColorPicker, TyMeterTick, TyAnalogClockHand, TyGearDialTeeth
 | `TyListItem` | 单行条目:`background` 决定行底、`color` 决定文字 | `TTyListBox`;`TTyRibbonGallery` 的图块也仍解析它 | `:hover` `:active`(=选中行) |
 | `TyValueListEditorRow` | 属性网格的一行(与 `TyListItem` 共块) | `TTyValueListEditor` | `:hover` `:active` |
 | `TyValueListEditorGroup` | 属性网格的标题行(`TTyValueRow.Heading`,属性表格的分类)平时的底色、文字色、字重;挂在 `TyValueListEditorRow` 下面 | `TTyValueListEditor` | —(悬停、选中时照 `TyValueListEditorRow` 画) |
+| `TyCheckListHeader` | 勾选列表的标题行(`Header[]`):底带、文字色、字重、内距。颜色来自 `--checklist-header-color` / `--checklist-header-background`(§3.13) | `TTyCheckListBox` | `:disabled`(标题行不会被选中、也不悬停) |
 
 `TyValueListEditorKey` / `-Value` / `-Divider` / `-Expander` 由代码解析但**基础层刻意不定义**,见 §8.4。
 
