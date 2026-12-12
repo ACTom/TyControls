@@ -12,7 +12,7 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.ImageCollection, tyControls.ImageDraw,
-  tyControls.GlyphButtons;
+  tyControls.GlyphButtons, tyControls.Menu, tyControls.TabSet, tyControls.ComboBoxEx;
 
 type
   TVirtualImageListDisabledLookTest = class(TTestCase)
@@ -29,6 +29,9 @@ type
     procedure TestADisabledGlyphButtonDrawsTheListsLook;
     procedure TestChangingTheLookTellsTheHosts;
     procedure TestTheSettingsStream;
+    procedure TestADisabledMenuRowUsesItsPair;
+    procedure TestADisabledTabUsesItsPair;
+    procedure TestADisabledComboUsesItsPair;
   end;
 
 implementation
@@ -40,6 +43,10 @@ const
   RED_LUMA = 88;
 
 type
+  TMenuImageProbe = class(TTyMenuView);
+  TTabImageProbe = class(TTyTabSet);
+  TComboImageProbe = class(TTyComboBoxEx);
+
   TLinkCounter = class
     Calls: Integer;
     procedure Hear(Sender: TObject);
@@ -500,6 +507,107 @@ begin
   finally
     b.Free;
     a.Free;
+  end;
+end;
+
+function HasPair(ACanvas: TBitmap): Boolean;
+var
+  img: TBGRABitmap;
+  x, y, pixels: Integer;
+  p: TBGRAPixel;
+begin
+  img := TBGRABitmap.Create(ACanvas);
+  try
+    pixels := 0;
+    for y := 0 to img.Height - 1 do
+      for x := 0 to img.Width - 1 do
+      begin
+        p := img.GetPixel(x, y);
+        if (p.blue > p.red + 60) and (p.blue > p.green + 60) then Inc(pixels);
+      end;
+    Result := pixels >= 16;
+  finally
+    img.Free;
+  end;
+end;
+
+procedure TVirtualImageListDisabledLookTest.TestADisabledMenuRowUsesItsPair;
+var
+  list: TTyVirtualImageList;
+  menu: TMenuImageProbe;
+  rows: TTyMenuRowArray;
+  can: TBitmap;
+begin
+  list := MakeList(['sq'], RED, ['sq_off']);
+  menu := TMenuImageProbe.Create(nil);
+  can := TBitmap.Create;
+  try
+    list.DisabledSuffix := '_off';
+    menu.Images := list;
+    SetLength(rows, 1);
+    rows[0].Kind := mrkItem;
+    rows[0].Enabled := False;
+    rows[0].GlyphVisible := True;
+    rows[0].ImageIndex := 0;
+    menu.SetRows(rows);
+    can.SetSize(200, menu.MeasureHeight(96));
+    menu.RenderTo(can.Canvas, Rect(0, 0, can.Width, can.Height), 96);
+    AssertTrue('disabled menu artwork', HasPair(can));
+  finally
+    can.Free;
+    menu.Free;
+    FreeList(list);
+  end;
+end;
+
+procedure TVirtualImageListDisabledLookTest.TestADisabledTabUsesItsPair;
+var
+  list: TTyVirtualImageList;
+  tabs: TTabImageProbe;
+  can: TBitmap;
+begin
+  list := MakeList(['sq'], RED, ['sq_off']);
+  tabs := TTabImageProbe.Create(nil);
+  can := TBitmap.Create;
+  try
+    list.DisabledSuffix := '_off';
+    tabs.SetBounds(0, 0, 200, 36);
+    tabs.Images := list;
+    tabs.TabItems.Add.ImageIndex := 0;
+    tabs.Enabled := False;
+    can.SetSize(200, 36);
+    tabs.RenderTo(can.Canvas, Rect(0, 0, 200, 36), 96);
+    AssertTrue('disabled tab artwork', HasPair(can));
+  finally
+    can.Free;
+    tabs.Free;
+    FreeList(list);
+  end;
+end;
+
+procedure TVirtualImageListDisabledLookTest.TestADisabledComboUsesItsPair;
+var
+  list: TTyVirtualImageList;
+  combo: TComboImageProbe;
+  can: TBitmap;
+begin
+  list := MakeList(['sq'], RED, ['sq_off']);
+  combo := TComboImageProbe.Create(nil);
+  can := TBitmap.Create;
+  try
+    list.DisabledSuffix := '_off';
+    combo.SetBounds(0, 0, 200, 32);
+    combo.Images := list;
+    combo.ItemsEx.Add.ImageIndex := 0;
+    combo.ItemIndex := 0;
+    combo.Enabled := False;
+    can.SetSize(200, 32);
+    combo.RenderTo(can.Canvas, Rect(0, 0, 200, 32), 96);
+    AssertTrue('disabled field artwork', HasPair(can));
+  finally
+    can.Free;
+    combo.Free;
+    FreeList(list);
   end;
 end;
 

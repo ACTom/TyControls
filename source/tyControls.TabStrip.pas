@@ -3777,7 +3777,7 @@ begin
     begin
       { a font glyph of our own list in the tab's ink, like its caption }
       TyBlitImageScaled(P, FImages, IconIdx, AIcon.Left, AIcon.Top,
-        AIcon.Right - AIcon.Left, False, TabStyle.TextColor);
+        AIcon.Right - AIcon.Left, tdsDisabled in AState, TabStyle.TextColor);
       if ACtx.Rtl then
       begin
         if AIcon.Left < TextRect.Right then TextRect.Right := AIcon.Left;

@@ -975,7 +975,7 @@ begin
     if sz < P.Scale(8) then sz := P.Scale(8);
     { a font glyph of our own list in the caption's ink }
     TyBlitImageScaled(P, FImages, AImageIndex,
-      x, ARect.Top + ((ARect.Bottom - ARect.Top - sz) div 2), sz, False, AStyle.TextColor);
+      x, ARect.Top + ((ARect.Bottom - ARect.Top - sz) div 2), sz, not IsEnabled, AStyle.TextColor);
     x := x + sz + P.Scale(4);
   end;
   textR := Rect(x, ARect.Top, ARect.Right - P.Scale(4), ARect.Bottom);
@@ -1010,7 +1010,7 @@ begin
   if sz < P.Scale(8) then sz := P.Scale(8);
   x := R.Left + P.Scale(4);
   y := R.Top + ((R.Bottom - R.Top - sz) div 2);
-  TyBlitImageScaled(P, FImages, AItem.OverlayImageIndex, x, y, sz, False, AStyle.TextColor);
+  TyBlitImageScaled(P, FImages, AItem.OverlayImageIndex, x, y, sz, not IsEnabled, AStyle.TextColor);
 end;
 
 procedure TTyCustomComboBoxEx.PaintFieldContent(P: TTyPainter; const ATextRect: TRect;

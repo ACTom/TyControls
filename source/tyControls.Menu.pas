@@ -2313,15 +2313,14 @@ begin
           It is a GDI list, so it is collected and drawn after EndPaint. }
         IconRes := FRows[i].LCLImages.ResolutionForPPI[FRows[i].LCLImagesWidth, APPI, 1];
         if (FRows[i].LCLImages is TTyCustomVirtualImageList)
-           and TTyCustomVirtualImageList(FRows[i].LCLImages).TakesHostInk(FRows[i].ImageIndex) then
+           and (not FRows[i].Enabled or
+             TTyCustomVirtualImageList(FRows[i].LCLImages).TakesHostInk(FRows[i].ImageIndex)) then
         begin
-          { The LCL menu's list is one of ours and this item is a font glyph with no colour of
-            its own: the baked raster would be black on any ground. Rendered in the layer
-            instead, at the size the LCL contract resolved, in the row's ink -- which a
-            disabled row already greys. }
+          { Draw disabled virtual images through the list so its paired image,
+            grayscale and opacity apply. Host-coloured glyphs use the row's ink. }
           TyBlitImageScaled(P, FRows[i].LCLImages, FRows[i].ImageIndex,
             Slot.Left + ((Slot.Right - Slot.Left) - IconRes.Width) div 2,
-            RowRect.Top + (rowH - IconRes.Height) div 2, IconRes.Width, False,
+            RowRect.Top + (rowH - IconRes.Height) div 2, IconRes.Width, not FRows[i].Enabled,
             RowStyle.TextColor);
         end
         else
@@ -2362,7 +2361,7 @@ begin
           font glyph of our own list is drawn in the row's text colour, like a theme glyph. }
         TyBlitImageScaled(P, FImages, FRows[i].ImageIndex,
           Slot.Left + ((Slot.Right - Slot.Left) - iconSz) div 2,
-          RowRect.Top + (rowH - iconSz) div 2, iconSz, False, RowStyle.TextColor);
+          RowRect.Top + (rowH - iconSz) div 2, iconSz, not FRows[i].Enabled, RowStyle.TextColor);
       end
       else if FRows[i].GlyphVisible and FRows[i].HasThemeGlyph then
       begin
