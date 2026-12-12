@@ -104,6 +104,20 @@ resourcestring
   rsMsgBtnYesToAll     = 'Yes to All';
   rsMsgBtnHelp         = 'Help';
   rsMsgBtnClose        = 'Close';
+  { #419: TTyGlyphButton.Kind's captions, with LCL's TBitBtn access keys (lclstrconsts
+    rsMb*). Their own strings: the message dialogs above put no '&' in theirs. }
+  rsTyKindBtnYes       = '&Yes';
+  rsTyKindBtnNo        = '&No';
+  rsTyKindBtnOK        = '&OK';
+  rsTyKindBtnCancel    = 'Cancel';
+  rsTyKindBtnAbort     = 'Abort';
+  rsTyKindBtnRetry     = '&Retry';
+  rsTyKindBtnIgnore    = '&Ignore';
+  rsTyKindBtnAll       = '&All';
+  rsTyKindBtnNoToAll   = 'No to all';
+  rsTyKindBtnYesToAll  = 'Yes to &All';
+  rsTyKindBtnHelp      = '&Help';
+  rsTyKindBtnClose     = '&Close';
   rsMsgTypeWarning     = 'Warning';
   rsMsgTypeError       = 'Error';
   rsMsgTypeConfirm     = 'Confirm';

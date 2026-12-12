@@ -13,6 +13,12 @@ type
   TTyBadgeDisplayEvent = procedure(Sender: TObject; AValue: Integer;
     var AText: string; var AVisible: Boolean) of object;
 
+  { #420. What a push button looks like: VCL's TCustomButton.TButtonStyle, value for value, less
+    bsSplitButton (that is TTyDropDownButton). bsCommandLink is the Windows command link: an
+    arrow (or the button's own image) on the left, a larger caption, and CommandLinkHint as a
+    smaller note under it, both wrapping. }
+  TTyButtonStyle = (bsPushButton, bsCommandLink);
+
   TTyCustomButton = class(TTyCustomControl)
   private
     FKeyPress: Word;   // the Space or Enter held down on the focused button, 0 = none (#151)
@@ -32,6 +38,12 @@ type
     FBadgeValue: Integer;
     FBadgePosition: TTyBadgePosition;
     FOnBadgeDisplay: TTyBadgeDisplayEvent;
+    FWordWrap: Boolean;              // #420
+    FStyle: TTyButtonStyle;          // #420
+    FCommandLinkHint: string;        // #420
+    procedure SetWordWrap(AValue: Boolean);
+    procedure SetStyle(AValue: TTyButtonStyle);
+    procedure SetCommandLinkHint(const AValue: string);
     procedure SetAlignment(AValue: TAlignment);
     procedure SetShowAccelChar(AValue: Boolean);
     procedure SetShowBadge(AValue: Boolean);
@@ -128,6 +140,29 @@ type
       what was left of it. For a descendant that paints outside the content box. }
     property ContentInsetTop: Integer read FContentInsetTop;
     property ContentInsetBottom: Integer read FContentInsetBottom;
+    { #420. True when the caption is laid out in lines that wrap at the button's width: WordWrap,
+      or the command-link style. AutoSize then keeps the width and fits the height to the lines,
+      and the width is no longer floored at the caption's one-line width. }
+    function WrapsCaption: Boolean;
+    { #420. One line of the button's caption in device px at APPI: the theme's --line-height
+      when it sets one, else the font's own line box. }
+    function CaptionLineHeight(APPI: Integer; const AStyle: TTyStyleSet): Integer;
+    { #420. The content's height in device px at APPI when the caption wraps in a content box
+      AContentWidth wide -- what an AutoSize button that wraps (WrapsCaption) grows to, less
+      its padding. The base: the caption's wrapped lines, or for a command link the caption
+      and the note in the text column beside the glyph (or the glyph, when taller). A glyph
+      button adds its glyph to the push style's answer. }
+    function WrappedContentHeight(APPI: Integer; const AStyle: TTyStyleSet;
+      AContentWidth: Integer): Integer; virtual;
+    { #420. The command link's glyph edge in device px at APPI: '--commandlink-glyph-size'. A
+      glyph button that was given a GlyphSize answers that. }
+    function CommandLinkGlyphPx(APPI: Integer): Integer; virtual;
+    { #420. Draw the command link's glyph into ARect (layout px) in AColor: an arrow pointing
+      the way the text reads. A glyph button draws its own picture there when it has one. }
+    procedure DrawCommandLinkGlyph(APainter: TTyPainter; const ARect: TRect;
+      AColor: TTyColor); virtual;
+    { #420. A button that wraps and sizes itself re-fits its height when its width changes. }
+    procedure DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
     { Caption changes at runtime route here (CM_TEXTCHANGED); with AutoSize the button must
       re-measure to the new text (mirrors TTyTag / TTyLabel). }
     procedure TextChanged; override;
@@ -235,6 +270,27 @@ type
     property BadgeValue: Integer read FBadgeValue write SetBadgeValue default 0;
     property BadgePosition: TTyBadgePosition read FBadgePosition write SetBadgePosition default bpBottomRight;
     property OnBadgeDisplay: TTyBadgeDisplayEvent read FOnBadgeDisplay write FOnBadgeDisplay;
+    { #420, VCL TButton.WordWrap. On, the caption wraps at the button's width -- at spaces, and
+      between any two CJK characters -- and its lines are centred in the button as a block, each
+      aligned by Alignment. With AutoSize the button keeps its width and grows (or shrinks) its
+      HEIGHT to the lines, and fits again when its width changes; the width is not floored at
+      the caption's one-line width any more. Off (the default): one line, as always (authored
+      line breaks still break). }
+    property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
+    { #420, VCL TButton.Style. bsPushButton (the default) is the button as it always was.
+      bsCommandLink lays the content out as a Windows command link, inside the same themed
+      frame: an arrow on the left (a glyph button's own image, when it has one), the caption in
+      a larger font beside it, and CommandLinkHint under the caption in the button's font and a
+      muted colour; both wrap at the width, and AutoSize fits the height to them as WordWrap
+      does. The look comes from theme tokens -- '--commandlink-caption-grow' (how much larger
+      the caption is than the button's font), '--commandlink-note-color', '--commandlink-note-gap',
+      '--commandlink-glyph-size', '--commandlink-glyph-gap' -- read through StyleOverride first,
+      so one button can be tuned in CSS. For the flat look of Windows' command links, give it
+      the 'ghost' StyleClass. }
+    property Style: TTyButtonStyle read FStyle write SetStyle default bsPushButton;
+    { #420, VCL TButton.CommandLinkHint: the note under the caption of a command link (Style =
+      bsCommandLink); a push button does not draw it. }
+    property CommandLinkHint: string read FCommandLinkHint write SetCommandLinkHint;
   end;
 
   { TTyButton publishes TTyCustomButton's properties; everything lives in TTyCustomButton. }
@@ -309,6 +365,9 @@ type
     property Caption;
     property Align;
     property Anchors;
+    property WordWrap;
+    property Style;
+    property CommandLinkHint;
   end;
 
 { The badge corner mirrored for a right-to-left button: left <-> right, top/bottom fixed.
@@ -365,6 +424,8 @@ begin
   FAlignment := taCenter;
   FShowAccelChar := True;
   FBadgePosition := bpBottomRight;
+  FWordWrap := False;          // #420
+  FStyle := bsPushButton;
   // Hover bg-fade animator: rest at 0 (normal), ~120ms full traversal,
   // decelerating. Mirrors the ToggleSwitch knob-slide timing.
   FBgAnim.Progress := 0;
@@ -382,6 +443,266 @@ begin
   FreeAndNil(FTimer);
   TyAccelUnregister(Self);
   inherited Destroy;
+end;
+
+{ ---- #420: word wrap and the command link ------------------------------------ }
+
+const
+  { The command link's tokens, and what each is when the theme states none. }
+  TyCommandLinkCaptionGrowVar = '--commandlink-caption-grow';
+  TyCommandLinkCaptionGrow = 3;
+  TyCommandLinkNoteColorVar = '--commandlink-note-color';
+  TyCommandLinkNoteGapVar = '--commandlink-note-gap';
+  TyCommandLinkNoteGap = 2;
+  TyCommandLinkGlyphSizeVar = '--commandlink-glyph-size';
+  TyCommandLinkGlyphSize = 16;
+  TyCommandLinkGlyphGapVar = '--commandlink-glyph-gap';
+  TyCommandLinkGlyphGap = 6;
+
+{ AText in lines no wider than AWidthPx (device px) in the given font -- CJK-aware, as a label
+  wraps (TyWrapTextCJK) -- and the height of one line: ALineHeightLogical scaled when it is
+  set, else the font's own. AWrap False keeps only the breaks the text has. }
+procedure ButtonTextLines(const AText, AFontName: string; AFontSize, AWeight, APPI,
+  AWidthPx, ALineHeightLogical: Integer; AWrap: Boolean; ALines: TStrings; out ALineH: Integer);
+var
+  meas: TBitmap;
+begin
+  ALines.Clear;
+  meas := TBitmap.Create;
+  try
+    meas.SetSize(1, 1);
+    TyConfigureMeasureFont(meas.Canvas, AFontName, AFontSize, AWeight, APPI);
+    if ALineHeightLogical > 0 then
+      ALineH := MulDiv(ALineHeightLogical, APPI, 96)
+    else
+      ALineH := TyNaturalLineHeight(meas.Canvas);
+    if ALineH < 1 then ALineH := 1;
+    if AWrap then
+    begin
+      if AWidthPx < 1 then AWidthPx := 1;
+      TyWrapTextCJK(AText, AWidthPx, meas.Canvas, ALines);
+    end
+    else
+      TySplitTextLines(AText, ALines);
+  finally
+    meas.Free;
+  end;
+end;
+
+{ ALines one under another from ATop, each ALineH tall, between ALeft and ARight, aligned by
+  AAlign; the mnemonic of line AAccelLine underlined at AAccelPos. A line that does not fit
+  above ABottom is not drawn -- half a line cut through by the frame reads worse than none --
+  except, with AKeepFirst, the first, which is always there (a caption is never blank). }
+procedure DrawButtonLines(APainter: TTyPainter; ALines: TStrings; ALeft, ATop, ARight,
+  ABottom, ALineH: Integer; const AFontName: string; AFontSize, AWeight: Integer;
+  AColor: TTyColor; AAlign: TAlignment; AAccelLine, AAccelPos: Integer; AKeepFirst: Boolean);
+var
+  i, ap: Integer;
+  r: TRect;
+begin
+  for i := 0 to ALines.Count - 1 do
+  begin
+    r := Rect(ALeft, ATop + i * ALineH, ARight, ATop + (i + 1) * ALineH);
+    if (r.Bottom > ABottom) and ((i > 0) or not AKeepFirst) then Break;
+    if i = AAccelLine then ap := TyAccelGatePos(AAccelPos) else ap := 0;
+    APainter.DrawText(r, ALines[i], AFontName, AFontSize, AWeight, AColor, AAlign, tlCenter,
+      False, ap);
+  end;
+end;
+
+function TTyCustomButton.WrapsCaption: Boolean;
+begin
+  Result := FWordWrap or (FStyle = bsCommandLink);
+end;
+
+procedure TTyCustomButton.SetWordWrap(AValue: Boolean);
+begin
+  if FWordWrap = AValue then Exit;
+  FWordWrap := AValue;
+  { The floor and the preferred size both change: Invalidate re-fits. }
+  InvalidatePreferredSize;
+  Invalidate;
+end;
+
+procedure TTyCustomButton.SetStyle(AValue: TTyButtonStyle);
+begin
+  if FStyle = AValue then Exit;
+  FStyle := AValue;
+  InvalidatePreferredSize;
+  Invalidate;
+end;
+
+procedure TTyCustomButton.SetCommandLinkHint(const AValue: string);
+begin
+  if FCommandLinkHint = AValue then Exit;
+  FCommandLinkHint := AValue;
+  if FStyle = bsCommandLink then
+  begin
+    InvalidatePreferredSize;
+    Invalidate;
+  end;
+end;
+
+function TTyCustomButton.CaptionLineHeight(APPI: Integer; const AStyle: TTyStyleSet): Integer;
+var
+  lines: TStringList;
+begin
+  lines := TStringList.Create;
+  try
+    ButtonTextLines('', AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight, APPI, 0,
+      TyLineHeight(ActiveController), False, lines, Result);
+  finally
+    lines.Free;
+  end;
+end;
+
+function TTyCustomButton.CommandLinkGlyphPx(APPI: Integer): Integer;
+begin
+  Result := MulDiv(StyleMetric(TyCommandLinkGlyphSizeVar, TyCommandLinkGlyphSize), APPI, 96);
+  if Result < 0 then Result := 0;
+end;
+
+type
+  { The command link's layout, the one both the paint and the measure read. }
+  TTyCommandLinkLayout = record
+    Glyph: TRect;          // the glyph's square; empty when it has no size
+    TextLeft, TextRight: Integer;
+    Top: Integer;          // the caption's first line
+    CaptionSize, NoteSize: Integer;   // logical font sizes
+    CaptionLineH, NoteLineH, NoteGap: Integer;
+    Height: Integer;       // the content's height: the text block, or the glyph when taller
+  end;
+
+{ The command link laid out in ABox (device px at APPI): the glyph at the start of the line, the
+  text column beside it; ACaption and ANote get their lines at the column's width. AWrap False
+  keeps the authored breaks only (the size floor, which must not depend on the width). The
+  block is centred in ABox, the glyph level with the caption's first line. }
+procedure LayoutCommandLink(AButton: TTyCustomButton; const ABox: TRect; APPI: Integer;
+  ARightToLeft, AWrap: Boolean; const AStyle: TTyStyleSet; ACaption, ANote: TStrings;
+  out L: TTyCommandLinkLayout); forward;
+
+function TTyCustomButton.WrappedContentHeight(APPI: Integer; const AStyle: TTyStyleSet;
+  AContentWidth: Integer): Integer;
+var
+  lines, note: TStringList;
+  disp: string;
+  mp, lh: Integer;
+  L: TTyCommandLinkLayout;
+begin
+  lines := TStringList.Create;
+  note := TStringList.Create;
+  try
+    if FStyle = bsCommandLink then
+    begin
+      LayoutCommandLink(Self, Rect(0, 0, AContentWidth, 0), APPI, False, True, AStyle, lines,
+        note, L);
+      Result := L.Height;
+    end
+    else
+    begin
+      ResolveCaptionText(disp, mp);
+      ButtonTextLines(disp, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight, APPI,
+        AContentWidth, TyLineHeight(ActiveController), FWordWrap, lines, lh);
+      Result := lines.Count * lh;
+    end;
+  finally
+    note.Free;
+    lines.Free;
+  end;
+  if Result < 1 then Result := 1;
+end;
+
+procedure TTyCustomButton.DrawCommandLinkGlyph(APainter: TTyPainter; const ARect: TRect;
+  AColor: TTyColor);
+const
+  Arrow: array[Boolean] of TTyGlyphKind = (tgArrowRight, tgArrowLeft);
+begin
+  if (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then Exit;
+  APainter.DrawGlyph(ARect, Arrow[APainter.RightToLeft], AColor, 2, 1);
+end;
+
+procedure LayoutCommandLink(AButton: TTyCustomButton; const ABox: TRect; APPI: Integer;
+  ARightToLeft, AWrap: Boolean; const AStyle: TTyStyleSet; ACaption, ANote: TStrings;
+  out L: TTyCommandLinkLayout);
+var
+  base, glyphPx, glyphGap, textW, blockH, boxH, mp: Integer;
+  disp: string;
+begin
+  L := Default(TTyCommandLinkLayout);
+  base := AButton.ResolveFontSize(AStyle);
+  L.CaptionSize := base + AButton.StyleMetric(TyCommandLinkCaptionGrowVar, TyCommandLinkCaptionGrow);
+  if L.CaptionSize < 1 then L.CaptionSize := 1;
+  L.NoteSize := base;
+  glyphPx := AButton.CommandLinkGlyphPx(APPI);
+  glyphGap := 0;
+  if glyphPx > 0 then
+    glyphGap := MulDiv(AButton.StyleMetric(TyCommandLinkGlyphGapVar, TyCommandLinkGlyphGap), APPI, 96);
+  if glyphGap < 0 then glyphGap := 0;
+  L.NoteGap := MulDiv(AButton.StyleMetric(TyCommandLinkNoteGapVar, TyCommandLinkNoteGap), APPI, 96);
+  if L.NoteGap < 0 then L.NoteGap := 0;
+  textW := (ABox.Right - ABox.Left) - glyphPx - glyphGap;
+  if textW < 1 then textW := 1;
+  { The text column: beside the glyph, on the side the text starts from. }
+  if ARightToLeft then
+  begin
+    L.TextLeft := ABox.Left;
+    L.TextRight := ABox.Left + textW;
+  end
+  else
+  begin
+    L.TextLeft := ABox.Right - textW;
+    L.TextRight := ABox.Right;
+  end;
+  AButton.ResolveCaptionText(disp, mp);
+  { The caption's own line box: a theme's --line-height is set for the button's font, not for
+    this larger one. }
+  ButtonTextLines(disp, AStyle.FontName, L.CaptionSize, AStyle.FontWeight, APPI, textW, 0,
+    AWrap, ACaption, L.CaptionLineH);
+  if AButton.CommandLinkHint <> '' then
+    ButtonTextLines(AButton.CommandLinkHint, AStyle.FontName, L.NoteSize, AStyle.FontWeight,
+      APPI, textW, TyLineHeight(AButton.ActiveController), AWrap, ANote, L.NoteLineH)
+  else
+  begin
+    ANote.Clear;
+    L.NoteLineH := 0;
+  end;
+  blockH := ACaption.Count * L.CaptionLineH;
+  if ANote.Count > 0 then Inc(blockH, L.NoteGap + ANote.Count * L.NoteLineH);
+  L.Height := blockH;
+  if glyphPx > L.Height then L.Height := glyphPx;
+  { Centred in the box as one; the glyph level with the first line, or from the top when it is
+    the taller of the two. }
+  boxH := ABox.Bottom - ABox.Top;
+  L.Top := ABox.Top + (boxH - L.Height) div 2;
+  if L.Top < ABox.Top then L.Top := ABox.Top;
+  if glyphPx > 0 then
+  begin
+    if ARightToLeft then
+      L.Glyph.Left := ABox.Right - glyphPx
+    else
+      L.Glyph.Left := ABox.Left;
+    if glyphPx >= L.CaptionLineH then
+      L.Glyph.Top := L.Top
+    else
+      L.Glyph.Top := L.Top + (L.CaptionLineH - glyphPx) div 2;
+    L.Glyph.Right := L.Glyph.Left + glyphPx;
+    L.Glyph.Bottom := L.Glyph.Top + glyphPx;
+  end;
+end;
+
+procedure TTyCustomButton.DoSetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+var
+  widthChanged: Boolean;
+begin
+  widthChanged := AWidth <> Width;
+  inherited DoSetBounds(ALeft, ATop, AWidth, AHeight);
+  { The lines -- so the height AutoSize wants -- depend on the width; the label's idiom, and it
+    settles once AdjustSize leaves the width as it is (a wrapping button never asks for one). }
+  if widthChanged and WrapsCaption and AutoSize and not (csLoading in ComponentState) then
+  begin
+    InvalidatePreferredSize;
+    AdjustSize;
+  end;
 end;
 
 procedure TTyCustomButton.SetAlignment(AValue: TAlignment);
@@ -872,8 +1193,27 @@ end;
 function TTyCustomButton.MeasureContentHeight(APPI: Integer): Integer;
 var
   tw, th: Integer;
+  cap, note: TStringList;
+  L: TTyCommandLinkLayout;
 begin
+  { #420: a command link's floor is its glyph, or its caption and note with only the breaks
+    they were written with -- the width cannot take one away, so it is the same at any width. }
+  if FStyle = bsCommandLink then
+  begin
+    cap := TStringList.Create;
+    note := TStringList.Create;
+    try
+      LayoutCommandLink(Self, Rect(0, 0, 0, 0), APPI, False, False, CurrentStyle, cap, note, L);
+      Result := L.Height;
+    finally
+      note.Free;
+      cap.Free;
+    end;
+    if Result < 1 then Result := 1;
+    Exit;
+  end;
   // A push button is a single centred caption: one line of the resolved font, and no more.
+  // With WordWrap too: wrapping only adds lines at a width, and the floor is not the width's.
   MeasureCaption(APPI, tw, th);
   Result := th;
 end;
@@ -1053,17 +1393,32 @@ procedure TTyCustomButton.CalculatePreferredSize(var PreferredWidth, PreferredHe
   WithThemeSpace: Boolean);
 var
   S: TTyStyleSet;
-  ppi, tw, th: Integer;
+  ppi, tw, th, cw, borderV: Integer;
   pad: TRect;
 begin
   ppi := Font.PixelsPerInch;
   if ppi <= 0 then ppi := 96;
   S := CurrentStyle;
+  pad := TyButtonPaddingPx(S, ppi);
+  { #420. A caption that wraps takes the width it is given and wraps in it: no width is asked
+    for (0 -- LCL keeps the width, and the DPI pass scales it), and the height is the lines'.
+    Only for a button that wraps: a push button's height stays its row's (see below). }
+  if WrapsCaption then
+  begin
+    cw := Width - pad.Left - pad.Right;
+    if cw < 1 then cw := 1;
+    th := WrappedContentHeight(ppi, S, cw);
+    borderV := 0;
+    if TyBorderVisible(S) then borderV := 2 * MulDiv(S.BorderWidth, ppi, 96);
+    PreferredWidth := 0;
+    PreferredHeight := th + pad.Top + pad.Bottom;
+    if PreferredHeight < th + borderV then PreferredHeight := th + borderV;
+    Exit;
+  end;
   MeasureCaption(ppi, tw, th);
   { The SAME padding RenderTo insets ContentRect by before handing it to DrawContent, side by
     side in its own conversion (#331): the sum rounded once was a pixel short at 125 % and
     175 %, and the caption the button was sized for came out ellipsised. }
-  pad := TyButtonPaddingPx(S, ppi);
   PreferredWidth := tw + pad.Left + pad.Right;
   if PreferredWidth < 1 then PreferredWidth := 1;
   { WIDTH ONLY — 0 is LCL's "no preference on this axis", so the button keeps its height.
@@ -1080,9 +1435,63 @@ procedure TTyCustomButton.DrawContent(APainter: TTyPainter; const AContentRect: 
   const AStyle: TTyStyleSet);
 var
   disp: string;
-  mp: Integer;
+  mp, lh, accLine, accPos, lineTop: Integer;
+  lines, note: TStringList;
+  L: TTyCommandLinkLayout;
+  noteColor: TTyColor;
 begin
   ResolveCaptionText(disp, mp);
+  if FStyle = bsCommandLink then
+  begin
+    { #420. The glyph, the caption in its larger font, and the note under it in the muted
+      colour -- disabled, the note takes the disabled text colour as the caption does. }
+    lines := TStringList.Create;
+    note := TStringList.Create;
+    try
+      LayoutCommandLink(Self, AContentRect, APainter.PPI, APainter.RightToLeft, True, AStyle,
+        lines, note, L);
+      DrawCommandLinkGlyph(APainter, L.Glyph, AStyle.TextColor);
+      TyAccelPosInLines(disp, mp, lines, accLine, accPos);
+      { taLeftJustify: the painter turns it round for a right-to-left button. }
+      DrawButtonLines(APainter, lines, L.TextLeft, L.Top, L.TextRight, AContentRect.Bottom,
+        L.CaptionLineH, AStyle.FontName, L.CaptionSize, AStyle.FontWeight, AStyle.TextColor,
+        taLeftJustify, accLine, accPos, True);
+      if note.Count > 0 then
+      begin
+        if IsEnabled then
+          noteColor := StyleColor(TyCommandLinkNoteColorVar, AStyle.TextColor)
+        else
+          noteColor := AStyle.TextColor;
+        lineTop := L.Top + lines.Count * L.CaptionLineH + L.NoteGap;
+        DrawButtonLines(APainter, note, L.TextLeft, lineTop, L.TextRight, AContentRect.Bottom,
+          L.NoteLineH, AStyle.FontName, L.NoteSize, AStyle.FontWeight, noteColor,
+          taLeftJustify, -1, 0, False);
+      end;
+    finally
+      note.Free;
+      lines.Free;
+    end;
+    Exit;
+  end;
+  if FWordWrap then
+  begin
+    { #420. The lines at the content's width, centred in it as one block, each by Alignment. }
+    lines := TStringList.Create;
+    try
+      ButtonTextLines(disp, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+        APainter.PPI, AContentRect.Right - AContentRect.Left, TyLineHeight(ActiveController),
+        True, lines, lh);
+      TyAccelPosInLines(disp, mp, lines, accLine, accPos);
+      lineTop := AContentRect.Top + ((AContentRect.Bottom - AContentRect.Top) - lines.Count * lh) div 2;
+      if lineTop < AContentRect.Top then lineTop := AContentRect.Top;
+      DrawButtonLines(APainter, lines, AContentRect.Left, lineTop, AContentRect.Right,
+        AContentRect.Bottom, lh, AStyle.FontName, ResolveFontSize(AStyle), AStyle.FontWeight,
+        AStyle.TextColor, FAlignment, accLine, accPos, True);
+    finally
+      lines.Free;
+    end;
+    Exit;
+  end;
   { AMultiLine: an authored break in the caption really renders. Costs nothing when there is
     none -- the painter early-outs to the identical single-line path, mnemonic and all. }
   APainter.DrawText(AContentRect, disp, AStyle.FontName, ResolveFontSize(AStyle),

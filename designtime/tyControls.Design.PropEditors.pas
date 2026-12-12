@@ -1032,6 +1032,11 @@ begin
     glyph button, the tool button and the colour tool button). TyDesignImageListFor finds the
     list for all of them, so one editor of each kind serves the lot. }
   RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'ImageName', TTyImageNamePropertyEditor);
+  { #418: a glyph button's picture per state, over the same list. }
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'HotImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'PressedImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'DisabledImageName', TTyImageNamePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(string), TTyGlyphButtonBase, 'SelectedImageName', TTyImageNamePropertyEditor);
   { #334: the edit button and the file / folder edits built on it }
   RegisterPropertyEditor(TypeInfo(string), TTyCustomEditButton, 'ImageName', TTyImageNamePropertyEditor);
   RegisterPropertyEditor(TypeInfo(string), TTyCustomImage, 'ImageName', TTyImageNamePropertyEditor);
@@ -1052,6 +1057,11 @@ begin
     editor and not LCL's, whose lookup would take the PARENT's list for a button with its own. }
   RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(TImageIndex), TTyGlyphButtonBase, 'ImageIndex', TTyImageIndexPropertyEditor);
+  { #418 }
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'HotImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'PressedImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'DisabledImageIndex', TTyImageIndexPropertyEditor);
+  RegisterPropertyEditor(TypeInfo(Integer), TTyGlyphButtonBase, 'SelectedImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomEditButton, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyCustomImage, 'ImageIndex', TTyImageIndexPropertyEditor);
   RegisterPropertyEditor(TypeInfo(Integer), TTyColumn, 'ImageIndex', TTyImageIndexPropertyEditor);

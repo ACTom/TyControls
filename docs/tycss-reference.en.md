@@ -258,7 +258,7 @@ length token it reads -- `--listview-*`, `--row-height` and `--scrollbar-size`; 
 `TTyShellTreeView`), for `--treeview-margin`, `--treeview-icon-gap` and the four tree-line tokens of
 §3.5; `TTyMemo`, for `--memo-tab-size`; `TTyPopover`, for its six `--popover-*` tokens (it is not a
 control, but its `StyleOverride` follows the same rule); `TTyTabSet` and `TTyPageControl`, for the
-close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`, `--toolbar-marked-background` and `--toolbar-indeterminate-opacity`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7); `TTyHeaderControl`, for `--headercontrol-icon-size`, `--headercontrol-icon-gap`, and the `--checkbox-size` / `--checkbox-gap` it sizes its section check boxes by. Other controls take the theme's values only,
+close-button tokens of §3.8; `TTyToolBar`, for `--toolbar-icon-size` (§3.9); `TTyTrackBar`, for the three thumb tokens of §3.10; `TTyScrollBox` (and `TTyScrollPanel`), for `--scrollbox-bars` (§3.11); `TTyToolButton`, `TTySpeedButton` and `TTyColorToolButton`, for `--colorbar-height` and `--colorbar-gap`; `TTyButton` and `TTyGlyphButton`, for the five `--commandlink-*` tokens; `TTyToolButton` and `TTyColorToolButton`, for `--toolbar-drop-arrow-width`, `--toolbar-marked-background` and `--toolbar-indeterminate-opacity`; `TTyColorPalette`, for its five `--colorpalette-*` tokens; the grids, for their `--grid-*` tokens, the tree column's `--grid-tree-*` among them (§3.7); `TTyHeaderControl`, for `--headercontrol-icon-size`, `--headercontrol-icon-gap`, and the `--checkbox-size` / `--checkbox-gap` it sizes its section check boxes by. Other controls take the theme's values only,
 for now -- except for `--over-parent-chrome` (§3.6), which every control reads.
 Versions before 3.0.4 ignore `--`
 declarations in a control's `StyleOverride`, so a form saved with them still loads there.
@@ -1958,6 +1958,17 @@ Engine-level limitations (each expanded in the sections above):
       speed button (and of `TTyColorToolButton`): its height and its distance from the glyph
       (defaults 3 / 1; the distance may be negative, which tucks the bar into the icon's empty bottom
       rows). Also settable on one button, see §3.4.
+    - `--commandlink-caption-grow` / `--commandlink-note-gap` / `--commandlink-glyph-size` /
+      `--commandlink-glyph-gap` — a command-link button (`TTyButton` or `TTyGlyphButton` with
+      `Style = bsCommandLink`): how much larger the caption is than the button's own font, the
+      distance between the caption and the note under it (`CommandLinkHint`), the edge of the arrow
+      on the left, and the distance between the arrow and the text (defaults 3 / `var(--pad-tight)` /
+      `var(--icon-size)` / `var(--glyph-button-gap)`; the last three follow the density). A
+      `TTyGlyphButton` with a `GlyphSize` draws its own picture in the arrow's place, at that size.
+      Also settable on one button, see §3.4.
+    - `--commandlink-note-color` — the colour of a command link's note (default `var(--muted)`).
+      While the button is disabled the note takes the disabled text colour, as the caption does.
+      Also settable on one button, see §3.4.
     - `--toolbar-drop-arrow-width` — the arrow part of a tool button with an arrow (`tbsDropDown`,
       `tbsButtonDrop`, and `TTyColorToolButton`), measured from the button's edge with the trailing
       padding inside it (default 14). The tool bar's `DropDownWidth`, when above 0, wins. Also

@@ -795,6 +795,7 @@ msgid "unreadable @import '%s'"
 msgstr ""
 
 #: tycontrols.strconsts.rsmsgbtnabort
+msgctxt "tycontrols.strconsts.rsmsgbtnabort"
 msgid "Abort"
 msgstr ""
 
@@ -2020,6 +2021,57 @@ msgid ""
 "For each collection add a TTyVirtualImageList, set its Collection to that collection and AutoFill to True, and point the property at the list. Then save the form."
 msgstr ""
 
+#: tycontrols.strconsts.rstykindbtnabort
+msgctxt "tycontrols.strconsts.rstykindbtnabort"
+msgid "Abort"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnall
+msgid "&All"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtncancel
+msgctxt "tycontrols.strconsts.rstykindbtncancel"
+msgid "Cancel"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnclose
+msgctxt "tycontrols.strconsts.rstykindbtnclose"
+msgid "&Close"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnhelp
+msgid "&Help"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnignore
+msgid "&Ignore"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnno
+msgid "&No"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnnotoall
+msgid "No to all"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnok
+msgid "&OK"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnretry
+msgid "&Retry"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnyes
+msgid "&Yes"
+msgstr ""
+
+#: tycontrols.strconsts.rstykindbtnyestoall
+msgid "Yes to &All"
+msgstr ""
+
 #: tycontrols.strconsts.rstylongday1
 msgid "Sunday"
 msgstr ""
@@ -2363,6 +2415,7 @@ msgid "%0:s (%1:s)"
 msgstr ""
 
 #: tycontrols.strconsts.rstywindowmenuclose
+msgctxt "tycontrols.strconsts.rstywindowmenuclose"
 msgid "&Close"
 msgstr ""
 
