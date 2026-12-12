@@ -15,7 +15,7 @@
 | `Flat` | `True` | 按钮平时不画底色，只在悬停和按下时显示底色。设为 `False` 后按钮平时也有底色 |
 | `Images` / `ImageName` / `ImageIndex` | 空 / 空 / -1 | 用图片列表里的图标代替放大镜 |
 | `ButtonHint`、`ButtonWidth`、`ButtonCursor`、`Layout`、`Spacing` | | 和 [TTyEditButton](editbutton.md) 的同名属性一样。`Layout` 为 `taRightJustify` 时搜索按钮放在左边 |
-| `OnInvokeSearch` | | 需要搜索时触发：回车(`sbiText`)、点搜索按钮、点清除按钮，或 `SearchDelay` 到时 |
+| `OnInvokeSearch` | | 通过回车（`sbiText`）、点击搜索或清除按钮，或者 `SearchDelay` 到时发起搜索。未绑定事件时，回车继续交给窗体默认按钮。 |
 
 另外有 `TTyEdit` 的常用属性和事件：`Text`、`ReadOnly`、`MaxLength`、`Alignment`、`CharCase`、`OnChange` 等。
 

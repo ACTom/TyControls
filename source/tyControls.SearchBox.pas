@@ -40,9 +40,10 @@ type
     function TextHintStored: Boolean;
     procedure ReadTextHintEmpty(Reader: TReader);
     procedure WriteTextHintEmpty(Writer: TWriter);
-    { Enter is the search box's (sbiText): the form's default button does not take it. }
     procedure CMWantSpecialKey(var Message: TLMKey); message CM_WANTSPECIALKEY;
   protected
+    { Whether there is a text search for Enter to invoke. }
+    function SearchesOnEnter: Boolean; virtual;
     { A TextHint cleared in the designer stays cleared: an empty string is not written to a
       form, and the constructor would put "Search" back. }
     procedure DefineProperties(Filer: TFiler); override;
@@ -243,9 +244,14 @@ begin
   if FSearchTimer <> nil then FSearchTimer.Enabled := False;
 end;
 
+function TTyCustomSearchBox.SearchesOnEnter: Boolean;
+begin
+  Result := (FSearchIndicator = sbiText) and IsEnabled and Assigned(FOnInvokeSearch);
+end;
+
 procedure TTyCustomSearchBox.CMWantSpecialKey(var Message: TLMKey);
 begin
-  if (Message.CharCode = VK_RETURN) and (FSearchIndicator = sbiText) then
+  if (Message.CharCode = VK_RETURN) and SearchesOnEnter then
   begin
     Message.Result := 1;
     Exit;
@@ -353,7 +359,7 @@ var
 begin
   enter := (Key = VK_RETURN) and (Shift = []);
   inherited KeyDown(Key, Shift);
-  if enter and (Key = VK_RETURN) and (FSearchIndicator = sbiText) and IsEnabled then
+  if enter and (Key = VK_RETURN) and SearchesOnEnter then
   begin
     Key := 0;
     InvokeSearch;

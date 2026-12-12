@@ -548,15 +548,20 @@ end;
 procedure TTyCustomSpinEdit.StepValue(ADelta: Integer);
 var
   cur, next: Integer;
+  stepped: Int64;
 begin
-  if ReadOnly then Exit;
+  if ReadOnly or (ADelta = 0) then Exit;
   { #160: from what is typed, not from the value it has not committed yet -- value 5, type 40,
     Up gives 41. StrToValue falls back to Value when the text is not a number. }
   cur := StrToValue(Text);
-  next := GetLimitedValue(cur + ADelta);
-  { #437: a step that cannot move -- the value is at that end -- goes to the other end. }
-  if FWrap and (FMaxValue > FMinValue) and (ADelta <> 0) and (next = cur) then
-    if ADelta > 0 then next := FMinValue else next := FMaxValue;
+  { Compute the requested step before clamping, even at the Integer type's limits. }
+  stepped := Int64(cur) + ADelta;
+  if stepped > High(Integer) then stepped := High(Integer)
+  else if stepped < Low(Integer) then stepped := Low(Integer);
+  next := GetLimitedValue(Integer(stepped));
+  if FWrap and (FMaxValue > FMinValue) then
+    if (ADelta > 0) and (cur >= FMaxValue) then next := FMinValue
+    else if (ADelta < 0) and (cur <= FMinValue) then next := FMaxValue;
   Value := next;
   Modified := True;           // the arrows are the user editing, exactly like typing
 end;

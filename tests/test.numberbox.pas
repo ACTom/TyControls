@@ -34,6 +34,8 @@ type
     procedure TestAKeyHandlerVetoesTheStep;
     procedure TestTheWheelStepsAFocusedBoxOnly;
     procedure TestWrapGoesRoundAtTheEnds;
+    procedure TestRoundingAnInteriorStepDoesNotWrap;
+    procedure TestAnIntegerStepStopsAtTheEndsWithoutOverflow;
     procedure TestTheDisplayFormatShowsUnfocused;
     procedure TestTheDisplayFormatTextReadsAsItsValue;
     procedure TestEmptyAllowedIsPublishedAndIsEmptyTellsIt;
@@ -227,6 +229,9 @@ begin
   Refuse('*2');
   Refuse('1.2.3');
   Refuse('abc');
+  Refuse('1e400');
+  Refuse('(1e400)');
+  Refuse('1e308*1e10');
 end;
 
 procedure TNumberBoxTest.TestOperatorsAreTypedOnlyWithAcceptExpressions;
@@ -436,6 +441,50 @@ begin
     AssertEquals('Wrap off: it stays at the end', 10, c.Value, 1e-9);
   finally
     c.Free;
+  end;
+end;
+
+procedure TNumberBoxTest.TestRoundingAnInteriorStepDoesNotWrap;
+var
+  e: TNumX;
+begin
+  e := TNumX.Create(nil);
+  try
+    e.Decimals := 12;
+    e.MinValue := 0;
+    e.MaxValue := 10;
+    e.Value := 1;
+    e.Wrap := True;
+    e.StepValue(1e-17);
+    AssertEquals('rounding a step in the middle does not jump to the lower end', 1, e.Value, 1e-12);
+    e.StepValue(-1e-17);
+    AssertEquals('nor to the upper end', 1, e.Value, 1e-12);
+  finally
+    e.Free;
+  end;
+end;
+
+procedure TNumberBoxTest.TestAnIntegerStepStopsAtTheEndsWithoutOverflow;
+var
+  e: TTySpinEdit;
+begin
+  e := TTySpinEdit.Create(nil);
+  try
+    e.MinValue := Low(Integer);
+    e.MaxValue := High(Integer);
+    e.Wrap := True;
+    e.Value := High(Integer) - 1;
+    e.StepValue(10);
+    AssertEquals('the upward step clips before reaching MaxValue', High(Integer), e.Value);
+    e.StepValue(10);
+    AssertEquals('the next upward step wraps to MinValue', Low(Integer), e.Value);
+    e.Value := Low(Integer) + 1;
+    e.StepValue(-10);
+    AssertEquals('the downward step clips before reaching MinValue', Low(Integer), e.Value);
+    e.StepValue(-10);
+    AssertEquals('the next downward step wraps to MaxValue', High(Integer), e.Value);
+  finally
+    e.Free;
   end;
 end;
 

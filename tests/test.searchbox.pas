@@ -11,7 +11,7 @@ uses
   fpcunit, testregistry,
   BGRABitmap, BGRABitmapTypes,
   tyControls.Types, tyControls.Controller, tyControls.Edit, tyControls.EditButton,
-  tyControls.SearchBox, tyControls.StrConsts;
+  tyControls.SearchBox, tyControls.StrConsts, tyControls.Button;
 
 type
   TSearchBoxTest = class(TTestCase)
@@ -33,6 +33,7 @@ type
     procedure TestDefaultsAreTheConstructorValues;
     procedure TestThePlaceholderIsTranslatedUntilSet;
     procedure TestEnterSearchesWithTheTextIndicator;
+    procedure TestEnterGoesToTheDefaultButtonWithoutASearchHandler;
     procedure TestTheButtonSearches;
     procedure TestTheClearButtonComesWithText;
     procedure TestTheClearButtonClearsAsTheUser;
@@ -314,6 +315,31 @@ begin
   FBox.OnKeyDown := @VetoKey;
   TBoxX(FBox).DoKeyDown(VK_RETURN);
   AssertEquals('an OnKeyDown that zeroes the key keeps it from searching', 1, FSearches);
+end;
+
+procedure TSearchBoxTest.TestEnterGoesToTheDefaultButtonWithoutASearchHandler;
+var
+  button: TTyButton;
+  m: TLMKey;
+begin
+  Build;
+  button := TTyButton.Create(FForm);
+  button.Parent := FForm;
+  button.Top := 70;
+  button.Default := True;
+  button.OnClick := @CountChange;
+  FBox.OnInvokeSearch := nil;
+  FForm.Show;
+  FBox.SetFocus;
+  m := Default(TLMKey);
+  m.Msg := CM_WANTSPECIALKEY;
+  m.CharCode := VK_RETURN;
+  FBox.Dispatch(m);
+  AssertEquals('a box with no search handler does not claim Enter', 0, m.Result);
+  AssertEquals('its key handler also leaves Enter alone', VK_RETURN, TBoxX(FBox).DoKeyKept(VK_RETURN));
+  FBox.Perform(LM_KEYDOWN, VK_RETURN, 0);
+  FBox.Perform(LM_KEYUP, VK_RETURN, 0);
+  AssertEquals('the form activates the default button', 1, FChanges);
 end;
 
 procedure TSearchBoxTest.TestTheButtonSearches;

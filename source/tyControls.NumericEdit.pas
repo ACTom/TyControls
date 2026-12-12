@@ -790,10 +790,10 @@ begin
   if ReadOnly or (ADelta = 0) then Exit;
   prev := Value;
   next := ClampVal(prev + ADelta);
-  { VCL TNumberBox's wrap: a step that cannot move -- the value is at that end -- goes to the
-    other end. }
-  if FWrap and (FMaxValue > FMinValue) and SameValue(next, prev) then
-    if ADelta > 0 then next := FMinValue else next := FMaxValue;
+  { A step from a boundary wraps. An interior step may round to the current value. }
+  if FWrap and (FMaxValue > FMinValue) then
+    if (ADelta > 0) and (prev >= FMaxValue) then next := FMinValue
+    else if (ADelta < 0) and (prev <= FMinValue) then next := FMaxValue;
   Value := next;
   { The arrows are the user editing, exactly like typing -- and the Value write above went
     through the published Text setter, whose contract is to CLEAR Modified. }
