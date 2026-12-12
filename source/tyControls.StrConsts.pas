@@ -776,6 +776,10 @@ resourcestring
   rsTyWindowMenuMaximize = 'Ma&ximize';
   rsTyWindowMenuClose    = '&Close';
 
+  // --- Value list editor: default column titles ---
+  rsTyValueListKeyTitle = 'Key';
+  rsTyValueListValueTitle = 'Value';
+
   // --- Property grid: a value the grid could not write back ---
   // %s = the text the user entered, %s = the property's name.
   rsTyPropGridInvalidValue = '''%s'' is not a valid value for %s';

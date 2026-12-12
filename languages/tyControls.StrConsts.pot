@@ -2500,6 +2500,14 @@ msgstr ""
 msgid "Names follows the Collection while AutoFill is True. Set AutoFill to False to edit Names."
 msgstr ""
 
+#: tycontrols.strconsts.rstyvaluelistkeytitle
+msgid "Key"
+msgstr ""
+
+#: tycontrols.strconsts.rstyvaluelistvaluetitle
+msgid "Value"
+msgstr ""
+
 #: tycontrols.strconsts.rstyvolumecaption
 #, object-pascal-format
 msgid "%0:s (%1:s)"

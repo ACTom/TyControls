@@ -183,7 +183,17 @@ type
       关掉之后滑块照样跟手、`OnScroll(scTrack)` 照样发,但 `Position`/`OnChange`
       推迟到松手;方向键、翻页、滚轮不受影响(它们是离散步,原生滚动条也不推迟)。
       出厂**开**:滚动条一直就是实时滚的,出厂值描述现状,不改现状。 }
-    goThumbTracking
+    goThumbTracking,
+    { #462: the cell editor stays open on the cursor's cell while the grid has the focus --
+      no F2, double click or first key to start it. **Appended at the end** (see the
+      ordinal rule above). An own bit, read by EditorAlwaysShown. It opens only where an
+      editor can (ReadOnly, a read-only cell or column, OnCanEditCell and the editor kinds
+      that have no resident editor -- check box, rating, colour -- keep it closed), follows
+      the cursor, and never takes the focus from outside the grid: with the focus elsewhere
+      the edit is closed as before, and it opens again when the focus comes back. Off by
+      default: the behaviour is new. A TTyDrawGrid has no cursor and no editor, so it has
+      nothing to keep open (as goEditing and goTabs have nothing to act on there). }
+    goAlwaysShowEditor
   );
   TTyGridOptions = set of TTyGridOption;
 
@@ -382,6 +392,11 @@ type
     FUseCellDisplay: Boolean;
     FColor:      TTyColor;
     FLayout:     TTextLayout;
+    { #488 }
+    FTextColor:      TTyColor;
+    FFontStyle:      TFontStyles;
+    FTitleTextColor: TTyColor;
+    FTitleFontStyle: TFontStyles;
     FValueChecked:   string;
     FValueUnchecked: string;
     { #343: GroupIndex + 1, so that a column not yet through its constructor -- the header
@@ -402,6 +417,10 @@ type
     procedure SetCellDisplay(AValue: TTyGridCellDisplay);
     procedure SetColor(AValue: TTyColor);
     procedure SetLayout(AValue: TTextLayout);
+    procedure SetTextColor(AValue: TTyColor);
+    procedure SetFontStyle(AValue: TFontStyles);
+    procedure SetTitleTextColor(AValue: TTyColor);
+    procedure SetTitleFontStyle(AValue: TFontStyles);
     procedure SetSortKind(AValue: TTyGridSortKind);
     procedure SetAggregate(AValue: TTyGridAggregate);
     procedure SetAggregateFormat(const AValue: string);
@@ -469,6 +488,20 @@ type
       越靠后越具体。列色不算 HasExplicitBackground —— 它是一整列的背景基调,
       不该像用户手工标黄的那一格那样去压住焦点格底色。 }
     property Color: TTyColor read FColor write SetColor default 0;
+    { #488: the column's text colour and font style (VCL's and LCL's TColumn.Font) -- views
+      of the cell style: the theme's ink and weight stay unless these say otherwise.
+      TextColor 0 (the default) = the theme's; FontStyle is added to the theme's weight
+      (bold) and drawn with it (italic, underline, strike-out). After the theme, the
+      alternate rows and the column colour, before a row's or a cell's own colour and
+      OnGetCellStyle; a selected cell still takes the selection's ink. }
+    property TextColor: TTyColor read FTextColor write SetTextColor default 0;
+    property FontStyle: TFontStyles read FFontStyle write SetFontStyle default [];
+    { #488: the same for the column's title (VCL's and LCL's TColumn.Title.Font), over the
+      header section's style (its hover, pressed, sorted and filtered looks included);
+      OnGetHeaderStyle still has the last word. }
+    property TitleTextColor: TTyColor read FTitleTextColor write SetTitleTextColor default 0;
+    property TitleFontStyle: TFontStyles read FTitleFontStyle write SetTitleFontStyle
+      default [];
     { 整列的**垂直**对齐(Alignment 管水平)。对标 LCL TGridColumn.Layout
       (grids.pas:617)。从前 VAlign 在 CellAppearance 里写死 tlCenter,
       要改只能接 OnGetCellStyle —— 而 WordWrap 的长文本列想顶端对齐是常事。 }
@@ -1190,6 +1223,7 @@ type
     FLastTopRow:       Integer;
     function  GetColWidths(ACol: Integer): Integer;
     procedure SetColWidths(ACol, AValue: Integer);
+    function  GetColCount: Integer;
     function  GetDefaultColWidth: Integer;
     procedure SetDefaultColWidth(AValue: Integer);
     function  GetLeftCol: Integer;
@@ -1451,6 +1485,12 @@ type
     procedure SetOptEditing(AValue: Boolean); virtual;
     function  GetOptRowSelect: Boolean; virtual;
     procedure SetOptRowSelect(AValue: Boolean); virtual;
+    { #488: ColCount's write. The base adds columns at the end (DefaultColWidth wide) or
+      deletes the last ones; TTyStringGrid moves their cells with them. }
+    procedure SetColCount(AValue: Integer); virtual;
+    { #462: Options has just changed (SetOptions, after every bit is in place). The base
+      does nothing; TTyStringGrid opens the editor goAlwaysShowEditor keeps open. }
+    procedure OptionsChanged; virtual;
     { goScrollKeepVisible:滚动落定之后把光标拖进新视口。基类没有光标,空实现。 }
     procedure KeepCursorVisible; virtual;
     { 逐格属性查询。基类没有属性存储,恒 nil;TTyStringGrid 改写。 }
@@ -1515,6 +1555,15 @@ type
       不会出现"手拖到 60 是下限、代码写 10 却进去了"。列下标越界不抛异常,
       读回 0、写则忽略(与本单元其余钳制同一条纪律)。 }
     property ColWidths[ACol: Integer]: Integer read GetColWidths write SetColWidths;
+    { #488: how many columns there are -- Header.Columns.Count, LCL's name. Every column
+      counts, the frozen ones (FixedCols, FixedColsRight) too: they hold data here. LCL's
+      ColCount also counts its fixed title column, which here is no column at all (the
+      indicator, ShowIndicator / ShowRowNumbers), so an LCL index ACol is ACol - FixedCols
+      here when LCL's fixed column is that title column. Written, it adds columns at the
+      end, DefaultColWidth wide, or drops the last ones (a string grid drops their cells as
+      well). Public, not published: the columns are written to the form file as
+      Header.Columns. }
+    property ColCount: Integer read GetColCount write SetColCount;
     { 视口里现在装得下几列 —— VisibleRowCount 的列轴对偶(LCL grids.pas:1300)。
       按**看得见的像素**算:横向滚到一半的那一列也算在内,与行那边一致。
       冻结列恒可见,一律计入。 }
@@ -2399,6 +2448,9 @@ type
     function DisplayCellText(ACol, ARow: Integer): string; virtual;
     { 该格要不要画文字。自己画图形的格返回 False。 }
     function ShouldDrawCellText(ACol, ARow: Integer): Boolean; virtual;
+    { #489: device px the cell's text keeps clear of at its trailing (reading-end) side --
+      a button drawn there. 0 by default. }
+    function CellTextTrailingReserve(ACol, ARow: Integer): Integer; virtual;
     { 给宿主一次完全接管该格绘制的机会(问 OnDrawCell);返回 True 表示已被接管。 }
     function DoDrawCell(P: TTyPainter; ACol, ARow: Integer): Boolean; virtual;
     procedure RenderCells(P: TTyPainter; const M: TTyGridMetrics;
@@ -2713,6 +2765,17 @@ type
       for another control closes before the edit ends, so "not editing" alone would hold
       there, but the flag does not depend on the order a widgetset closes things in. }
     FPickEndedTheEdit: Boolean;
+    { #462 goAlwaysShowEditor. FAutoOpening: the editor being opened is the one the option
+      keeps open (a descendant answers CanEditCell for it, OpeningAlwaysShownEditor).
+      FPressOpensEditor: a press on a cell is under way, and its release opens the editor
+      (MouseUp) -- the moves of a drag-select do not open and close it on every cell.
+      FInPress: MouseDown is running; the focus it gives the grid is not an entry that opens
+      the editor on the cell being left (DoEnter). FAutoEditorHold: HoldAlwaysShownEditor's
+      count. }
+    FAutoOpening: Boolean;
+    FPressOpensEditor: Boolean;
+    FInPress: Boolean;
+    FAutoEditorHold: Integer;
     FOnGetPickList: TTyGridGetPickListEvent;
     FOnCreateEditLink: TTyGridCreateEditLinkEvent;
     FOnClipboardCopy:  TTyGridClipboardEvent;
@@ -3435,6 +3498,8 @@ type
     { Tab's cell-to-cell move (goTabs). False at the last cell (the first with ABack), where
       Tab leaves the grid, as in LCL. }
     function TabMove(ABack: Boolean): Boolean;
+    { MoveCursor's work; MoveCursor adds the editor goAlwaysShowEditor keeps open (#462). }
+    procedure PlaceCursor(ACol, ARow: Integer);
     function  EditorTargetRect: TRect;
     function  CellKey(ACol, ARow: Integer): string;
     function  GetCells(ACol, ARow: Integer): string;
@@ -3484,6 +3549,36 @@ type
     { #139: Enter in the cell editor goes on to the next row, as Enter on the grid does.
       False: it only writes the cell, and the cursor stays (the DB grid's record). }
     function EnterInTheEditorMovesDown: Boolean; virtual;
+    { #462 goAlwaysShowEditor.
+      ShowAlwaysShownEditor opens the editor on the cursor's cell when the option keeps one
+      open there and none is: while the grid itself holds the focus, or, with AFollowing, when
+      the edit that was just open on the cell the cursor left follows it (its editor held the
+      focus, and closing it handed the focus away). It never opens one that would take the
+      focus from outside the grid. Called after every gesture that can close the editor --
+      a move, a press, a key, Esc, Enter, a pick, the focus coming back.
+      HoldAlwaysShownEditor / ReleaseAlwaysShownEditor (counted) keep it from opening
+      meanwhile: the DB grid holds it while its data link reports a change, and opens it
+      once the record is settled.
+      OpeningAlwaysShownEditor is True while it opens one: the DB grid leaves the dataset
+      browsing until the first change (EditedTextChanged), as LCL's grid does. }
+    procedure ShowAlwaysShownEditor(AFollowing: Boolean);
+    procedure HoldAlwaysShownEditor;
+    procedure ReleaseAlwaysShownEditor;
+    property OpeningAlwaysShownEditor: Boolean read FAutoOpening;
+    { #462: the user has changed what the open editor holds -- every editor's change, before
+      OnEditChange. The default does nothing; the DB grid puts the dataset in dsEdit here
+      when the editor opened without (OpeningAlwaysShownEditor). }
+    procedure EditedTextChanged; virtual;
+    { #463: the texts AutoFitColumn measures in column ACol, besides its title: the cells
+      written to it (the store is sparse, so a million empty rows cost nothing). A grid whose
+      cells live elsewhere lists its own -- the DB grid, the records in its window. }
+    procedure CollectColumnTexts(ACol: Integer; ATexts: TStrings); virtual;
+    { #463: the width (logical px) that fits column ACol's title and CollectColumnTexts in
+      the cell and header fonts, with the cell's padding -- what AutoFitColumn gives it. }
+    function ContentFitWidth(ACol: Integer): Integer;
+    { #462: the focus has come to the grid: the editor goAlwaysShowEditor keeps open. }
+    procedure DoEnter; override;
+    procedure OptionsChanged; override;
     function  GetCellText(ACol, ARow: Integer): string; override;
     procedure RenderCells(P: TTyPainter; const M: TTyGridMetrics;
       const AFrame: TTyStyleSet); override;
@@ -3585,6 +3680,9 @@ type
     procedure SetOptEditing(AValue: Boolean); override;
     function  GetOptRowSelect: Boolean; override;
     procedure SetOptRowSelect(AValue: Boolean); override;
+    { #488: the cells of the columns dropped go with them (RemoveCols), so a column added
+      again is empty; columns added go through InsertCols. }
+    procedure SetColCount(AValue: Integer); override;
     procedure KeepCursorVisible; override;
     function  FAttrs2Find(ACol, ARow: Integer): TTyGridCellAttr; override;
     function  ShouldDrawCellText(ACol, ARow: Integer): Boolean; override;
@@ -3640,6 +3738,12 @@ type
     function  CheckBoxRect(ACol, ARow: Integer): TRect;
     { 省略号按钮的矩形(贴格右缘)。不是省略号格时返回空矩形;与绘制同源。 }
     function  EllipsisRect(ACol, ARow: Integer): TRect;
+    { #489: does this gekEllipsis cell show its button? Every row by default (the string
+      grid's look); the DB grid shows it in the current cell only, as LCL's and VCL's do.
+      EllipsisRect is empty where it answers False, so the paint and the click agree. }
+    function  ShowsEllipsisButton(ACol, ARow: Integer): Boolean; virtual;
+    { #489: a cell that shows its ellipsis button keeps its text clear of it. }
+    function  CellTextTrailingReserve(ACol, ARow: Integer): Integer; override;
     procedure RenderEllipsisCell(P: TTyPainter; ACol, ARow: Integer;
       const AFrame: TTyStyleSet); virtual;
     procedure RenderCheckCell(P: TTyPainter; ACol, ARow: Integer;
@@ -3953,6 +4057,9 @@ type
       只量已写过的格,所以百万行空表也不会扫全表。 }
     procedure AutoFitColumn(ACol: Integer);
     procedure AutoFitColumnWidth(ACol: Integer); override;
+    { #463: every visible column fitted to its content, as AutoFitColumn fits one -- LCL's
+      TCustomStringGrid.AutoSizeColumns. }
+    procedure AutoSizeColumns;
 
     { 清空全部单元格内容(不动行列结构)。 }
     procedure ClearCells;
@@ -4497,6 +4604,11 @@ type
       读 = Editing;写 True = BeginEdit,写 False = EndEdit(True)(提交)。
       工具栏按钮 / Action 要绑的正是这么一个可写属性 —— 从前只有一读一双方法。 }
     property  EditorMode: Boolean read GetEditorMode write SetEditorMode;
+    { #462: does goAlwaysShowEditor keep an editor open here now? The option is on, the grid
+      is editable (not ReadOnly), enabled and not in the designer, and has cells. Whether a
+      given cell gets one is still the cell's (CanEditCell, its editor kind). LCL's name
+      (grids.pas, TCustomGrid.EditorAlwaysShown). }
+    function  EditorAlwaysShown: Boolean;
     { 光标所在那一列的列对象(没有列时 nil)。LCL grids.pas:1291。
       从前得写 TTyGridColumn(Grid.Header.Columns.Items[Grid.Col]),而干这件事的
       现成助手 GridColumn 在 protected 段里,宿主够不着。 }
@@ -5775,6 +5887,34 @@ begin
   FUseCellDisplay := True;    { 见 SetEditorKind:写过就算设过 }
 end;
 
+procedure TTyGridColumn.SetTextColor(AValue: TTyColor);
+begin
+  if FTextColor = AValue then Exit;
+  FTextColor := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetFontStyle(AValue: TFontStyles);
+begin
+  if FFontStyle = AValue then Exit;
+  FFontStyle := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetTitleTextColor(AValue: TTyColor);
+begin
+  if FTitleTextColor = AValue then Exit;
+  FTitleTextColor := AValue;
+  ColumnChanged;
+end;
+
+procedure TTyGridColumn.SetTitleFontStyle(AValue: TFontStyles);
+begin
+  if FTitleFontStyle = AValue then Exit;
+  FTitleFontStyle := AValue;
+  ColumnChanged;
+end;
+
 procedure TTyGridColumn.SetColor(AValue: TTyColor);
 begin
   if FColor = AValue then Exit;
@@ -5834,6 +5974,10 @@ begin
   begin
     FColor := TTyGridColumn(ASource).Color;
     FLayout := TTyGridColumn(ASource).Layout;
+    FTextColor := TTyGridColumn(ASource).TextColor;            { #488 }
+    FFontStyle := TTyGridColumn(ASource).FontStyle;
+    FTitleTextColor := TTyGridColumn(ASource).TitleTextColor;
+    FTitleFontStyle := TTyGridColumn(ASource).TitleFontStyle;
     FValueChecked := TTyGridColumn(ASource).ValueChecked;
     FValueUnchecked := TTyGridColumn(ASource).ValueUnchecked;
     FEditorKind := TTyGridColumn(ASource).EditorKind;
@@ -6282,6 +6426,31 @@ begin
   FDefaultColWidthExplicit := True;   { 写过就算钉住,哪怕写的正好是回落值 }
   if FDefaultColWidth = AValue then Exit;
   FDefaultColWidth := AValue;
+end;
+
+function TTyCustomGrid.GetColCount: Integer;
+begin
+  Result := FHeader.Columns.Count;
+end;
+
+procedure TTyCustomGrid.SetColCount(AValue: Integer);
+var
+  c: TTyColumn;
+begin
+  if AValue < 0 then AValue := 0;
+  if AValue = FHeader.Columns.Count then Exit;
+  FHeader.Columns.BeginUpdate;
+  try
+    while FHeader.Columns.Count > AValue do FHeader.Columns.Delete(FHeader.Columns.Count - 1);
+    while FHeader.Columns.Count < AValue do
+    begin
+      c := FHeader.Columns.Add;
+      c.Width := GetDefaultColWidth;
+    end;
+  finally
+    FHeader.Columns.EndUpdate;
+  end;
+  Invalidate;
 end;
 
 function TTyCustomGrid.GetColWidths(ACol: Integer): Integer;
@@ -6800,6 +6969,11 @@ begin
   ClearTextCache;
   InvalidateSurface;
   Invalidate;
+  OptionsChanged;   { #462 }
+end;
+
+procedure TTyCustomGrid.OptionsChanged;
+begin
 end;
 
 { 基类没有 ReadOnly / SelectionMode 这两个概念,答的是**基类的事实**:
@@ -8659,6 +8833,13 @@ begin
       Result.Background.Kind := tfkSolid;
       Result.Background.Color := TTyGridColumn(col).Color;
     end;
+    { #488: the column's ink and font style, at the same rank as its colour }
+    if col is TTyGridColumn then
+    begin
+      if TTyGridColumn(col).TextColor <> 0 then Result.TextColor := TTyGridColumn(col).TextColor;
+      if TTyGridColumn(col).FontStyle <> [] then
+        Result.FontWeight := TyFontWeightWithStyle(Result.FontWeight, TTyGridColumn(col).FontStyle);
+    end;
   end;
 
   { 逐格**持久**外观(Colors[c,r] / TextColors[c,r] / RowColor[r] 落在属性存储里)。
@@ -10364,6 +10545,13 @@ begin
     hdrFontName := hdrS.FontName;
     hdrFontSize := ResolveFontSize(hdrS);
     hdrFontWeight := hdrS.FontWeight;
+    { #488: the column title's own ink and font style; the host's hook still has the last word }
+    if col is TTyGridColumn then
+    begin
+      if TTyGridColumn(col).TitleTextColor <> 0 then hdrInk := TTyGridColumn(col).TitleTextColor;
+      if TTyGridColumn(col).TitleFontStyle <> [] then
+        hdrFontWeight := TyFontWeightWithStyle(hdrFontWeight, TTyGridColumn(col).TitleFontStyle);
+    end;
     if Assigned(FOnGetHeaderStyle) then
     begin
       FOnGetHeaderStyle(Self, i, hdrBg, hdrInk, hdrFontName, hdrFontSize, hdrFontWeight);
@@ -11933,6 +12121,11 @@ begin
   Result := GetCellText(ACol, ARow);
 end;
 
+function TTyCustomDrawGrid.CellTextTrailingReserve(ACol, ARow: Integer): Integer;
+begin
+  Result := 0;
+end;
+
 function TTyCustomDrawGrid.ShouldDrawCellText(ACol, ARow: Integer): Boolean;
 begin
   Result := True;
@@ -12055,6 +12248,7 @@ begin
         深层节点的文字该被截断就截断,不该反过来把列撑宽。 }
       if (FTreeColumn >= 0) and (colIdx = FTreeColumn) then
         Inc(textR.Left, TreeContentLeft(colIdx, dataRow));
+      Dec(textR.Right, CellTextTrailingReserve(colIdx, dataRow));   { #489 }
       textR := ToScreenRect(textR);
       if textR.Right <= textR.Left then Continue;
 
@@ -13609,6 +13803,18 @@ end;
 
 procedure TTyCustomStringGrid.MoveCursor(ACol, ARow: Integer);
 var
+  wasEditing: Boolean;
+begin
+  wasEditing := FEditing;
+  PlaceCursor(ACol, ARow);
+  { #462: the editor follows the cursor -- or comes back on the cell the cursor stayed on
+    (OnSelectCell refused the move), as LCL's MoveNextSelectable reopens it "whether or not
+    a movement was valid". A press opens it on its release instead (MouseUp). }
+  ShowAlwaysShownEditor(wasEditing);
+end;
+
+procedure TTyCustomStringGrid.PlaceCursor(ACol, ARow: Integer);
+var
   canSel, wasGroup: Boolean;
   oldCol, oldRow: Integer;
 begin
@@ -13688,6 +13894,10 @@ var
   gPath: string;
   onMark: Boolean;
 begin
+  { #462: see the fields. }
+  FInPress := True;
+  FPressOpensEditor := False;
+  try
   { #48. A press on the grid first leaves the edited cell, the way moving to another cell
     does: a valid value is committed and the gesture goes on; one OnValidateCell refuses
     keeps the editor where it is and the whole gesture is dropped -- the base class's half
@@ -13877,6 +14087,8 @@ begin
       闸只罩住**这一次** MoveCursor —— 键盘导航仍然要滚,LCL 的这个标志
       管的也只是点击。 }
     FSuppressScrollIntoView := goDontScrollPartCell in Options;
+    { #462: the editor goAlwaysShowEditor keeps open comes on the release (MouseUp). }
+    FPressOpensEditor := True;
     try
       MoveCursor(hit.Col, hit.Row);
     finally
@@ -13904,6 +14116,9 @@ begin
 
     if Assigned(OnClickCell) then OnClickCell(Self, hit.Col, hit.Row);
   end;
+  finally
+    FInPress := False;
+  end;
 end;
 
 
@@ -13915,6 +14130,7 @@ var
   gcols: TTyIntArray;
   gc: TTyGridColumn;
 begin
+  try
   if FGestureRefused then
   begin
     FGestureRefused := False;   { the release of a refused press ends nothing it never began }
@@ -14008,6 +14224,15 @@ begin
   end;
   FCellPress := False;
   inherited MouseUp(Button, Shift, X, Y);
+  finally
+    { #462: whatever the press did -- moved the cursor, sorted, dragged a column -- the editor
+      goAlwaysShowEditor keeps open is back on the cursor's cell once it is over. }
+    if Button = mbLeft then
+    begin
+      FPressOpensEditor := False;
+      ShowAlwaysShownEditor(False);
+    end;
+  end;
 end;
 
 function TTyCustomStringGrid.EditorMinFor(ACol: Integer): Integer;
@@ -14237,6 +14462,8 @@ begin
   if (FSelChanges = changes) and ((FCol <> c0) or (FRow <> w0)
      or not EqualRect(r0, ActiveSelectionRect) or (n0 <> Length(FSelRects))) then
     SelectionChanged;
+  { #462: a key on the grid itself (the cell had no editor, or the key closed it) }
+  ShowAlwaysShownEditor(False);
 end;
 
 procedure TTyCustomStringGrid.NavKeyDown(var Key: Word; Shift: TShiftState);
@@ -17665,6 +17892,7 @@ begin
     went on writing into the read-only grid. }
   if FReadOnly and FEditing then EndEdit(False);
   Invalidate;   // the fill handle goes with it
+  if not FReadOnly then ShowAlwaysShownEditor(False);   { #462 }
 end;
 
 function TTyCustomStringGrid.GetOptRowSelect: Boolean;
@@ -18510,6 +18738,7 @@ var
 begin
   Result := Rect(0, 0, 0, 0);
   if EditorKindFor(ACol, ARow) <> gekEllipsis then Exit;
+  if not ShowsEllipsisButton(ACol, ARow) then Exit;   { #489 }
   r := CellVisibleRect(ACol, ARow);
   if IsRectEmpty(r) then Exit;
   box := (r.Bottom - r.Top) - ScaleI(4);
@@ -18523,6 +18752,21 @@ end;
 
 { 画省略号按钮。样式走 TyGridButton(与按钮单元格同一个键 —— 它们在视觉上
   本来就该是同一种东西),点在上面的态由 FPressedBtn 记。 }
+function TTyCustomStringGrid.ShowsEllipsisButton(ACol, ARow: Integer): Boolean;
+begin
+  Result := True;
+end;
+
+function TTyCustomStringGrid.CellTextTrailingReserve(ACol, ARow: Integer): Integer;
+var
+  r: TRect;
+begin
+  Result := inherited CellTextTrailingReserve(ACol, ARow);
+  if EditorKindFor(ACol, ARow) <> gekEllipsis then Exit;
+  r := EllipsisRect(ACol, ARow);
+  if not IsRectEmpty(r) then Result := Result + (r.Right - r.Left) + ScaleI(2);
+end;
+
 procedure TTyCustomStringGrid.RenderEllipsisCell(P: TTyPainter; ACol, ARow: Integer;
   const AFrame: TTyStyleSet);
 var
@@ -19524,6 +19768,15 @@ begin
   end;
 end;
 
+procedure TTyCustomStringGrid.SetColCount(AValue: Integer);
+begin
+  if AValue < 0 then AValue := 0;
+  if AValue > Header.Columns.Count then
+    InsertCols(Header.Columns.Count, AValue - Header.Columns.Count)
+  else if AValue < Header.Columns.Count then
+    RemoveCols(AValue, Header.Columns.Count - AValue);
+end;
+
 procedure TTyCustomStringGrid.InsertCols(ACol, ACount: Integer);
 var
   i: Integer;
@@ -20009,9 +20262,56 @@ begin
 end;
 
 procedure TTyCustomStringGrid.AutoFitColumn(ACol: Integer);
+begin
+  if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
+  { 走 ColWidths:网格级的 MinColWidth/MaxColWidth 也管自适应(#127),与拖动同规则。 }
+  ColWidths[ACol] := ContentFitWidth(ACol);
+  UpdateScrollBars;
+  Invalidate;
+end;
+
+procedure TTyCustomStringGrid.AutoSizeColumns;
+var
+  i: Integer;
+begin
+  BeginUpdate;
+  try
+    for i := 0 to Header.Columns.Count - 1 do
+      if TTyColumn(Header.Columns.Items[i]).Visible then AutoFitColumn(i);
+  finally
+    EndUpdate;
+  end;
+end;
+
+procedure TTyCustomStringGrid.CollectColumnTexts(ACol: Integer; ATexts: TStrings);
+var
+  keys: TStringList;
+  i, sep, c, r: Integer;
+  k: string;
+begin
+  { 只量**写过的**格 —— 稀疏存储让百万行空表也只走几条记录,不必扫全表。 }
+  keys := TStringList.Create;
+  try
+    SnapshotCellKeys(keys);
+    for i := 0 to keys.Count - 1 do
+    begin
+      k := keys[i];
+      sep := Pos(':', k);
+      c := StrToIntDef(Copy(k, 1, sep - 1), -1);
+      if c <> ACol then Continue;
+      r := StrToIntDef(Copy(k, sep + 1, MaxInt), -1);
+      ATexts.Add(GetCellText(ACol, r));
+    end;
+  finally
+    keys.Free;
+  end;
+end;
+
+function TTyCustomStringGrid.ContentFitWidth(ACol: Integer): Integer;
 var
   bmp: TBGRABitmap;
   cSty, hSty: TTyStyleSet;
+  texts: TStringList;
 
   function TextW(const AText: string; const AStyle: TTyStyleSet): Integer;
   begin
@@ -20022,46 +20322,32 @@ var
   end;
 
 var
-  widest, w, i, sep, c, r: Integer;
-  k: string;
-  keys: TStringList;
+  widest, w, i: Integer;
 begin
+  Result := 0;
   if (ACol < 0) or (ACol >= Header.Columns.Count) then Exit;
   { 1x1 的临时位图只用来量文字 —— 不需要画布,也不需要窗口句柄。 }
   bmp := TBGRABitmap.Create(1, 1);
+  texts := TStringList.Create;
   try
     cSty := GridPart('TyGridCell', []);
     hSty := GridPart('TyGridHeader', []);
 
     widest := TextW(TTyColumn(Header.Columns.Items[ACol]).Text, hSty);
-
-    { 只量**写过的**格 —— 稀疏存储让百万行空表也只走几条记录,不必扫全表。 }
-    keys := TStringList.Create;
-    try
-      SnapshotCellKeys(keys);
-      for i := 0 to keys.Count - 1 do
-      begin
-        k := keys[i];
-        sep := Pos(':', k);
-        c := StrToIntDef(Copy(k, 1, sep - 1), -1);
-        if c <> ACol then Continue;
-        r := StrToIntDef(Copy(k, sep + 1, MaxInt), -1);
-        w := TextW(GetCellText(ACol, r), cSty);
-        if w > widest then widest := w;
-      end;
-    finally
-      keys.Free;
+    CollectColumnTexts(ACol, texts);
+    for i := 0 to texts.Count - 1 do
+    begin
+      w := TextW(texts[i], cSty);
+      if w > widest then widest := w;
     end;
   finally
+    texts.Free;
     bmp.Free;
   end;
 
   { 加上左右内边距与一点余量,再换回逻辑像素。 }
   widest := widest + ScaleI(cSty.Padding.Left + cSty.Padding.Right) + ScaleI(8);
-  { 走 ColWidths:网格级的 MinColWidth/MaxColWidth 也管自适应(#127),与拖动同规则。 }
-  ColWidths[ACol] := UnscaleI(widest);
-  UpdateScrollBars;
-  Invalidate;
+  Result := UnscaleI(widest);
 end;
 
 { ---- 分组 ----------------------------------------------------------------- }
@@ -21381,7 +21667,16 @@ end;
 procedure TTyCustomStringGrid.CaptureChanged;
 begin
   inherited CaptureChanged;
-  if not FReleasingLeft and (GetCaptureControl <> Self) then CancelChipPress;
+  if not FReleasingLeft and (GetCaptureControl <> Self) then
+  begin
+    CancelChipPress;
+    { #462: a press whose release will not come opens the editor it put off now. }
+    if FPressOpensEditor then
+    begin
+      FPressOpensEditor := False;
+      ShowAlwaysShownEditor(False);
+    end;
+  end;
 end;
 
 procedure TTyCustomStringGrid.DoContextPopup(MousePos: TPoint; var Handled: Boolean);
@@ -25236,6 +25531,66 @@ begin
   else EndEdit(True);      { LCL 的 EditorMode := False 是提交,不是丢弃 }
 end;
 
+{ ---- #462 goAlwaysShowEditor -------------------------------------------------------- }
+
+function TTyCustomStringGrid.EditorAlwaysShown: Boolean;
+begin
+  Result := (goAlwaysShowEditor in Options) and not FReadOnly and IsEnabled
+    and not (csDesigning in ComponentState)
+    and (Header.Columns.Count > 0) and (RowCount > 0);
+end;
+
+procedure TTyCustomStringGrid.ShowAlwaysShownEditor(AFollowing: Boolean);
+begin
+  { A press opens it on its release (MouseUp), not under the drag that may follow. }
+  if (FAutoEditorHold > 0) or FAutoOpening or FPressOpensEditor or FEditing or FEndingEdit
+     or FGroupFocused then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  if not EditorAlwaysShown then Exit;
+  { Never from outside: the grid's own focus opens one, or the edit that held it follows the
+    cursor. A grid that does not have the focus keeps its cells as they are drawn. }
+  if not AFollowing and not (HandleAllocated and Focused) then Exit;
+  if (FCol < 0) or (FCol >= Header.Columns.Count) or (FRow < 0) or (FRow >= RowCount) then
+    Exit;
+  { No editor to keep open: a check box toggles and the stars are set by a click, and a colour
+    cell runs a modal dialog -- opening that on every move would be a dialog on every move. }
+  if EditorKindFor(FCol, FRow) in [gekNone, gekCheckBox, gekRating, gekColor] then Exit;
+  FAutoOpening := True;
+  try
+    BeginEdit(FCol, FRow);
+  finally
+    FAutoOpening := False;
+  end;
+end;
+
+procedure TTyCustomStringGrid.HoldAlwaysShownEditor;
+begin
+  Inc(FAutoEditorHold);
+end;
+
+procedure TTyCustomStringGrid.ReleaseAlwaysShownEditor;
+begin
+  if FAutoEditorHold > 0 then Dec(FAutoEditorHold);
+end;
+
+procedure TTyCustomStringGrid.EditedTextChanged;
+begin
+end;
+
+procedure TTyCustomStringGrid.DoEnter;
+begin
+  inherited DoEnter;
+  { A press gives the grid the focus on its way to another cell: its release opens the
+    editor there (MouseUp), not on the cell being left. }
+  if not FInPress then ShowAlwaysShownEditor(False);
+end;
+
+procedure TTyCustomStringGrid.OptionsChanged;
+begin
+  inherited OptionsChanged;
+  ShowAlwaysShownEditor(False);
+end;
+
 function TTyCustomStringGrid.GetSelectedColumn: TTyGridColumn;
 begin
   Result := GridColumn(FCol);
@@ -25745,12 +26100,14 @@ procedure TTyCustomStringGrid.AnyEditorChanged(Sender: TObject);
 begin
   { #168:每一种编辑器的改动都是 OnEditChange —— 从前只有文本框那一个(文本、数字、密码)
     接了线。文字取 PendingEditText,与提交时读的同一个口径。 }
+  if FEditing then EditedTextChanged;   { #462 }
   if FEditing and Assigned(FOnEditChange) then
     FOnEditChange(Self, FEditCol, FEditRow, PendingEditText);
 end;
 
 procedure TTyCustomStringGrid.EditorTextChanged(Sender: TObject);
 begin
+  if FEditing then EditedTextChanged;   { #462 }
   if FEditing and Assigned(FOnEditChange) then
     FOnEditChange(Self, FEditCol, FEditRow, FEditor.Text);
 end;
@@ -25794,8 +26151,23 @@ var
   want, limit: Integer;
   rd: TRect;
   gcol: TTyGridColumn;   { 别叫 col —— 与网格的 Col 属性撞名 }
+  btn: TRect;
 begin
   Result := ARect;
+  { #462: an editor that stays open (goAlwaysShowEditor) leaves a gekEllipsis cell its '…'
+    button, on the reading end; covered, the button of the current cell -- the one the user
+    is on -- could never be clicked. }
+  if EditorAlwaysShown and (EditorKindFor(ACol, ARow) = gekEllipsis) then
+  begin
+    btn := EllipsisRect(ACol, ARow);
+    if not IsRectEmpty(btn) then
+    begin
+      rd := ToReadingRect(Result);
+      rd.Right := ToReadingRect(btn).Left - ScaleI(1);
+      if rd.Right > rd.Left then Result := ToScreenRect(rd);
+    end;
+    Exit;
+  end;
   want := FMinEditorWidth;
 
   if (ACol >= 0) and (ACol < Header.Columns.Count)
@@ -25894,7 +26266,13 @@ begin
   { 先把光标移过去 —— 编辑的永远是当前格,避免"编辑一格、高亮另一格"。 }
   if (ACol <> FCol) or (ARow <> FRow) then
   begin
-    MoveCursor(ACol, ARow);
+    { #462: this is the edit opening there; goAlwaysShowEditor's would be a second one. }
+    HoldAlwaysShownEditor;
+    try
+      MoveCursor(ACol, ARow);
+    finally
+      ReleaseAlwaysShownEditor;
+    end;
     if (FCol <> ACol) or (FRow <> ARow) then Exit;   { 被 OnSelectCell 否决 }
   end;
 
@@ -26343,7 +26721,11 @@ begin
     reason). Whether the list was open is read while the editor still shows, before the
     edit ends and hides it. }
   if fromList then FPickEndedTheEdit := True
-  else if HandleAllocated and CanFocus then SetFocus;
+  else
+  begin
+    if HandleAllocated and CanFocus then SetFocus;
+    ShowAlwaysShownEditor(True);   { #462 }
+  end;
 end;
 
 procedure TTyCustomStringGrid.PickEditorCloseUp(Sender: TObject);
@@ -26352,6 +26734,7 @@ begin
   FPickEndedTheEdit := False;
   { #59: a pick from the list ended the edit (PickEditorChange); the list is closed now. }
   if not FEditing and HandleAllocated and CanFocus then SetFocus;
+  ShowAlwaysShownEditor(True);   { #462 }
 end;
 
 procedure TTyCustomStringGrid.PickEditorExit(Sender: TObject);
@@ -26392,6 +26775,7 @@ begin
     if HandleAllocated and CanFocus then SetFocus;
     if TabMove(back) then
     begin
+      ShowAlwaysShownEditor(True);   { #462: the edit goes on in the next cell }
       Message.CharCode := VK_UNKNOWN;
       Exit(True);
     end;
@@ -26419,7 +26803,50 @@ end;
 
 procedure TTyCustomStringGrid.EditorKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
+
+  { #462: with the editor kept open (goAlwaysShowEditor) the grid's moves come through it, as
+    VCL's in-place editor sends them on (TInplaceEdit.KeyDown, ForwardMovement): Left / Home
+    at the start of the text, Right / End at its end -- all of it selected counts as both,
+    as LCL's TStringCellEditor counts it -- Ctrl+Home / Ctrl+End, PgUp / PgDn. Inside the
+    text they stay the editor's. }
+  function ForwardsToTheGrid: Boolean;
+  var
+    ed: TTyCustomEdit;
+    len: Integer;
+    atStart, atEnd: Boolean;
+  begin
+    Result := False;
+    if not EditorAlwaysShown or not (Sender is TTyCustomEdit) then Exit;
+    if ssAlt in Shift then Exit;
+    ed := TTyCustomEdit(Sender);
+    len := UTF8Length(ed.Text);
+    atStart := ed.SelStart = 0;
+    atEnd := ((ed.SelStart >= len) and (ed.SelLength = 0))
+      or ((ed.SelLength > 0) and (ed.SelLength = len));
+    case Key of
+      VK_PRIOR, VK_NEXT: Result := True;
+      VK_HOME: Result := (ssCtrl in Shift) or ((Shift = []) and atStart);
+      VK_END:  Result := (ssCtrl in Shift) or ((Shift = []) and atEnd);
+      VK_LEFT:  Result := (Shift = []) and atStart;
+      VK_RIGHT: Result := (Shift = []) and atEnd;
+    end;
+  end;
+
 begin
+  if ForwardsToTheGrid then
+  begin
+    if not TryEndEdit(True) then
+    begin
+      Key := 0;
+      ReportUnfilledMask;   { #67 }
+      Exit;
+    end;
+    if HandleAllocated and CanFocus then SetFocus;
+    KeyDown(Key, Shift);    { the grid's own key: it moves the cursor }
+    Key := 0;
+    ShowAlwaysShownEditor(True);
+    Exit;
+  end;
   case Key of
     { HandleAllocated 这道守卫别省:句柄没落地时 SetFocus 会抛异常。
       本文件其余十来处 SetFocus 都带着它,只有这两处漏了。 }
@@ -26430,12 +26857,17 @@ begin
                    if HandleAllocated and CanFocus then SetFocus;
                    { #139: and on to the next row, as Enter on the grid itself does. }
                    if EnterInTheEditorMovesDown then MoveCursor(FCol, RowStep(FRow, 1));
+                   { #462: at the last row, or on a grid whose Enter stays }
+                   ShowAlwaysShownEditor(True);
                  end
                  else
                    ReportUnfilledMask;   { #67 }
                end;
     VK_ESCAPE: begin EndEdit(False); Key := 0;
-                 if HandleAllocated and CanFocus then SetFocus; end;
+                 if HandleAllocated and CanFocus then SetFocus;
+                 { #462: Esc drops what was typed; the editor that stays shows the cell again,
+                   as LCL's and VCL's do. }
+                 ShowAlwaysShownEditor(True); end;
   end;
 end;
 
@@ -26461,6 +26893,7 @@ begin
   EndEdit(False);
   Key := 0;
   if HandleAllocated and CanFocus then SetFocus;
+  ShowAlwaysShownEditor(True);   { #462 }
 end;
 
 procedure TTyCustomStringGrid.PickEditorKeyDown(Sender: TObject; var Key: Word;
@@ -26487,6 +26920,7 @@ begin
   EndEdit(False);
   Key := 0;
   if HandleAllocated and CanFocus then SetFocus;
+  ShowAlwaysShownEditor(True);   { #462 }
 end;
 
 procedure TTyCustomStringGrid.EditorKeyPress(Sender: TObject; var Key: Char);
@@ -26606,6 +27040,7 @@ var
     w := ScaleI(StyleMetric('--grid-focus-ring-width', 0));
     if (w <= 0) or not FShowFocusCell or (FCol < 0) or (FRow < 0) then Exit;
     if FGroupFocused then Exit;     { #346: the group row shows the cursor itself }
+    if not IsActiveCell(FCol, FRow) then Exit;   { #490: a row-select DB grid has no cursor cell }
     if (FCol >= Header.Columns.Count) or not (Focused or not FHideSelectionWhenInactive) then Exit;
     ring := CellVisibleRect(FCol, FRow);
     if IsRectEmpty(ring) then Exit;

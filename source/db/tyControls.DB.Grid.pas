@@ -239,6 +239,10 @@ type
     FDefTitle: TCaption;
     FDefWidth: Integer;
     FDefAlignment: TAlignment;
+    { #463: the width dgAutoSizeColumns fitted the column to, logical px (0: none). It is the
+      column's default width while it is set, in place of the one DisplayWidth asks for, so
+      it is not written to a form file and the next layout keeps it. }
+    FFitWidth: Integer;
     function GetGrid: TTyCustomDBGrid;
     function GetTitle: TCaption;
     procedure SetTitle(const AValue: TCaption);
@@ -254,6 +258,8 @@ type
     function IsDisplayFormatStored: Boolean;
     procedure SetFieldName(const AValue: string);
     procedure ApplyDisplayFormat;
+    { #463: take AWidth as the column's fitted width (see FFitWidth). }
+    procedure FitTo(AWidth: Integer);
   protected
     function GetDisplayName: string; override;
     { Find the field in ADataSet (nil: none), push DisplayFormat to it when set, and give the
@@ -321,6 +327,14 @@ type
     FHeldCol, FHeldRow: Integer;
     FHeldText: string;
     FCommittingForData: Boolean;
+    { #463: dgAutoSizeColumns has fitted the columns since the dataset opened (LCL's
+      gsAutoSized): it fits them once per opening, and a column the user sizes afterwards
+      keeps its width. }
+    FAutoSized: Boolean;
+    { #462: UpdateData closed the open editor to write it before a post or a move the
+      dataset was asked for elsewhere (a Post from code, a shortcut): the editor
+      dgAlwaysShowEditor keeps open comes back when the dataset has done it. }
+    FEditorClosedForData: Boolean;
     { A gesture closed the editor itself before it moved the record (to tell a new record
       nobody typed into): a refused move still brings the editor back. }
     FEditorWasOpen: Boolean;
@@ -374,7 +388,18 @@ type
     procedure AddAutomaticColumns;
     procedure RemoveAutomaticColumns;
     procedure LinkColumns;
+    { #463: under dgAutoSizeColumns, once per opening of the dataset, every visible column
+      fitted to its title and the records in the window (LCL's UpdateAutoSizeColumns). }
+    procedure FitColumnsToContent;
+    procedure ForgetColumnFits;
     procedure CMGetDataLink(var Message: TLMessage); message CM_GETDATALINK;
+    { #488 }
+    function GetSelectedField: TField;
+    procedure SetSelectedField(AValue: TField);
+    function GetSelectedIndex: Integer;
+    procedure SetSelectedIndex(AValue: Integer);
+    function GetSelectedDBColumn: TTyDBGridColumn;
+    function GetDBColCount: Integer;
   protected
     { The editor opened again on a value the field refused holds the user's draft, not the
       field's value: writing it is the point. }
@@ -382,6 +407,9 @@ type
     { Enter in the editor writes the field and leaves the record where it is; Enter on the
       grid goes to the next record. }
     function EnterInTheEditorMovesDown: Boolean; override;
+    { #462: the first change in an editor dgAlwaysShowEditor opened puts the record in edit
+      (LCL's EditorTextChanged); refused, the edit closes unwritten. }
+    procedure EditedTextChanged; override;
     { #329: a theme, the font, StyleOverride or the PPI may measure the row numbers wider. }
     procedure StyleLayoutChanged; override;
     { --- what the data link reports --- }
@@ -405,6 +433,11 @@ type
     function RecordCapacity: Integer;
     { The field column ACol shows, nil for none. }
     function ColumnField(ACol: Integer): TField;
+    { #463: what a column is fitted to (AutoFitColumn, AutoSizeColumns, a double click on a
+      divider, dgAutoSizeColumns): the records in the window, as they are drawn -- not the
+      string grid's store, which this grid does not use. A check box column has its title
+      only. }
+    procedure CollectColumnTexts(ACol: Integer; ATexts: TStrings); override;
     { Does ACol show a boolean field as a check box (dgeCheckboxColumn)? }
     function IsCheckBoxColumn(ACol: Integer): Boolean;
     { What a cell of field AField shows, read on the current buffer record. }
@@ -506,6 +539,10 @@ type
       the other selected rows under dgMultiselect. }
     function IndicatorFor(ARow: Integer): TTyDBGridIndicator;
     procedure SetShowRowNumbers(AValue: Boolean); override;
+    { #488 review: the columns of a data grid are its fields' (Columns, FieldName); a column
+      count written from code would add columns with no field. A write through a string
+      grid reference is ignored. }
+    procedure SetColCount(AValue: Integer); override;
     procedure RenderRowNumbers(P: TTyPainter; const M: TTyGridMetrics;
       AHeaderH, ASlotLeft, ASlotRight: Integer); override;
     function RowNumberAt(APos: Integer): Integer; override;
@@ -518,6 +555,11 @@ type
       var AAppearance: TTyGridCellAppearance); override;
     { A selected row (dgMultiselect) is drawn as a selected cell is. }
     function CellStates(ACol, ARow: Integer): TTyStateSet; override;
+    { #490: under dgRowSelect there is no cursor cell -- the row is the cursor, painted in
+      one selection colour, as LCL's and VCL's DB grids paint it. }
+    function IsActiveCell(ACol, ARow: Integer): Boolean; override;
+    { #489: an ellipsis column shows its button in the current cell only. }
+    function ShowsEllipsisButton(ACol, ARow: Integer): Boolean; override;
     { The LCL draw state of a body cell. }
     function DrawStateOf(ACol, ARow: Integer): TGridDrawState;
     { Is data row ARow one of SelectedRows? }
@@ -561,6 +603,17 @@ type
       follows the dataset (DataSetScrolled), never the other way. }
     procedure MoveCursor(ACol, ARow: Integer); override;
     property DataLink: TTyDBGridDataLink read FDataLink;
+    { #488, LCL's TCustomDBGrid members. The indicator is no column here, so the current
+      column is Col itself: SelectedIndex = Col (LCL's is Col less its indicator column), -1
+      without columns; written in range, Col goes there. SelectedField is that column's field
+      (nil when it has none or the dataset is closed); written, the cursor goes to the first
+      column showing that field (none: it stays). SelectedColumn is that column. }
+    property SelectedField: TField read GetSelectedField write SetSelectedField;
+    property SelectedIndex: Integer read GetSelectedIndex write SetSelectedIndex;
+    property SelectedColumn: TTyDBGridColumn read GetSelectedDBColumn;
+    { #488 review: read-only here -- how many columns there are (Columns.Count). Add or drop
+      them through Columns. }
+    property ColCount: Integer read GetDBColCount;
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     property Columns: TTyDBGridColumns read GetColumns write SetColumns stored IsColumnsStored;
     property Options: TDBGridOptions read FDBOptions write SetDBOptions
@@ -696,6 +749,8 @@ type
     property OnTitleClick;
     property OnUserCheckboxState;
     property ShowRowNumbers;
+    { #490 }
+    property ShowFocusCell;
   end;
 
 implementation
@@ -1019,6 +1074,15 @@ begin
     TDateTimeField(FField).DisplayFormat := FDisplayFormat;
 end;
 
+procedure TTyDBGridColumn.FitTo(AWidth: Integer);
+begin
+  FFitWidth := AWidth;
+  { As LCL's dgAutoSizeColumns sets ColWidths: the fit wins over a width the column had. }
+  inherited Width := AWidth;
+  FDefWidth := inherited Width;   // after the column's own MinWidth / MaxWidth
+  FFitWidth := FDefWidth;
+end;
+
 procedure TTyDBGridColumn.SetFieldName(const AValue: string);
 begin
   if FFieldName = AValue then Exit;
@@ -1061,6 +1125,7 @@ begin
     FDefTitle := defTitle;
 
   defWidth := g.DefaultFieldWidth(FField, inherited Text);
+  if FFitWidth > 0 then defWidth := FFitWidth;   { #463 }
   if not FWidthSet and (inherited Width = FDefWidth) then
   begin
     inherited Width := defWidth;
@@ -1376,6 +1441,7 @@ procedure TTyCustomDBGrid.SetDataSource(AValue: TDataSource);
 begin
   if AValue = DataSource then Exit;
   if FSelectedRows <> nil then FSelectedRows.Clear;
+  FAutoSized := False;   { #463: another dataset is fitted again }
   ChangeDataSource(Self, FDataLink, AValue);
   LayoutChanged;
 end;
@@ -1396,17 +1462,29 @@ begin
 end;
 
 procedure TTyCustomDBGrid.SetDBOptions(AValue: TDBGridOptions);
+var
+  sizing: Boolean;
 begin
   { LCL: a row-select grid neither edits nor highlights a row of its own. }
   if dgRowSelect in AValue then
     AValue := AValue - [dgEditing, dgAlwaysShowEditor, dgRowHighlight];
   if FDBOptions = AValue then Exit;
+  { #463: turned on, the columns are fitted now; turned off, they go back to the widths
+    their fields ask for. }
+  sizing := (dgAutoSizeColumns in AValue) <> (dgAutoSizeColumns in FDBOptions);
+  if sizing then
+  begin
+    FAutoSized := False;
+    if not (dgAutoSizeColumns in AValue) then ForgetColumnFits;
+  end;
   FDBOptions := AValue;
   { The selection belongs to dgMultiselect. }
   if not (dgMultiselect in FDBOptions) and (FSelectedRows <> nil) then FSelectedRows.Clear;
   ApplyOptions;
   { Titles on or off change the body's height, and dgDisplayMemoText the text. }
   UpdateBufferCount;
+  { #463: the columns fitted now, or given their fields' widths back }
+  if sizing then LayoutChanged;
   Invalidate;
 end;
 
@@ -1445,6 +1523,9 @@ begin
   Put(goRowHighlight, dgRowHighlight in FDBOptions);
   Put(goThumbTracking, dgThumbTracking in FDBOptions);
   Put(goDblClickAutoSize, dgDblClickAutoSize in FDBOptions);
+  { #462: the editor stays open on the current cell; SetDBOptions has already dropped it
+    under dgRowSelect, as LCL does. }
+  Put(goAlwaysShowEditor, dgAlwaysShowEditor in FDBOptions);
   { What the string grid does to its own rows has no meaning on a window of records: a range
     of cells across it, a row dragged to another height or another place. goEditing is left
     as it is -- it is the string grid's ReadOnly, which this grid publishes as its own. }
@@ -1465,6 +1546,48 @@ begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (FDataLink <> nil) and (AComponent = DataSource) then
     DataSource := nil;
+end;
+
+function TTyCustomDBGrid.GetSelectedField: TField;
+begin
+  Result := ColumnField(Col);
+end;
+
+procedure TTyCustomDBGrid.SetSelectedField(AValue: TField);
+var
+  i: Integer;
+begin
+  if AValue = nil then Exit;
+  for i := 0 to Columns.Count - 1 do
+    if Columns[i].Field = AValue then
+    begin
+      Col := i;
+      Exit;
+    end;
+end;
+
+function TTyCustomDBGrid.GetSelectedIndex: Integer;
+begin
+  if Columns.Count = 0 then Result := -1 else Result := Col;
+end;
+
+procedure TTyCustomDBGrid.SetSelectedIndex(AValue: Integer);
+begin
+  if (AValue >= 0) and (AValue < Columns.Count) then Col := AValue;
+end;
+
+function TTyCustomDBGrid.GetDBColCount: Integer;
+begin
+  Result := Columns.Count;
+end;
+
+procedure TTyCustomDBGrid.SetColCount(AValue: Integer);
+begin
+end;
+
+function TTyCustomDBGrid.GetSelectedDBColumn: TTyDBGridColumn;
+begin
+  Result := DBColumn(Col);
 end;
 
 procedure TTyCustomDBGrid.CMGetDataLink(var Message: TLMessage);
@@ -1556,7 +1679,44 @@ begin
   end;
   UpdateNumberWidth;
   UpdateBufferCount;
+  FitColumnsToContent;   { #463 }
   Invalidate;
+end;
+
+procedure TTyCustomDBGrid.FitColumnsToContent;
+var
+  i: Integer;
+begin
+  if FAutoSized or not (dgAutoSizeColumns in FDBOptions) then Exit;
+  { Not in the designer: the widths it shows are the ones written to the form file. }
+  if (csDesigning in ComponentState) or (FDataLink = nil) or not FDataLink.Active then Exit;
+  if [csLoading, csDestroying] * ComponentState <> [] then Exit;
+  FAutoSized := True;
+  { One layout for all of them, not one per column (a width change reaches LayoutChanged
+    through the columns' collection). }
+  Inc(FLayoutLock);
+  try
+    for i := 0 to Columns.Count - 1 do
+      if Columns[i].Visible then Columns[i].FitTo(ContentFitWidth(i));
+  finally
+    Dec(FLayoutLock);
+  end;
+  UpdateScrollBars;
+end;
+
+procedure TTyCustomDBGrid.ForgetColumnFits;
+var
+  i: Integer;
+begin
+  for i := 0 to Columns.Count - 1 do Columns[i].FFitWidth := 0;
+end;
+
+procedure TTyCustomDBGrid.CollectColumnTexts(ACol: Integer; ATexts: TStrings);
+var
+  r: Integer;
+begin
+  if ColumnShowsCheckBox(ACol) then Exit;
+  for r := 0 to RowCount - 1 do ATexts.Add(GetCellText(ACol, r));
 end;
 
 function TTyCustomDBGrid.ColumnField(ACol: Integer): TField;
@@ -1704,38 +1864,71 @@ end;
 { ---- the data link's events --------------------------------------------------------- }
 
 procedure TTyCustomDBGrid.LinkActiveChanged;
+var
+  wasOpen: Boolean;
 begin
   { The cell under an open editor is gone (its text, when there was a record to write it
     to, went in through UpdateData first). }
+  wasOpen := EditorMode;
   if not (csDestroying in ComponentState) and EditorMode then EndEdit(False);
   { The owner can destroy the dataset before the grid. Even during teardown, release
     the selection here while the dataset that made the bookmarks still exists. }
   if FSelectedRows <> nil then FSelectedRows.Clear;
   if csDestroying in ComponentState then Exit;
+  { #463: each opening is fitted again under dgAutoSizeColumns (LCL's RenewColWidths). }
+  FAutoSized := False;
   { Opened: make the automatic columns, find the fields, size the window. Closed: drop the
     automatic columns, forget the fields, no rows. }
-  LayoutChanged;
+  HoldAlwaysShownEditor;
+  try
+    LayoutChanged;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  ShowAlwaysShownEditor(wasOpen);   { #462 }
 end;
 
 procedure TTyCustomDBGrid.LinkDataSetChanged;
+var
+  wasOpen: Boolean;
 begin
   if csDestroying in ComponentState then Exit;
   { Posted, cancelled, inserted, deleted, refreshed: the record under an open editor may be
     another one now. A post wrote the editor's text first (UpdateData); a cancel drops it. }
+  wasOpen := EditorMode or FEditorClosedForData;
+  FEditorClosedForData := False;
   if EditorMode and not FCommittingForData then EndEdit(False);
-  LayoutChanged;
+  HoldAlwaysShownEditor;
+  try
+    LayoutChanged;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  { #462: on the record now current, as LCL's OnDataSetChanged reopens it }
+  if not FCommittingForData then ShowAlwaysShownEditor(wasOpen);
 end;
 
 procedure TTyCustomDBGrid.LinkDataSetScrolled(ADistance: Integer);
+var
+  wasOpen: Boolean;
 begin
   if csDestroying in ComponentState then Exit;
   { The editor's cell now shows another record. A move in dsEdit wrote the editor's text
     before it moved (UpdateData); nothing else may land in the new record. }
+  wasOpen := EditorMode or FEditorClosedForData;
+  FEditorClosedForData := False;
   if EditorMode and not FCommittingForData then EndEdit(False);
-  UpdateBufferCount;
-  SyncCurrentRow;
+  HoldAlwaysShownEditor;
+  try
+    UpdateBufferCount;
+    SyncCurrentRow;
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
   { The window moved under every row (Distance <> 0), or only the current record did. }
   Invalidate;
+  { #462: the editor follows the record, as LCL's OnDataSetScrolled reopens it }
+  if not FCommittingForData then ShowAlwaysShownEditor(wasOpen);
 end;
 
 procedure TTyCustomDBGrid.LinkRecordChanged(AField: TField);
@@ -1770,6 +1963,7 @@ begin
       if MaskUnfilled then ReportUnfilledMask;
       Abort;
     end;
+    FEditorClosedForData := True;   { #462 }
   finally
     FCommittingForData := False;
   end;
@@ -2152,6 +2346,8 @@ begin
 end;
 
 procedure TTyCustomDBGrid.MoveCursor(ACol, ARow: Integer);
+var
+  wasEditing: Boolean;
 begin
   { LCL's BeforeMoveSelection: the column the user is leaving hears it first, while it is
     still the current one. }
@@ -2164,10 +2360,19 @@ begin
     inherited MoveCursor(ACol, ARow);
     Exit;
   end;
-  { The record moves; the row follows it (DataSetScrolled). Out of the window is fine --
-    the window scrolls. }
-  if not DataOp(dgoMoveBy, ARow - Row) then Exit;
-  if ACol <> Col then inherited MoveCursor(ACol, Row);
+  { #462: one editor, on the record and the column the move ends on -- not one on the new
+    record and another in the new column. }
+  wasEditing := EditorMode;
+  HoldAlwaysShownEditor;
+  try
+    { The record moves; the row follows it (DataSetScrolled). Out of the window is fine --
+      the window scrolls. }
+    if not DataOp(dgoMoveBy, ARow - Row) then Exit;
+    if ACol <> Col then inherited MoveCursor(ACol, Row);
+  finally
+    ReleaseAlwaysShownEditor;
+  end;
+  ShowAlwaysShownEditor(wasEditing);
 end;
 
 procedure TTyCustomDBGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -2327,6 +2532,7 @@ begin
           Key := 0;
         end;
   end;
+  ShowAlwaysShownEditor(False);   { #462 }
 end;
 
 procedure TTyCustomDBGrid.KeyDownRecord;
@@ -2393,6 +2599,14 @@ begin
   Result := False;
 end;
 
+procedure TTyCustomDBGrid.EditedTextChanged;
+begin
+  inherited EditedTextChanged;
+  if (FDataLink = nil) or not FDataLink.Active or FDataLink.Editing then Exit;
+  if not EditorMode or (Row <> FDataLink.ActiveRecord) then Exit;
+  if not FDataLink.Edit then EndEdit(False);
+end;
+
 procedure TTyCustomDBGrid.ReopenEditor;
 begin
   try
@@ -2410,27 +2624,35 @@ begin
   Result := False;
   if (FDataLink = nil) or not FDataLink.Active then Exit;
   wasEditing := EditorMode or FEditorWasOpen;
+  FEditorClosedForData := False;
   if not CommitEditor then Exit;
   ds := FDataLink.DataSet;
+  { #462: the editor dgAlwaysShowEditor keeps open waits for the record the move ends on. }
+  HoldAlwaysShownEditor;
   try
-    case AOp of
-      dgoMoveBy:
-        if FDataLink.MoveBy(ADelta) <> 0 then Inc(FMoveCount);
-      dgoRecNo:  ds.RecNo := ADelta;
-      dgoFirst:  ds.First;
-      dgoLast:   ds.Last;
-      dgoInsert: ds.Insert;
-      dgoAppend: ds.Append;
+    try
+      case AOp of
+        dgoMoveBy:
+          if FDataLink.MoveBy(ADelta) <> 0 then Inc(FMoveCount);
+        dgoRecNo:  ds.RecNo := ADelta;
+        dgoFirst:  ds.First;
+        dgoLast:   ds.Last;
+        dgoInsert: ds.Insert;
+        dgoAppend: ds.Append;
+      end;
+      if AOp <> dgoMoveBy then Inc(FMoveCount);
+    except
+      { The record could not be left (its post was refused): the user goes on where they were
+        typing. }
+      if wasEditing and not EditorMode and FDataLink.Active and (ds.State in dsEditModes) then
+        ReopenEditor;
+      raise;
     end;
-    if AOp <> dgoMoveBy then Inc(FMoveCount);
-  except
-    { The record could not be left (its post was refused): the user goes on where they were
-      typing. }
-    if wasEditing and not EditorMode and FDataLink.Active and (ds.State in dsEditModes) then
-      ReopenEditor;
-    raise;
+  finally
+    ReleaseAlwaysShownEditor;
   end;
   Result := True;
+  ShowAlwaysShownEditor(wasEditing);
 end;
 
 procedure TTyCustomDBGrid.KeyPress(var Key: Char);
@@ -2487,6 +2709,9 @@ begin
         MoveCursor(Col, Row - 1);
     end;
     if wasEditing and not EditorMode and HandleAllocated and CanFocus then SetFocus;
+    { #462: Up / Down at the first or last record, or a new record dropped: the editor that
+      stays open comes back on the record the cursor is on. }
+    ShowAlwaysShownEditor(wasEditing);
     Message.CharCode := VK_UNKNOWN;
     Exit(True);
   end;
@@ -2562,8 +2787,15 @@ begin
   { BeginEdit asks before it moves to another row; that record's Edit comes when its text
     is written (SetEditText). }
   if (FDataLink = nil) or not FDataLink.Active or (ARow <> Row) then Exit;
+  { #462: the editor dgAlwaysShowEditor keeps open leaves the record browsing until the user
+    changes something (EditedTextChanged), as LCL's grid does -- a record is not put in edit
+    for being visited. A data source that does not AutoEdit would refuse that Edit: no
+    editor then, as a refused Edit gives none below. }
+  if OpeningAlwaysShownEditor and not FDataLink.Editing then
+    Result := not FDataLink.ReadOnly and (FDataLink.DataSource <> nil)
+      and FDataLink.DataSource.AutoEdit
   { LCL's EditorIsReadOnly: not editing yet, start; refused, read-only. }
-  if not FDataLink.Editing then Result := FDataLink.Edit;
+  else if not FDataLink.Editing then Result := FDataLink.Edit;
   if not Result then Exit;
   f := ColumnField(ACol);
   if (f <> nil) and (f.FieldKind = fkLookup) and (EditorKindFor(ACol, ARow) = gekPickList) then
@@ -2947,6 +3179,16 @@ begin
   finally
     FSelCacheValid := False;
   end;
+end;
+
+function TTyCustomDBGrid.IsActiveCell(ACol, ARow: Integer): Boolean;
+begin
+  Result := inherited IsActiveCell(ACol, ARow) and not (dgRowSelect in FDBOptions);
+end;
+
+function TTyCustomDBGrid.ShowsEllipsisButton(ACol, ARow: Integer): Boolean;
+begin
+  Result := (ACol = Col) and (ARow = Row);
 end;
 
 function TTyCustomDBGrid.CellStates(ACol, ARow: Integer): TTyStateSet;

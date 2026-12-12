@@ -3382,6 +3382,7 @@ type
     property OnTitleClick;
     property OnUserCheckboxState;
     property ShowRowNumbers;
+    property ShowFocusCell;
   end;
 
   TGenDBImage = class(TTyCustomDBImage)
@@ -12808,6 +12809,10 @@ type
     property OnValueChanging;
     property OnFilterRow;
     property OnGetRowColors;
+    property OnGetPickList;
+    property ItemProps;
+    property TitleCaptions;
+    property DisplayOptions;
   end;
 
   TGenVirtualImageList = class(TTyCustomVirtualImageList)

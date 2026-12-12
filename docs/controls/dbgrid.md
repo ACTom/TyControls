@@ -38,13 +38,15 @@
 |---|---|
 | `dgTitles`、`dgIndicator`、`dgRowLines`、`dgColLines` | 标题行、指示列、横线、竖线 |
 | `dgColumnResize`、`dgColumnMove` | 拖分隔线改列宽、拖标题换列的位置 |
-| `dgEditing`、`dgRowSelect`、`dgAlwaysShowSelection` | 可编辑、整行选择（同时去掉编辑，照 LCL）、失焦时选区不变淡 |
+| `dgEditing`、`dgRowSelect`、`dgAlwaysShowSelection` | 可编辑、整行选择（同时去掉编辑，照 LCL）、失焦时选区不变淡。整行选择时当前记录整行是一个选中色，当前格不单独显示（照 LCL / VCL） |
 | `dgTabs` | Tab 在格之间走，见第 5 节 |
 | `dgConfirmDelete`、`dgCancelOnExit`、`dgDisableDelete`、`dgDisableInsert` | 见第 6 节 |
 | `dgMultiselect`、`dgPersistentMultiSelect` | 见第 8 节 |
 | `dgHeaderHotTracking`、`dgHeaderPushedLook`、`dgCellHints`、`dgTruncCellHints`、`dgCellEllipsis`、`dgRowHighlight`、`dgThumbTracking`、`dgDblClickAutoSize` | 对应底层表格的同名能力 |
 | `dgDisplayMemoText` | 备注字段显示内容（否则显示 `(MEMO)`），并且可以就地编辑 |
-| `dgAlwaysShowEditor`、`dgAutoSizeColumns`、`dgAnyButtonCanSelect` | 照收、读回，**没有效果** |
+| `dgAlwaysShowEditor` | 编辑器常开：表格拿着焦点时，当前格一直开着编辑器，跟着当前记录和列走。只是开着编辑器不会让记录进入编辑，第一次改动才 `Edit`（和 LCL 一样）；数据源不 `AutoEdit` 时不开。`dgRowSelect` 下自动去掉（照 LCL）。其余规矩同底层表格的 `goAlwaysShowEditor`，见 [grid.md](grid.md) |
+| `dgAutoSizeColumns` | 数据集每打开一次，各可见列按标题和窗口里的记录适宽一次（照 LCL）；之后用户拖过的列保持用户的宽度，到下一次打开再适宽。适出来的宽度算作列的默认宽度，不写进 `.lfm`，保存记录、刷新也不会把它改回字段的宽度。关掉这一项，列回到字段 `DisplayWidth` 给的宽度。设计器里不适宽（那里的宽度是要写进窗体的）。见第 4 节 |
+| `dgAnyButtonCanSelect` | 照收、读回，**没有效果** |
 | `dgeAutoColumns`、`dgeCheckboxColumn` | 没有设计期列时按字段自动建列；布尔字段画成勾选框 |
 
 ---
@@ -58,7 +60,14 @@
 - **`DisplayFormat`**：只有列自己设了，才推给数值或日期字段（照 LCL 的 `TColumn`）；没设时读出来是字段自己的。
 - **勾选框**：布尔字段在 `dgeCheckboxColumn` 下画成勾选框，NULL 是灰态；别的字段把列的 `EditorKind` 设成 `gekCheckBox`，按 `ValueChecked` / `ValueUnchecked` 读写。
 - **查找字段**（`fkLookup`）编辑时是下拉，列表来自 `LookupDataSet`，选中后写回键字段。
+- **省略号列**（`EditorKind = gekEllipsis`）：「…」按钮只画在当前格里（照 LCL / VCL 的 DBGrid），别的行整格显示值；有按钮的那一格，文字给按钮让位。
+- **列的文字**：`TextColor`、`FontStyle`（这一列的格子）和 `TitleTextColor`、`TitleFontStyle`（这一列的标题），对应 VCL / LCL 的 `TColumn.Font`、`Title.Font` 的颜色和样式，在对象查看器里设。规矩同字符串表格，见 [grid.md](grid.md)。
+- **当前列**：`SelectedIndex`（当前列在 `Columns` 里的下标）、`SelectedColumn`（当前列）、`SelectedField`（当前列的字段；写入时光标跳到显示这个字段的第一列）。指示列在这里不是一列，所以当前列就是 `Col`：`SelectedIndex = Col`，没有列时是 -1。LCL 的 `Col` 把指示列也算作第 0 列，`SelectedIndex` 是 `Col` 减去它；移植时直接用 `Col` 或 `SelectedIndex` 都行，不用再减。
+- **`ColCount`**：只读，就是 `Columns.Count`。数据表格的列对应字段，增删列请改 `Columns`（字符串表格的 `ColCount` 可写）。
+- **`ShowFocusCell`**：当前格用不用自己的底色（`TyGridActiveCell`）和焦点框，默认开，同字符串表格；整行选择时不起作用（整行一个颜色）。
 - **备注**显示 `(MEMO)`，开了 `dgDisplayMemoText` 显示内容；**其他 blob** 显示 `(blob)`，不能编辑。
+- **按内容适宽**：`AutoFitColumn(列)` 把一列调到刚好放下标题和窗口里的记录（按显示出来的文字量），`AutoSizeColumns` 对所有可见列做同样的事；双击列分隔线（`dgDblClickAutoSize`）走的也是这条路。勾选框列只量标题。量的是窗口里的那一屏记录，不会去扫整个数据集。以前这几条只量了标题。
+- **对象字段**：Delphi 的 ADT、数组字段可以展开成子列（`ExpandColumns`、列的 `Expanded`）。FPC 的 `db` 单元没有这类字段（没有 `TObjectField` / `TADTField` / `TArrayField`，`ftADT`、`ftArray` 建不出字段对象，`TField` 也没有子字段），Lazarus 的数据集产生不了它们，所以这里没有展开子列的功能。
 
 ---
 
@@ -261,7 +270,9 @@ TyDBGrid { border-color: var(--accent); }
 
 ## 13. 和 LCL 的 TDBGrid 不一样的地方
 
-- **选项**：`dgAlwaysShowEditor`、`dgAutoSizeColumns`、`dgAnyButtonCanSelect` 读得进来但不起作用。
+- **选项**：`dgAnyButtonCanSelect` 读得进来但不起作用。
+- **适宽**（`dgAutoSizeColumns`）：设计器里不适宽；适出来的宽度不写进 `.lfm`。留白按本库表格的单元格内边距算（LCL 是固定加 15 像素）。
+- **编辑器常开**（`dgAlwaysShowEditor`）：在开着的编辑器里改了内容、再由代码 `Post`（比如快捷键）时，保存之后编辑器回到当前格；LCL 要等用户再动一下才重新打开。
 - **滚动条显隐**：能按 `RecNo` 定位的数据集，记录放不下窗口时才显示；其他数据集窗口满了就显示（LCL 只要多于一条就显示）。`Filtered` 的数据集一律按三段式处理（LCL 只在拖动时这样算）。三段式下把滑块拖到两端也只走一个窗口，不直接跳到第一条 / 最后一条。
 - **滚轮**按格数走（一次滚两格走两条）；LCL 每条消息走一条。
 - **Enter** 提交并走到下一条记录（本库表格的习惯）；LCL 是打开编辑器。

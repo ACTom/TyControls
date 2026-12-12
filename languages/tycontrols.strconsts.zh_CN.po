@@ -2466,6 +2466,14 @@ msgstr "AutoFill 为 True 时，Names 跟随 Collection。要编辑 Names，请�
 msgid "%0:s (%1:s)"
 msgstr "%0:s (%1:s)"
 
+#: tycontrols.strconsts.rstyvaluelistkeytitle
+msgid "Key"
+msgstr "键"
+
+#: tycontrols.strconsts.rstyvaluelistvaluetitle
+msgid "Value"
+msgstr "值"
+
 #: tycontrols.strconsts.rstywindowmenuclose
 msgid "&Close"
 msgstr "关闭(&C)"
