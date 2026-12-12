@@ -64,12 +64,13 @@ type
     FRect        : TRect;           // last computed screen rect (for deferred Qt re-apply)
     FCornerRadiusLogical: Integer;
     FOnClose     : TNotifyEvent;
-    FController  : TTyCustomStyleController; // for resolving themed corner-radius in ApplyRegion
     FClosing     : Boolean;         // guard: prevents re-entrant deactivate→close→deactivate loops
     FCloseUpTick : QWord;           // tick when popup last closed (deactivate-reopen-race guard)
     FNoActivate  : Boolean;         // show without stealing activation (autocomplete popups)
     FRightToLeft : Boolean;         // alignment edge of the last Popup (Resize re-uses it)
 
+    function GetController: TTyCustomStyleController;
+    procedure SetController(AValue: TTyCustomStyleController);
     procedure FormDeactivate(Sender: TObject);
     procedure FormResize(Sender: TObject);
     procedure DeferredReapplyGeometry(Data: PtrInt);
@@ -119,7 +120,7 @@ type
       color for the popup form (fills the corner gaps).  When nil the form
       Color is left at its default.  Set before calling Popup. }
     property Controller: TTyCustomStyleController
-      read FController write FController;
+      read GetController write SetController;
 
     { When True the popup is shown WITHOUT taking activation, so the owner control
       (e.g. an editable ComboBox's embedded edit) keeps focus and keystrokes keep
@@ -150,6 +151,63 @@ type
 procedure TyHandPopupFont(APopupForm: TCustomForm; AContent, AAnchor: TControl);
 
 implementation
+
+uses
+  tyControls.Base;
+
+type
+  { The list or calendar lives on a separate form. Give that form the
+    anchor's scope and observe its lifetime, including while hidden. }
+  TDropdownForm = class(TForm, ITyControllerHost)
+  private
+    FController: TTyCustomStyleController;
+    function LocalController: TTyCustomStyleController;
+    procedure ParentControllerChanged;
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    destructor Destroy; override;
+  end;
+
+function TDropdownForm.LocalController: TTyCustomStyleController;
+begin
+  Result := FController;
+end;
+
+procedure TDropdownForm.ParentControllerChanged;
+begin
+  TyUpdateChildControllers(Self);
+end;
+
+procedure TDropdownForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FController) then
+    FController := nil;
+end;
+
+destructor TDropdownForm.Destroy;
+begin
+  TyUpdateChildControllers(Self);
+  inherited Destroy;
+end;
+
+function TTyDropdownPopup.GetController: TTyCustomStyleController;
+begin
+  Result := TDropdownForm(FForm).FController;
+end;
+
+procedure TTyDropdownPopup.SetController(AValue: TTyCustomStyleController);
+var
+  host: TDropdownForm;
+begin
+  host := TDropdownForm(FForm);
+  if host.FController = AValue then Exit;
+  if host.FController <> nil then host.FController.RemoveFreeNotification(host);
+  host.FController := AValue;
+  if AValue <> nil then AValue.FreeNotification(host);
+  host.ParentControllerChanged;
+end;
 
 procedure TyHandPopupFont(APopupForm: TCustomForm; AContent, AAnchor: TControl);
 var
@@ -231,12 +289,11 @@ begin
   FCornerRadiusLogical := 0;
   FClosing := False;
   FCloseUpTick := 0;
-  FController := nil;
   FNoActivate := False;
   FAnchor := nil;
   FRightToLeft := False;
 
-  FForm := TForm.CreateNew(nil);
+  FForm := TDropdownForm.CreateNew(nil);
   FForm.BorderStyle  := bsNone;
   FForm.ShowInTaskBar := stNever;
   FForm.FormStyle    := fsStayOnTop;
@@ -414,9 +471,9 @@ begin
   // Paint the window background with the popup's surface color so the corner
   // gaps outside the rounded region are not the default dark form Color on
   // Linux ('black corners') where a widgetset region is a no-op.
-  if (FController <> nil) then
+  if (Controller <> nil) and not (csDestroying in Controller.ComponentState) then
   begin
-    S := FController.Model.ResolveStyle('TyListBox', '', []);
+    S := Controller.Model.ResolveStyle('TyListBox', '', []);
     if S.Background.Kind = tfkSolid then
       FForm.Color := TyColorToLCL(S.Background.Color);
   end;

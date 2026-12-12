@@ -393,7 +393,7 @@ begin
     card.Placement := ppBottomRight
   else
     card.Placement := ppBottomLeft;
-  card.Controller := Controller;
+  card.Controller := ActiveController;
   FPalette.BiDiMode := BiDiMode;
   { The popover measures its content as it stands, and places its window at the screen's PPI
     (ShowAt): the palette is sized there before it goes in. }

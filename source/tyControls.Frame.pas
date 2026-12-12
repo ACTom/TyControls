@@ -22,10 +22,10 @@ type
   { Not split into a custom class and a published one: like TTyForm it stands where LCL's
     own class stands (TFrame, which publishes for TCustomFrame), and its descendants are
     designed, not put on the palette. }
-  TTyFrame = class(TFrame, ITyStyleable, ITyBackgroundHost, ITyThemedBackground)
+  TTyFrame = class(TFrame, ITyControllerHost, ITyStyleable, ITyBackgroundHost, ITyThemedBackground)
   private
     FStyleClass: string;
-    FController: TTyCustomStyleController;
+    FController, FStyleSource: TTyCustomStyleController;
     { The per-instance StyleOverride, parsed again only when its text or the theme changes
       (TTyCustomControl's, which shares no ancestor with a frame). }
     FStyleOverride: string;
@@ -54,6 +54,11 @@ type
     { On an image theme the frame shows the form's photo where it sits (TyFillParentBg). }
     function OnImageBackdrop: Boolean;
   protected
+    procedure CMControlChange(var Msg: TLMessage); message CM_CONTROLCHANGE;
+    procedure CMControlListChange(var Msg: TLMessage); message CM_CONTROLLISTCHANGE;
+    function LocalController: TTyCustomStyleController;
+    procedure ParentControllerChanged;
+    procedure SetParent(NewParent: TWinControl); override;
     procedure SetController(AValue: TTyCustomStyleController); virtual;
     { ITyStyleable. 'TyFrame'; a family of views may answer a key of its own. }
     function GetStyleTypeKey: string; virtual;
@@ -92,8 +97,7 @@ type
     { Read-only library version (TyVersion); the design-time editor for this property opens
       the About dialog. }
     property Version: string read GetVersion;
-    { The style controller the frame reads its theme from; unset, the built-in default
-      controller. The controls on the frame have their own. }
+    { Unset, the frame inherits its host controller. Children can override it. }
     property Controller: TTyCustomStyleController read FController write SetController;
     property StyleClass: string read FStyleClass write SetStyleClass;
     { A CSS declaration block for THIS frame only, over the theme: 'background: var(--surface);'
@@ -134,18 +138,13 @@ begin
   { One offscreen buffer, blitted once: no erase flash before the themed fill. }
   DoubleBuffered := True;
   { After the form file is read: a Controller it names is the one to listen to. }
-  ActiveController.RegisterStyleable(Self);
+  TyBindController(Self, FController, FStyleSource);
 end;
 
 destructor TTyFrame.Destroy;
 begin
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
+  TyUpdateChildControllers(Self);
+  TyReleaseController(Self, FStyleSource);
   FreeAndNil(FPaintCache);
   inherited Destroy;
 end;
@@ -244,34 +243,54 @@ begin
   Invalidate;
 end;
 
+procedure TTyFrame.SetParent(NewParent: TWinControl);
+begin
+  inherited SetParent(NewParent);
+  { The inherited constructor can fail to find a descendant's form file. Its
+    cleanup calls SetParent(nil) after Destroy released the subscription. }
+  if FStyleSource <> nil then ParentControllerChanged;
+end;
+
+procedure TTyFrame.CMControlChange(var Msg: TLMessage);
+begin
+  inherited;
+  TyControllerHostMessage(Msg);
+end;
+
+procedure TTyFrame.CMControlListChange(var Msg: TLMessage);
+begin
+  inherited;
+  TyControllerHostMessage(Msg);
+end;
+
+function TTyFrame.LocalController: TTyCustomStyleController;
+begin
+  Result := FController;
+end;
+
+procedure TTyFrame.ParentControllerChanged;
+begin
+  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  FOvrCacheValid := False;
+  TyUpdateChildControllers(Self);
+  Invalidate;
+end;
+
 procedure TTyFrame.SetController(AValue: TTyCustomStyleController);
 begin
   if FController = AValue then Exit;
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
   FController := AValue;
-  if FController <> nil then
-    FController.FreeNotification(Self);
-  ActiveController.RegisterStyleable(Self);
-  Invalidate;
+  ParentControllerChanged;
 end;
 
 procedure TTyFrame.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FController) then
+  if (Operation = opRemove) and (AComponent = FStyleSource) then
   begin
-    FController := nil;
-    if not (csDestroying in ComponentState) then
-    begin
-      TyDefaultController.RegisterStyleable(Self);
-      Invalidate;
-    end;
+    if AComponent = FController then FController := nil;
+    TyReleaseController(Self, FStyleSource);
+    ParentControllerChanged;
   end;
 end;
 
@@ -282,10 +301,10 @@ end;
 
 function TTyFrame.ActiveController: TTyCustomStyleController;
 begin
-  if FController <> nil then
-    Result := FController
-  else
-    Result := TyDefaultController;
+  Result := FStyleSource;
+  if Result = nil then Result := TyDefaultController
+  else if csDestroying in Result.ComponentState then
+    Result := TyParentController(Self);
 end;
 
 function TTyFrame.CurrentStyle: TTyStyleSet;

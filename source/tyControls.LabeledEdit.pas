@@ -294,25 +294,11 @@ begin
 end;
 
 procedure TTyCustomLabeledEdit.Notification(AComponent: TComponent; Operation: TOperation);
-var
-  ControllerRemoved: Boolean;
 begin
-  ControllerRemoved := (Operation = opRemove) and (AComponent = Controller);
+  { The edit and its graphic sibling each rebind to their visual parent in
+    the base notification. Neither should also listen to the global theme. }
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FEditLabel) then FEditLabel := nil;
-  { Inherited notified the owned label and cleared both controller references.
-    The removed controller's model may already be gone. }
-  if ControllerRemoved and not (csDestroying in ComponentState) then
-  begin
-    TyDefaultController.RegisterStyleable(Self);
-    Invalidate;
-    if (FEditLabel <> nil) and (FEditLabel.Controller = nil) then
-    begin
-      TyDefaultController.RegisterStyleable(FEditLabel);
-      FEditLabel.Invalidate;
-      FEditLabel.Refit;
-    end;
-  end;
 end;
 
 end.

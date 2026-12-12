@@ -47,7 +47,7 @@ FView.Align := alClient;
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| `Controller` | `TTyCustomStyleController` | `nil` | frame 自己从哪个样式控制器读主题；不设就用全局的 `TyDefaultController`。frame 上的控件各有各的 `Controller`，不随它走 |
+| `Controller` | `TTyCustomStyleController` | `nil` | 未设置时沿 `Parent` 继承最近的控制器，最后回退到 `TyDefaultController`。frame 上的子控件也遵循这一规则 |
 | `StyleClass` | `string` | `''` | 变体名，对应 `.tycss` 里的 `TyFrame.名字 { … }` |
 | `StyleOverride` | `string` | `''` | 只作用于这一个 frame 的 CSS 声明块，叠在主题之上，例如 `background: var(--surface);` |
 | `Version` | `string` | — | 只读，库的版本号；设计期点 `...` 打开「关于」 |

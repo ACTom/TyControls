@@ -140,7 +140,7 @@ begin
   Position := poScreenCenter;
 
   // Load a theme into the global controller.
-  // Controls without an explicit Controller register with TyDefaultController.
+  // The global theme is the fallback when the whole parent chain has no controller.
   TyDefaultController.LoadTheme(ThemesDir + 'light.tycss');
 
   // A default button
@@ -162,7 +162,7 @@ end.
 
 **Key points:**
 
-- `TyDefaultController` is a global singleton created by the library. Controls whose `Controller` property is unset register with it automatically.
+- A control uses its own `Controller` first, then the nearest one on its visual parent chain. The library supplies `TyDefaultController` as the global fallback.
 - `LoadTheme(AFileName)` loads a `.tycss` theme from a file and notifies every registered control to repaint.
 - `StyleClass` names a variant in the `.tycss` (`'primary'` matches `TyButton.primary { … }`).
 
@@ -220,20 +220,20 @@ TyDefaultController.LoadThemeCss('TyButton { background: #222; color: #FFF; }');
 
 After `LoadTheme` or `LoadThemeCss`, the controller calls `Changed` and every registered control invalidates and repaints with the new theme. No manual refresh needed.
 
-### A per-form local controller
+### Theme a form or a group of controls
 
-If one form needs a theme independent of the global one, drop a `TTyStyleController` on that form and point its controls' `Controller` property at it:
+Set `Controller` on a `TTyForm`, `TTyPanel` or `TTyFrame` in the Object Inspector. Child controls follow that choice unless they have one of their own. Lookup follows `Parent` through ordinary LCL containers. The component's `Owner` does not determine its theme.
 
 ```pascal
-// in code
 LocalCtrl := TTyStyleController.Create(Self);
-LocalCtrl.LoadTheme('themes/builtin/showcase.tycss');
-
-MyButton.Controller := LocalCtrl;
-MyEdit.Controller   := LocalCtrl;
+LocalCtrl.ThemeName := 'win11';
+LocalCtrl.Mode := 'dark';
+SidePanel.Controller := LocalCtrl;
+HelpButton.Controller := TyDefaultController;  // Keep the global theme on this button.
+HelpButton.Controller := nil;                  // Resume inheritance.
 ```
 
-The same works in the IDE: drop a `TTyStyleController` and wire it up in the Object Inspector.
+An inherited `Controller` still reads as `nil` and adds no entry to the child's form file. Moving the control, replacing a controller or freeing it updates the binding. When migrating a form that relies on a child retaining the global theme under a locally themed container, assign `TyDefaultController` explicitly. Nonvisual components have no visual parent and can be configured separately.
 
 ### Theme file format
 

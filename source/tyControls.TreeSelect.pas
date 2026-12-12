@@ -554,7 +554,7 @@ begin
   if FTree <> nil then
     FTree.Controller := AValue;
   if FPopup <> nil then
-    FPopup.Controller := AValue;
+    FPopup.Controller := ActiveController;
 end;
 
 { --- selection ---------------------------------------------------------------- }

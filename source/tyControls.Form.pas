@@ -615,7 +615,7 @@ type
     Notification(opInsert) hook (the LCL Form.Menu -> TMainMenu pattern), and the
     engine + caption buttons wire to it at RUNTIME. Otherwise it behaves like an
     ordinary TForm: drop your controls straight onto it and design them in place. }
-  TTyForm = class(TForm, ITyGlassHost, ITyThemedBackground)
+  TTyForm = class(TForm, ITyGlassHost, ITyThemedBackground, ITyControllerHost)
   private
     FTitleBar: TTyCustomTitleBar;
     FBars: TFPList;
@@ -702,9 +702,15 @@ type
     { Queues CheckEmbeddedWindow when the window or the chrome does not match IsEmbedded. }
     procedure QueueEmbeddedCheck;
     { #314. The controller the form's background and colours are resolved from: the Controller,
-      else the default controller for an embedded form -- the way every Ty control on it resolves
+      else the host controller for an embedded form -- the way every Ty control on it resolves
       its own -- else nil (a top-level form without one paints its LCL Color, as it always did). }
     function ThemeController: TTyCustomStyleController;
+    procedure CMControlChange(var Msg: TLMessage); message CM_CONTROLCHANGE;
+    procedure CMControlListChange(var Msg: TLMessage); message CM_CONTROLLISTCHANGE;
+    function LocalController: TTyCustomStyleController;
+    procedure ParentControllerChanged;
+    procedure BindController(AValue: TTyCustomStyleController);
+    procedure SetChromeControllers(AValue: TTyCustomStyleController);
     { #314. Bring the chrome in line with IsEmbedded after the Parent / ParentWindow / the handle
       changed: take the window chrome off an embedded form, give it back to a form that is
       top-level again, as if it had been created top-level. }
@@ -3888,6 +3894,7 @@ end;
 
 destructor TTyForm.Destroy;
 begin
+  TyUpdateChildControllers(Self);
   {$IFDEF LCLCocoa}
   if FMenuBar <> nil then FMenuBar.RemoveHandlerOnMenuChange(@CocoaMenuBarChanged);
   {$ENDIF}
@@ -4161,7 +4168,10 @@ procedure TTyForm.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FThemeListener) then
+  begin
     FThemeListener := nil;   // #314: it is going; nothing to unregister from
+    if FController = nil then ParentControllerChanged;
+  end;
   if (Operation = opInsert) and not (csLoading in ComponentState)
      and (FTitleBar = nil) and (AComponent.Owner = Self)
      and (AComponent is TTyCustomTitleBar) then
@@ -4360,6 +4370,7 @@ begin
     offered buttons, the engine's state, the theme registration -- follows here. }
   inherited SetParent(NewParent);
   SyncEmbedding;
+  ParentControllerChanged;
 end;
 
 function TTyForm.IsEmbedded: Boolean;
@@ -4374,12 +4385,37 @@ end;
 
 function TTyForm.ThemeController: TTyCustomStyleController;
 begin
-  if FController <> nil then
+  if (FController <> nil) and not (csDestroying in FController.ComponentState) then
     Result := FController
   else if IsEmbedded then
-    Result := TyDefaultController
+    Result := TyParentController(Self)
   else
     Result := nil;
+end;
+
+procedure TTyForm.CMControlChange(var Msg: TLMessage);
+begin
+  inherited;
+  TyControllerHostMessage(Msg);
+end;
+
+procedure TTyForm.CMControlListChange(var Msg: TLMessage);
+begin
+  inherited;
+  TyControllerHostMessage(Msg);
+end;
+
+function TTyForm.LocalController: TTyCustomStyleController;
+begin
+  Result := FController;
+end;
+
+procedure TTyForm.ParentControllerChanged;
+begin
+  if (FController <> nil) or (csDestroying in ComponentState) then Exit;
+  UpdateThemeListener;
+  KeepEmbeddedThemed(False);
+  TyUpdateChildControllers(Self);
 end;
 
 procedure TTyForm.SyncEmbedding;
@@ -5443,7 +5479,8 @@ var
   bg: TTyStyleSet;
 begin
   Result := False;
-  if FController <> nil then ctrl := FController else ctrl := TyDefaultController;
+  ctrl := ThemeController;
+  if ctrl = nil then ctrl := TyDefaultController;
   bg := ResolveChromeStyle(ctrl);
   if (tpBackground in bg.Present) and (bg.Background.Kind = tfkSolid) then
   begin
@@ -5475,26 +5512,11 @@ var
 begin
   if AController = nil then Exit;
   ChangedController := FController <> AController;
-  FController := AController;   // remembered so Paint can resolve an image backdrop
+  if ChangedController then BindController(AController);
   FGlassBlurLogical := AController.Model.MaxGlassBlur;  // theme-wide glass radius
   FGlassKey := '';             // force a backdrop rebuild for the new theme
-  { Propagate the controller to every chrome sub-component FIRST, so the whole
-    window chrome themes from the SAME controller the app loaded its theme into
-    (each styleable control resolves its theme via its Controller). }
-  { The content host renders THIS form's `form` background (its Paint delegates to
-    RenderBackgroundTo, which resolves via FController), so it must follow the same controller:
-    a styleable registers with its ActiveController, and an unset one would register against the
-    global default instead — then a theme change made straight on THIS controller (without going
-    through ApplyChromeTheme) would never notify the surface and the background would go stale. }
-  if FSurface <> nil then
-    FSurface.Controller := AController;
-  if FTitleBar <> nil then
-  begin
-    FTitleBar.Controller := AController;
-    FTitleBar.MinButton.Controller := AController;
-    FTitleBar.MaxButton.Controller := AController;
-    FTitleBar.CloseButton.Controller := AController;
-  end;
+  SetChromeControllers(AController);
+  TyUpdateChildControllers(Self);
   // the bar's height and colour, the form's colour (shared with an embedded form, #314)
   ThemeChromeColors(AController);
   UpdateThemeListener;   // #314: an embedded form listens to the controller it now has
@@ -5517,15 +5539,34 @@ begin
   if ChangedController then ControllerChanged;
 end;
 
+procedure TTyForm.BindController(AValue: TTyCustomStyleController);
+begin
+  { An embedded form can still be listening to its previous controller until
+    UpdateThemeListener moves its subscription. }
+  if (FController <> nil) and (FController <> FThemeListener) then
+    FController.RemoveFreeNotification(Self);
+  FController := AValue;
+  if AValue <> nil then AValue.FreeNotification(Self);
+end;
+
+procedure TTyForm.SetChromeControllers(AValue: TTyCustomStyleController);
+begin
+  { These explicit assignments are part of ApplyChromeTheme's existing
+    contract. Clearing the form controller must release them as well. }
+  if FSurface <> nil then FSurface.Controller := AValue;
+  if FTitleBar <> nil then
+  begin
+    FTitleBar.Controller := AValue;
+    FTitleBar.MinButton.Controller := AValue;
+    FTitleBar.MaxButton.Controller := AValue;
+    FTitleBar.CloseButton.Controller := AValue;
+  end;
+end;
+
 procedure TTyForm.SetController(AValue: TTyCustomStyleController);
 begin
   if FController = AValue then Exit;
-  { #314: not the one an embedded form still listens to -- that notification is what clears
-    FThemeListener should the controller go first (UpdateThemeListener lets go of it once the
-    form stops listening). }
-  if (FController <> nil) and (FController <> FThemeListener) then RemoveFreeNotification(FController);
-  FController := AValue;
-  if AValue <> nil then FreeNotification(AValue);   // opRemove nils the ref if it's freed
+  BindController(AValue);
   // During streaming the title bar / sub-components may not be assigned yet; Loaded re-applies
   // once the whole .lfm is in. ApplyChromeTheme re-sets FController (harmless) + themes everything.
   if csLoading in ComponentState then Exit;
@@ -5533,6 +5574,8 @@ begin
     ApplyChromeTheme(AValue)
   else
   begin
+    SetChromeControllers(nil);
+    TyUpdateChildControllers(Self);
     if not (csDesigning in ComponentState) then UpdateFollowWatch;   // disarm any follow timer
     UpdateThemeListener;   // #314: an embedded form goes back to the default controller
     KeepEmbeddedThemed(True);   // ... and to its colours

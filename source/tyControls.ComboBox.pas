@@ -1131,7 +1131,7 @@ begin
   { Propagate to the popup helper so ApplyRegion resolves the background color
     from the updated theme. }
   if FPopup <> nil then
-    FPopup.Controller := AValue;
+    FPopup.Controller := ActiveController;
   { Keep the embedded editor themed by the same controller. }
   if FEditor <> nil then
     FEditor.Controller := AValue;

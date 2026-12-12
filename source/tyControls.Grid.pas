@@ -19397,7 +19397,7 @@ begin
   end;
 
   EnsureFilterDropDown;
-  FFilterPopup.Controller := Self.Controller;
+  FFilterPopup.Controller := ActiveController;
   FFilterPanel.Controller := Self.Controller;
   FFilterSearch.Controller := Self.Controller;
   FFilterSelAll.Controller := Self.Controller;
@@ -21600,7 +21600,7 @@ begin
   if FHeaderMenu = nil then
   begin
     FHeaderMenu := TTyPopupMenu.Create(nil);
-    TTyPopupMenu(FHeaderMenu).Controller := Controller;
+    TTyPopupMenu(FHeaderMenu).Controller := ActiveController;
   end;
   menu := TTyPopupMenu(FHeaderMenu);
   menu.Items.Clear;

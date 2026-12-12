@@ -6630,7 +6630,7 @@ begin
   hidden := OverflowWindows;
   if Length(hidden) = 0 then Exit;
   if FOverflowMenu = nil then FOverflowMenu := TTyPopupMenu.Create(nil);
-  TTyPopupMenu(FOverflowMenu).Controller := Controller;
+  TTyPopupMenu(FOverflowMenu).Controller := ActiveController;
   FOverflowMenu.PopupComponent := Self;
   FOverflowMenu.Items.Clear;
   for i := 0 to High(hidden) do

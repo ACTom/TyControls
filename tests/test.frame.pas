@@ -295,6 +295,7 @@ begin
     on E: EResNotFound do raised := True;
   end;
   AssertTrue('a descendant without a form file raises as any frame does', raised);
+  TyDefaultController.Changed;   // failed construction must leave no registered frame
 end;
 
 const
@@ -722,13 +723,15 @@ begin
     AssertEquals('the controller it left no longer invalidates it', n, FFrame.Invalidates);
     other.LoadThemeCss('TyFrame { background: #0000C0; }');
     AssertTrue('the one it took does', FFrame.Invalidates > n);
-    { unset: the default controller, whose theme gives the key nothing }
+    { Unset: the parent panel's theme, which gives the key nothing. }
     FFrame.Controller := nil;
-    AssertRgb('without a controller, the default theme: the host', $20, $40, $60,
+    AssertRgb('without a local controller, the host', $20, $40, $60,
       PixelAt(100, 60));
     n := FFrame.Invalidates;
     TyDefaultController.Changed;
-    AssertTrue('and the default controller invalidates it', FFrame.Invalidates > n);
+    AssertEquals('the default controller has no say', n, FFrame.Invalidates);
+    FCtl.Changed;
+    AssertTrue('the panel controller invalidates it', FFrame.Invalidates > n);
   finally
     FFrame.Controller := nil;
     other.Free;
@@ -748,6 +751,10 @@ begin
   other.Free;
   AssertNull('the reference is dropped with the controller', FFrame.Controller);
   AssertRgb('and the frame paints on: the host', $20, $40, $60, PixelAt(100, 60));
+  n := FFrame.Invalidates;
+  FCtl.Changed;
+  AssertTrue('the frame resumed listening to its parent', FFrame.Invalidates > n);
+  FPanel.Controller := nil;
   n := FFrame.Invalidates;
   TyDefaultController.Changed;
   AssertTrue('listening to the default controller from then on', FFrame.Invalidates > n);

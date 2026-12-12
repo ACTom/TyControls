@@ -1750,11 +1750,11 @@ begin
   if FChevronMenu = nil then
   begin
     FChevronMenu := TTyImagesMenu.Create(Self);
-    TTyImagesMenu(FChevronMenu).Controller := Controller;
+    TTyImagesMenu(FChevronMenu).Controller := ActiveController;
   end;
   FChevronMenu.Items.Clear;
   FChevronMenu.Images := bar.Images;
-  if FChevronMenu is TTyPopupMenu then TTyPopupMenu(FChevronMenu).Controller := Controller;
+  if FChevronMenu is TTyPopupMenu then TTyPopupMenu(FChevronMenu).Controller := ActiveController;
   SetLength(FMenuTargets, Length(hidden));
   n := 0;
   sep := False;

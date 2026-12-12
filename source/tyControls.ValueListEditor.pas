@@ -2486,7 +2486,7 @@ end;
   window corners show through as black outside the rounded fill. Mirrors TTyComboBox.DropDown. }
 procedure TTyCustomValueListEditor.ConfigureDropCorners;
 begin
-  FDropPopup.Controller := Controller;
+  FDropPopup.Controller := ActiveController;
   { 'TyListBox' on purpose, NOT this control's key: the popup's CONTENT is a real TTyListBox
     (FEnumList / FColorList), so the window mask must match the radius that list fills with.
     Reading the inspector's own radius here would round the window to a shape its content

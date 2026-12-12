@@ -140,7 +140,7 @@ begin
   Position := poScreenCenter;
 
   // 加载主题到全局控制器
-  // 未显式指定 Controller 属性的控件自动注册到 TyDefaultController
+  // 整条父链都没有指定控制器时，控件跟随全局主题。
   TyDefaultController.LoadTheme(ThemesDir + 'light.tycss');
 
   // 创建默认按钮
@@ -162,7 +162,7 @@ end.
 
 **关键点说明:**
 
-- `TyDefaultController` 是全局单例,由库自动创建。没有手动设置 `Controller` 属性的控件会自动注册到它。
+- `TyDefaultController` 是库自动创建的全局单例。控件先用自己的 `Controller`，然后沿 `Parent` 向上找最近的控制器，最后才用全局单例。
 - `LoadTheme(AFileName)` 从文件加载 `.tycss` 主题,并自动通知所有已注册控件重绘。
 - `StyleClass` 对应 `.tycss` 中的变体名(如 `'primary'` 匹配 `TyButton.primary { … }`)。
 
@@ -223,20 +223,20 @@ TyDefaultController.LoadThemeCss('TyButton { background: #222; color: #FFF; }');
 
 调用 `LoadTheme` 或 `LoadThemeCss` 后,Controller 自动调用 `Changed`,所有已注册控件立即 `Invalidate` 并以新主题重绘。无需手动刷新。
 
-### 每窗体局部 Controller
+### 给窗体或一组控件设置主题
 
-如果某个窗体需要独立主题(不随全局切换),可以在该窗体上放置一个 `TTyStyleController` 组件,然后把该窗体上的控件的 `Controller` 属性指向这个实例:
+在对象查看器里给 `TTyForm`、`TTyPanel` 或 `TTyFrame` 指定一次 `Controller`，里面没单独指定控制器的 Ty 控件都会跟随它。查找按可视父子关系（`Parent`）进行，可以跨过普通 LCL 容器。`Owner` 只决定组件的所有权。
 
 ```pascal
-// 代码方式
 LocalCtrl := TTyStyleController.Create(Self);
-LocalCtrl.LoadTheme('themes/builtin/showcase.tycss');
-
-MyButton.Controller := LocalCtrl;
-MyEdit.Controller   := LocalCtrl;
+LocalCtrl.ThemeName := 'win11';
+LocalCtrl.Mode := 'dark';
+SidePanel.Controller := LocalCtrl;
+HelpButton.Controller := TyDefaultController;  // 让这个按钮单独跟随全局主题
+HelpButton.Controller := nil;                  // 恢复继承
 ```
 
-在 IDE 设计器中同样可以直接在对象树中拖放 `TTyStyleController` 并通过属性检查器连接。
+继承时，子控件的 `Controller` 仍为 `nil`，保存窗体也不会把父级的值写到子控件上。更换父容器、替换控制器或释放控制器后，控件重新查找主题。原有表单如果依赖局部主题下的某个子控件继续使用全局主题，请像上例一样显式指定 `TyDefaultController`。非可视组件没有可视父级，按需单独设置。
 
 ### 主题文件格式
 

@@ -17,6 +17,13 @@ const
   CM_MASKHITTEST = CM_BASE + 89;
 {$ENDIF}
 type
+  { A host outside the two control bases (forms and frames). }
+  ITyControllerHost = interface
+    ['{A2B71F16-A881-4D59-88E5-B7C82D73F530}']
+    function LocalController: TTyCustomStyleController;
+    procedure ParentControllerChanged;
+  end;
+
   ITyStyleable = interface
     ['{A1B2C3D4-0001-0002-0003-000000000001}']
     function GetStyleTypeKey: string;
@@ -167,7 +174,7 @@ type
   TTyGraphicControl = class(TGraphicControl, ITyStyleable)
   private
     FStyleClass: string;
-    FController: TTyCustomStyleController;
+    FController, FStyleSource: TTyCustomStyleController;
     { A9 per-instance StyleOverride: a bare CSS decl block layered on top of the resolved
       theme style. FOvrCache holds the parsed+evaluated set; recomputed only when the text
       or the model's ThemeVersion changes (so var(--...) re-binds on a theme switch). }
@@ -187,6 +194,7 @@ type
     FOvrReads: TObject;
     procedure SetStyleClass(const AValue: string);
     procedure SetStyleOverride(const AValue: string);
+    procedure UpdateController;
     procedure SetController(AValue: TTyCustomStyleController);
   private
     FFitThemeVer: Cardinal;    // theme version the AutoSize answer was last fitted for (#114)
@@ -435,7 +443,7 @@ type
     FInEraseRefresh: Boolean;
     {$ENDIF}
     FStyleClass: string;
-    FController: TTyCustomStyleController;
+    FController, FStyleSource: TTyCustomStyleController;
     { A9 per-instance StyleOverride (mirrors the TTyGraphicControl twin — the two base
       classes share no ancestor, so the field + setter + cache are duplicated). }
     FStyleOverride: string;
@@ -526,6 +534,7 @@ type
     procedure StyleLayoutChanged; virtual;
     { #146: after the children have the new font too (TWinControl tells them last). }
     procedure FontChanged(Sender: TObject); override;
+    procedure UpdateController;
     procedure SetController(AValue: TTyCustomStyleController); virtual;
     function _AddRef: Integer; {$IFDEF WINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
     function _Release: Integer; {$IFDEF WINDOWS}stdcall{$ELSE}cdecl{$ENDIF};
@@ -1084,6 +1093,15 @@ function TyFrameChromeFreeRect(AControl: TControl; const AStyle: TTyStyleSet;
 function TyFrameChromeSignature(AControl: TControl; const AStyle: TTyStyleSet;
   APPI: Integer): string;
 
+{ Shared by the control bases, forms and frames. ASource is a runtime subscription,
+  independent of the published Controller. }
+function TyParentController(AControl: TControl): TTyCustomStyleController;
+procedure TyReleaseController(AControl: TControl; var ASource: TTyCustomStyleController);
+function TyBindController(AControl: TControl;
+  var ALocal, ASource: TTyCustomStyleController): Boolean;
+procedure TyUpdateChildControllers(AParent: TWinControl);
+procedure TyControllerHostMessage(const AMessage: TLMessage);
+
 implementation
 
 uses
@@ -1433,11 +1451,107 @@ begin
   Result := AParent.Font.PixelsPerInch;
 end;
 
+{ #487. Controller is the local, streamable choice. The notification and
+  invalidation contracts belong to the effective controller. Walk Parent (never
+  Owner) when a binding changes, not for each metric or pixel. Plain LCL hosts
+  can stand between two Ty controls. During opRemove the children can be told
+  before their parent clears its field, so skip a controller being destroyed. }
+function TyParentController(AControl: TControl): TTyCustomStyleController;
+var
+  p: TWinControl;
+  host: ITyControllerHost;
+begin
+  p := AControl.Parent;
+  while (p <> nil) and not (csDestroying in p.ComponentState) do
+  begin
+    if p is TTyCustomControl then
+      Result := TTyCustomControl(p).Controller
+    else if Supports(p, ITyControllerHost, host) then
+      Result := host.LocalController
+    else
+      Result := nil;
+    if (Result <> nil) and not (csDestroying in Result.ComponentState) then Exit;
+    p := p.Parent;
+  end;
+  Result := TyDefaultController;
+end;
+
+procedure TyReleaseController(AControl: TControl; var ASource: TTyCustomStyleController);
+begin
+  if (ASource <> nil) and not (csDestroying in ASource.ComponentState) then
+  begin
+    ASource.UnregisterStyleable(AControl);
+    if ASource <> TyDefaultController then ASource.RemoveFreeNotification(AControl);
+  end;
+  ASource := nil;
+end;
+
+function TyBindController(AControl: TControl;
+  var ALocal, ASource: TTyCustomStyleController): Boolean;
+var
+  target: TTyCustomStyleController;
+begin
+  Result := False;
+  if csDestroying in AControl.ComponentState then Exit;
+  { An ancestor can tell us before our own opRemove arrives. Drop an explicit
+    reference to the dying controller even when the inherited one is ready. }
+  if (ALocal <> nil) and (csDestroying in ALocal.ComponentState) then ALocal := nil;
+  target := ALocal;
+  if target = nil then target := TyParentController(AControl);
+  if target = ASource then Exit;
+  TyReleaseController(AControl, ASource);
+  ASource := target;
+  if target <> TyDefaultController then target.FreeNotification(AControl);
+  target.RegisterStyleable(AControl);
+  Result := True;
+end;
+
+procedure TyUpdateChildControllers(AParent: TWinControl);
+var
+  i: Integer;
+  c: TControl;
+  host: ITyControllerHost;
+begin
+  { Also called before TWinControl.Destroy detaches children it does not own.
+    That path removes the child without going through its SetParent. }
+  for i := AParent.ControlCount - 1 downto 0 do
+  begin
+    if i >= AParent.ControlCount then Continue;
+    c := AParent.Controls[i];
+    if csDestroying in c.ComponentState then Continue;
+    if c is TTyCustomControl then
+      TTyCustomControl(c).UpdateController
+    else if c is TTyGraphicControl then
+      TTyGraphicControl(c).UpdateController
+    else if Supports(c, ITyControllerHost, host) then
+      host.ParentControllerChanged
+    else if c is TWinControl then
+      TyUpdateChildControllers(TWinControl(c));
+  end;
+end;
+
+{ LCL containers have no Ty SetParent. When a whole native subtree moves, LCL
+  announces the insertion in CM_CONTROLCHANGE and the completed removal in
+  CM_CONTROLLISTCHANGE. Touch only such a bridge, never a constructing Ty child. }
+procedure TyControllerHostMessage(const AMessage: TLMessage);
+var
+  child: TControl;
+  host: ITyControllerHost;
+begin
+  if not (((AMessage.Msg = CM_CONTROLCHANGE) and (AMessage.LParam <> 0)) or
+          ((AMessage.Msg = CM_CONTROLLISTCHANGE) and (AMessage.LParam = 0))) then Exit;
+  child := TControl(AMessage.WParam);
+  if (child is TWinControl) and not (child is TTyCustomControl)
+     and not (csDestroying in child.ComponentState) and (TWinControl(child).ControlCount > 0)
+     and not Supports(child, ITyControllerHost, host) then
+    TyUpdateChildControllers(TWinControl(child));
+end;
+
 constructor TTyGraphicControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   TyBornAtDesignPPI(Font);     // see SetParent's declaration
-  ActiveController.RegisterStyleable(Self);
+  TyBindController(Self, FController, FStyleSource);
 end;
 
 procedure TTyGraphicControl.FontChanged(Sender: TObject);
@@ -1451,6 +1565,7 @@ var
   ppi: Integer;
 begin
   inherited SetParent(AParent);
+  if FStyleSource <> nil then UpdateController;
   { A ParentFont child has its parent's PPI already -- TWinControl.InsertControl sent it
     CM_PARENTFONTCHANGED -- so this only ever acts on a child whose font was touched. }
   ppi := TyParentPPIToAdopt(Self, AParent);
@@ -1490,13 +1605,7 @@ end;
 
 destructor TTyGraphicControl.Destroy;
 begin
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
+  TyReleaseController(Self, FStyleSource);
   FreeAndNil(FOvrMetrics);
   FreeAndNil(FOvrReads);
   inherited Destroy;
@@ -1520,35 +1629,38 @@ end;
 procedure TTyGraphicControl.SetController(AValue: TTyCustomStyleController);
 begin
   if FController = AValue then Exit;
-  { Unregister from current active controller and remove free-notification }
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
   FController := AValue;
-  { Register with new active controller and wire free-notification }
-  if FController <> nil then
-    FController.FreeNotification(Self);
-  ActiveController.RegisterStyleable(Self);
+  UpdateController;
+end;
+
+procedure TTyGraphicControl.UpdateController;
+begin
+  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  { Two different models can have the same version. }
+  FOvrCacheValid := False;
+  FFitThemeVer := not FStyleSource.Model.ThemeVersion;
   Invalidate;
 end;
 
 procedure TTyGraphicControl.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FController) then
-    FController := nil;
+  if (Operation = opRemove) and (AComponent = FStyleSource) then
+  begin
+    if AComponent = FController then FController := nil;
+    TyReleaseController(Self, FStyleSource);
+    UpdateController;
+  end;
 end;
 
 function TTyGraphicControl.ActiveController: TTyCustomStyleController;
 begin
-  if FController <> nil then
-    Result := FController
-  else
-    Result := TyDefaultController;
+  { opRemove is delivered one listener at a time. Refitting a label can resize
+    its sibling edit before that edit hears about the old controller's death. }
+  Result := FStyleSource;
+  if Result = nil then Result := TyDefaultController
+  else if csDestroying in Result.ComponentState then
+    Result := TyParentController(Self);
 end;
 
 function TTyGraphicControl.InDpiAdjust: Boolean;
@@ -3180,7 +3292,7 @@ begin
   // flash on every repaint (notably the 530ms caret-blink Invalidate). Pixel output
   // is unchanged; only the on-screen WMPaint path is affected (RenderTo bypasses it).
   DoubleBuffered := True;
-  ActiveController.RegisterStyleable(Self);
+  TyBindController(Self, FController, FStyleSource);
 end;
 
 procedure TTyCustomControl.SetParent(AParent: TWinControl);
@@ -3188,6 +3300,7 @@ var
   ppi: Integer;
 begin
   inherited SetParent(AParent);
+  if FStyleSource <> nil then UpdateController;
   // See the TTyGraphicControl twin.
   ppi := TyParentPPIToAdopt(Self, AParent);
   if ppi > 0 then
@@ -3225,13 +3338,8 @@ end;
 
 destructor TTyCustomControl.Destroy;
 begin
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
+  TyUpdateChildControllers(Self);
+  TyReleaseController(Self, FStyleSource);
   FreeAndNil(FOvrMetrics);
   FreeAndNil(FOvrReads);
   FreeAndNil(FChromeCache);
@@ -3458,36 +3566,41 @@ end;
 procedure TTyCustomControl.SetController(AValue: TTyCustomStyleController);
 begin
   if FController = AValue then Exit;
-  { Unregister from current active controller and remove free-notification }
-  if FController <> nil then
-  begin
-    FController.RemoveFreeNotification(Self);
-    FController.UnregisterStyleable(Self);
-  end
-  else
-    TyDefaultController.UnregisterStyleable(Self);
   FController := AValue;
-  { Register with new active controller and wire free-notification }
-  if FController <> nil then
-    FController.FreeNotification(Self);
-  ActiveController.RegisterStyleable(Self);
-  FStyleLayoutDirty := True;   // #146
+  UpdateController;
+end;
+
+procedure TTyCustomControl.UpdateController;
+begin
+  if not TyBindController(Self, FController, FStyleSource) then Exit;
+  { Two different models can have the same version. }
+  FOvrCacheValid := False;
+  FFitThemeVer := not FStyleSource.Model.ThemeVersion;
+  FStyleLayoutDirty := True;
+  {$IFDEF LCLGTK3}
+  FEraseThemeVer := not FStyleSource.Model.ThemeVersion;
+  {$ENDIF}
+  TyUpdateChildControllers(Self);
   Invalidate;
 end;
 
 procedure TTyCustomControl.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
-  if (Operation = opRemove) and (AComponent = FController) then
-    FController := nil;
+  if (Operation = opRemove) and (AComponent = FStyleSource) then
+  begin
+    if AComponent = FController then FController := nil;
+    TyReleaseController(Self, FStyleSource);
+    UpdateController;
+  end;
 end;
 
 function TTyCustomControl.ActiveController: TTyCustomStyleController;
 begin
-  if FController <> nil then
-    Result := FController
-  else
-    Result := TyDefaultController;
+  Result := FStyleSource;
+  if Result = nil then Result := TyDefaultController
+  else if csDestroying in Result.ComponentState then
+    Result := TyParentController(Self);
 end;
 
 function TTyCustomControl.InDpiAdjust: Boolean;
@@ -4522,6 +4635,8 @@ var
   isHost, dcChanged: Boolean;
 begin
   inherited WndProc(TheMessage);
+  if (TheMessage.Msg = CM_CONTROLCHANGE) or (TheMessage.Msg = CM_CONTROLLISTCHANGE) then
+    TyControllerHostMessage(TheMessage);
   if (TheMessage.Msg = CM_PARENTFONTCHANGED) and not ParentFont then
     TyParentChainFontChanged(Self);   // #112
   { The parent's colour changed, or this control was put on a parent: what is behind it may
